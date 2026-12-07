@@ -1,0 +1,120 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    name: Analiz, test, web derlemesi
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Flutter sürümünü oku
+        id: flutter
+        run: echo "version=$(cat .flutter-version)" >> "$GITHUB_OUTPUT"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ steps.flutter.outputs.version }}
+          cache: true
+
+      - name: Bağımlılıklar
+        run: |
+          flutter pub get
+          (cd packages/wordris_core && dart pub get)
+
+      - name: Biçim
+        run: dart format --output=none --set-exit-if-changed lib test tool packages
+
+      - name: Analiz
+        run: |
+          flutter analyze
+          (cd packages/wordris_core && dart analyze --fatal-infos)
+
+      - name: Çekirdek testleri (Dart VM)
+        working-directory: packages/wordris_core
+        run: dart test
+
+      # The game ships as JavaScript, where integers behave differently;
+      # the rules must give the same results there.
+      - name: Çekirdek testleri (tarayıcı)
+        working-directory: packages/wordris_core
+        run: dart test -p chrome
+
+      - name: Uygulama testleri
+        run: flutter test
+
+      - name: Web derlemesi
+        run: |
+          flutter build web --release --no-web-resources-cdn \
+            --base-href "/${{ github.event.repository.name }}/" \
+            --dart-define=WORDRIS_BUILD="${GITHUB_SHA::7}"
+
+      - name: Web derlemesini sakla
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web
+          retention-days: 7
+
+  pages-check:
+    name: GitHub Pages açık mı?
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: read
+    outputs:
+      enabled: ${{ steps.pages.outputs.enabled }}
+    steps:
+      - name: Pages ayarına bak
+        id: pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh api "repos/${{ github.repository }}/pages" --jq .build_type > build_type.txt 2> error.txt; then
+            if [ "$(cat build_type.txt)" = "workflow" ]; then
+              echo "enabled=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "enabled=false" >> "$GITHUB_OUTPUT"
+              echo "::warning title=Yayınlanmadı::GitHub Pages açık ama kaynağı 'GitHub Actions' değil. Settings > Pages > Source: GitHub Actions seçin, sonra bu iş akışını yeniden çalıştırın."
+            fi
+          elif grep -q "HTTP 404" error.txt; then
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::warning title=Yayınlanmadı::GitHub Pages kapalı. Settings > Pages > Source: GitHub Actions seçin, sonra bu iş akışını yeniden çalıştırın."
+          else
+            # The setting could not be read; try to publish anyway, so the
+            # deploy step reports the real problem.
+            cat error.txt
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+            echo "::warning title=Pages ayarı okunamadı::Yayın yine de deneniyor."
+          fi
+
+  deploy:
+    name: Web'e yayınla
+    needs: [check, pages-check]
+    if: needs.pages-check.outputs.enabled == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
