@@ -21,6 +21,15 @@
   "assist": 0.4,
   "minWordLen": 3,
   "guide": "idle",
-  "stars": {},
+  "stars": {
+    "tr": {
+      "three": 3,
+      "two": 8
+    },
+    "en": {
+      "three": 3,
+      "two": 6
+    }
+  },
   "script": "ice"
 }

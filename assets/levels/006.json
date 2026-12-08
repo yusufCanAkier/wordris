@@ -16,6 +16,15 @@
   "assist": 0.6,
   "minWordLen": 3,
   "guide": "full",
-  "stars": {},
+  "stars": {
+    "tr": {
+      "three": 5,
+      "two": 7
+    },
+    "en": {
+      "three": 7,
+      "two": 10
+    }
+  },
   "script": "longWord"
 }

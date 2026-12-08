@@ -17,6 +17,15 @@
   "assist": 0.4,
   "minWordLen": 3,
   "guide": "idle",
-  "stars": {},
+  "stars": {
+    "tr": {
+      "three": 8,
+      "two": 14
+    },
+    "en": {
+      "three": 5,
+      "two": 9
+    }
+  },
   "script": "longGoal"
 }

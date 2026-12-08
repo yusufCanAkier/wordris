@@ -17,5 +17,14 @@
   "assist": 0.3,
   "minWordLen": 3,
   "guide": "none",
-  "stars": {}
+  "stars": {
+    "tr": {
+      "three": 10,
+      "two": 21
+    },
+    "en": {
+      "three": 18,
+      "two": 30
+    }
+  }
 }

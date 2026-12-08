@@ -23,8 +23,21 @@
       "type": "obstacles"
     }
   ],
-  "assist": 0.3,
+  "assist": 0.2,
   "minWordLen": 3,
   "guide": "none",
-  "stars": {}
+  "stars": {
+    "tr": {
+      "three": 39,
+      "two": 84
+    },
+    "en": {
+      "three": 45,
+      "two": 111
+    }
+  },
+  "layout": {
+    "tr": 4,
+    "en": 6
+  }
 }

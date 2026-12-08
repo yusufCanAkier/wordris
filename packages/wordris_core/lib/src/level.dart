@@ -156,6 +156,7 @@ class LevelSpec {
     this.minWordLength = 3,
     this.guide = GuideLevel.none,
     this.stars = const {},
+    this.layout = const {},
     this.script,
     this.template,
   });
@@ -188,6 +189,11 @@ class LevelSpec {
             in (json['stars'] as Map<String, Object?>? ?? const {}).entries)
           code: StarThresholds.fromJson(thresholds! as Map<String, Object?>),
       },
+      layout: {
+        for (final MapEntry(key: code, value: number)
+            in (json['layout'] as Map<String, Object?>? ?? const {}).entries)
+          code: number! as int,
+      },
       script: json['script'] as String?,
       template: json['template'] as String?,
     );
@@ -215,6 +221,12 @@ class LevelSpec {
   /// Star thresholds per language code.
   final Map<String, StarThresholds> stars;
 
+  /// Which of the level's possible starting boards is used, per language
+  /// code; 0 where nothing is given. The numbers of a level describe many
+  /// boards and some play far harder than others, so the level tools pick
+  /// one that plays as intended.
+  final Map<String, int> layout;
+
   /// Name of the scripted opening or lesson, if the level has one.
   final String? script;
 
@@ -238,6 +250,8 @@ class LevelSpec {
 
   StarThresholds? starsFor(String languageCode) => stars[languageCode];
 
+  int layoutFor(String languageCode) => layout[languageCode] ?? 0;
+
   LevelSpec copyWith({
     int? id,
     LevelKind? kind,
@@ -246,6 +260,7 @@ class LevelSpec {
     List<Goal>? goals,
     double? assist,
     Map<String, StarThresholds>? stars,
+    Map<String, int>? layout,
     String? template,
   }) => LevelSpec(
     id: id ?? this.id,
@@ -259,6 +274,7 @@ class LevelSpec {
     minWordLength: minWordLength,
     guide: guide,
     stars: stars ?? this.stars,
+    layout: layout ?? this.layout,
     script: script,
     template: template ?? this.template,
   );
@@ -277,6 +293,7 @@ class LevelSpec {
       for (final MapEntry(key: code, value: thresholds) in stars.entries)
         code: thresholds.toJson(),
     },
+    if (layout.isNotEmpty) 'layout': layout,
     'script': ?script,
     'template': ?template,
   };

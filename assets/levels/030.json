@@ -29,11 +29,24 @@
     },
     {
       "type": "score",
-      "points": 60
+      "points": 50
     }
   ],
-  "assist": 0.2,
+  "assist": 0.25,
   "minWordLen": 3,
   "guide": "none",
-  "stars": {}
+  "stars": {
+    "tr": {
+      "three": 60,
+      "two": 108
+    },
+    "en": {
+      "three": 53,
+      "two": 101
+    }
+  },
+  "layout": {
+    "tr": 2,
+    "en": 16
+  }
 }

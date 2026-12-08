@@ -27,8 +27,20 @@
       "count": 8
     }
   ],
-  "assist": 0.25,
+  "assist": 0.1,
   "minWordLen": 3,
   "guide": "idle",
-  "stars": {}
+  "stars": {
+    "tr": {
+      "three": 49,
+      "two": 102
+    },
+    "en": {
+      "three": 40,
+      "two": 96
+    }
+  },
+  "layout": {
+    "en": 10
+  }
 }

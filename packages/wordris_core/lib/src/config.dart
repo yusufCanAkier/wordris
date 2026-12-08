@@ -26,11 +26,11 @@ abstract final class GameConfig {
 
   /// Added to every level's assist, per language, to even out how hard the
   /// same level is in different languages.
-  static const assistDelta = {'tr': 0.0, 'en': 0.0};
+  static const assistDelta = {'tr': 0.0, 'en': -0.10};
 
   /// Score goals are multiplied by this per language (points per word
   /// differ between languages).
-  static const scoreGoalFactor = {'tr': 1.0, 'en': 0.95};
+  static const scoreGoalFactor = {'tr': 1.0, 'en': 0.93};
 
   /// A "continue" removes this many free letters from the top of every
   /// column.

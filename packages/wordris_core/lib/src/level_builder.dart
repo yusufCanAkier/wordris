@@ -19,9 +19,13 @@ int _languageNumber(String code) {
 }
 
 /// Seed of a level's starting board: the same level in the same language
-/// always starts with the same board.
-int levelSeed(int levelId, String languageCode) => SeededRng(
-  (levelId * 7919 + _languageNumber(languageCode) * 104729) & _mask,
+/// always starts with the same board. [layout] picks another board for the
+/// same level (see `LevelSpec.layout`).
+int levelSeed(int levelId, String languageCode, [int layout = 0]) => SeededRng(
+  (levelId * 7919 +
+          _languageNumber(languageCode) * 104729 +
+          layout * 15485863) &
+      _mask,
 ).nextUint32();
 
 /// Seed of the letters dealt in one attempt at a level: "restart" keeps the
@@ -76,7 +80,9 @@ Board buildLevelBoard(
   LevelScript? script,
   int? seed,
 }) {
-  final firstSeed = seed ?? levelSeed(level.id, language.code);
+  final firstSeed =
+      seed ??
+      levelSeed(level.id, language.code, level.layoutFor(language.code));
   for (var retry = 0; retry < 20; retry++) {
     final board = _LevelBoardBuilder(
       level,

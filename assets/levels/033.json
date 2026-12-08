@@ -21,6 +21,15 @@
   "assist": 0.35,
   "minWordLen": 3,
   "guide": "none",
-  "stars": {},
+  "stars": {
+    "tr": {
+      "three": 15,
+      "two": 29
+    },
+    "en": {
+      "three": 23,
+      "two": 40
+    }
+  },
   "script": "ice2"
 }

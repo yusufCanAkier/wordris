@@ -21,6 +21,15 @@
   "assist": 0.5,
   "minWordLen": 3,
   "guide": "full",
-  "stars": {},
+  "stars": {
+    "tr": {
+      "three": 13,
+      "two": 27
+    },
+    "en": {
+      "three": 12,
+      "two": 29
+    }
+  },
   "script": "stone"
 }

@@ -13,8 +13,21 @@
       "count": 8
     }
   ],
-  "assist": 0.25,
+  "assist": 0.2,
   "minWordLen": 4,
   "guide": "none",
-  "stars": {}
+  "stars": {
+    "tr": {
+      "three": 43,
+      "two": 49
+    },
+    "en": {
+      "three": 41,
+      "two": 50
+    }
+  },
+  "layout": {
+    "tr": 1,
+    "en": 7
+  }
 }

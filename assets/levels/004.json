@@ -16,6 +16,15 @@
   "assist": 0.6,
   "minWordLen": 3,
   "guide": "full",
-  "stars": {},
+  "stars": {
+    "tr": {
+      "three": 6,
+      "two": 8
+    },
+    "en": {
+      "three": 8,
+      "two": 10
+    }
+  },
   "script": "mixer"
 }

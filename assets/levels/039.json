@@ -13,8 +13,21 @@
       "points": 120
     }
   ],
-  "assist": 0.25,
+  "assist": 0.1,
   "minWordLen": 3,
   "guide": "none",
-  "stars": {}
+  "stars": {
+    "tr": {
+      "three": 41,
+      "two": 53
+    },
+    "en": {
+      "three": 44,
+      "two": 52
+    }
+  },
+  "layout": {
+    "tr": 1,
+    "en": 2
+  }
 }
