@@ -666,6 +666,37 @@ void main() {
       }
       expect(mixed, greaterThan(20));
     });
+
+    test('uses the jokers it holds, two a game at most', () {
+      var used = 0;
+      for (var attempt = 1; attempt <= 20; attempt++) {
+        for (final (hints, wilds, erasers) in const [
+          (2, 0, 0),
+          (0, 2, 0),
+          (0, 0, 2),
+          (2, 2, 2),
+        ]) {
+          final game = LevelGame(
+            level: level,
+            language: english,
+            dictionary: common,
+            attempt: attempt,
+          );
+          LevelBot(fragments).play(
+            game,
+            SeededRng(attempt),
+            hints: hints,
+            wilds: wilds,
+            erasers: erasers,
+          );
+          expect(game.jokersUsed, lessThanOrEqualTo(GameConfig.jokersPerGame));
+          expect(game.offeredWild, isNull);
+          expect(game.mixesUsed, 0);
+          used += game.jokersUsed;
+        }
+      }
+      expect(used, greaterThan(40));
+    });
   });
 
   group('property', () {

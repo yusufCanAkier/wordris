@@ -11,13 +11,35 @@ import '../levels/level_files.dart';
 
 // Measures the Mixer with the casual bot: how often a mix of a nearly full
 // board has to be repaired, trades a tray letter or cannot help, and what
-// one or three mixes do to the share of games won.
+// one or three mixes do to the share of games won. With --jokers it
+// measures the jokers as well, alone and together with the Mixer.
 //
 //   dart run tool/sim/mixer_stats.dart                 hard and boss levels
 //   dart run tool/sim/mixer_stats.dart --levels 20-60  a range (or 5,10,15)
 //   dart run tool/sim/mixer_stats.dart --games 100     games per level
 //   dart run tool/sim/mixer_stats.dart --candidates 4  another setting of
 //                                                      GameConfig.mixCandidates
+//   dart run tool/sim/mixer_stats.dart --jokers        the jokers too
+
+/// The help the bot may use in one batch of games.
+typedef Help = ({String name, int mixes, int hints, int wilds, int erasers});
+
+const _mixerOnly = <Help>[
+  (name: 'no help', mixes: 0, hints: 0, wilds: 0, erasers: 0),
+  (name: '1 mix', mixes: 1, hints: 0, wilds: 0, erasers: 0),
+  (name: '3 mixes', mixes: 3, hints: 0, wilds: 0, erasers: 0),
+];
+
+const _withJokers = <Help>[
+  (name: '2 hints', mixes: 0, hints: 2, wilds: 0, erasers: 0),
+  (name: '2 erasers', mixes: 0, hints: 0, wilds: 0, erasers: 2),
+  (name: '2 wild letters', mixes: 0, hints: 0, wilds: 2, erasers: 0),
+  (name: '1 mix + 2 hints', mixes: 1, hints: 2, wilds: 0, erasers: 0),
+  (name: '1 mix + 2 erasers', mixes: 1, hints: 0, wilds: 0, erasers: 2),
+  (name: '1 mix + 2 wild letters', mixes: 1, hints: 0, wilds: 2, erasers: 0),
+  (name: '3 mixes + 2 erasers', mixes: 3, hints: 0, wilds: 0, erasers: 2),
+  (name: '3 mixes + 2 wild letters', mixes: 3, hints: 0, wilds: 2, erasers: 0),
+];
 
 /// The numbers of one batch of games, as plain data that crosses isolates.
 typedef Batch = ({
@@ -54,7 +76,7 @@ Batch _play(
   Player player,
   LevelSpec level,
   int games,
-  int mixes,
+  Help help,
   int? candidates,
 ) {
   final script = player.scripts[level.script];
@@ -83,7 +105,10 @@ Batch _play(
     final outcome = bot.play(
       game,
       SeededRng((game.seed ^ 0x5F3759DF) & 0xFFFFFFFF),
-      mixes: mixes,
+      mixes: help.mixes,
+      hints: help.hints,
+      wilds: help.wilds,
+      erasers: help.erasers,
       mixCandidates: candidates,
       onMix: (plan) {
         tried++;
@@ -128,7 +153,10 @@ Future<void> main(List<String> arguments) async {
           : _parseIds(chosen).contains(id))
         readLevel(id),
   ];
-  const conditions = [0, 1, 3];
+  final conditions = [
+    ..._mixerOnly,
+    if (arguments.contains('--jokers')) ..._withJokers,
+  ];
 
   final workers = Platform.numberOfProcessors.clamp(1, 8);
   final jobs = [
@@ -149,10 +177,10 @@ Future<void> main(List<String> arguments) async {
           final level = LevelSpec.fromJson(
             jsonDecode(json) as Map<String, Object?>,
           );
-          for (final mixes in conditions) {
-            totals[(code, mixes)] = _add(
-              totals[(code, mixes)] ?? _none,
-              _play(player, level, games, mixes, candidates),
+          for (var index = 0; index < conditions.length; index++) {
+            totals[(code, index)] = _add(
+              totals[(code, index)] ?? _none,
+              _play(player, level, games, conditions[index], candidates),
             );
           }
         }
@@ -168,16 +196,21 @@ Future<void> main(List<String> arguments) async {
     '${candidates == null ? '' : ', $candidates candidates a mix'}',
   );
   for (final code in codes) {
-    for (final mixes in conditions) {
+    int? base;
+    for (var index = 0; index < conditions.length; index++) {
+      final help = conditions[index];
       var total = _none;
       for (final part in results) {
-        total = _add(total, part[(code, mixes)] ?? _none);
+        total = _add(total, part[(code, index)] ?? _none);
       }
       final made = total.tried - total.useless;
+      final won = 1000 * total.wins ~/ total.games;
+      base ??= won;
+      final gain = ((won - base) / 10).toStringAsFixed(1);
       print(
-        '$code ${mixes == 0 ? 'no mixes' : 'up to $mixes'}: '
-        'won ${percent(total.wins, total.games)}'
-        '${mixes == 0 ? '' : '; ${total.tried} mixes tried, '
+        '$code ${help.name}: won ${percent(total.wins, total.games)}'
+        '${index == 0 ? '' : ' (+$gain)'}'
+        '${help.mixes == 0 ? '' : '; ${total.tried} mixes tried, '
                   'no use ${percent(total.useless, total.tried)}, '
                   'repaired ${percent(total.repaired, total.tried)}, '
                   'tray letter traded ${percent(total.swapped, total.tried)}, '
