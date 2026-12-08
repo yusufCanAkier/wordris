@@ -1,0 +1,43 @@
+{
+  "id": 218,
+  "kind": "normal",
+  "board": {
+    "w": 6,
+    "h": 8
+  },
+  "prefillRows": 5,
+  "obstacles": [
+    {
+      "type": "stone",
+      "count": 8,
+      "pattern": "buried"
+    },
+    {
+      "type": "ice",
+      "count": 4,
+      "pattern": "buried"
+    }
+  ],
+  "goals": [
+    {
+      "type": "obstacles"
+    }
+  ],
+  "assist": 0.18,
+  "minWordLen": 3,
+  "guide": "none",
+  "stars": {
+    "tr": {
+      "three": 27,
+      "two": 64
+    },
+    "en": {
+      "three": 43,
+      "two": 73
+    }
+  },
+  "layout": {
+    "tr": 1
+  },
+  "template": "N-engel-1"
+}

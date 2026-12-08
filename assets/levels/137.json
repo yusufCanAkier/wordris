@@ -1,0 +1,44 @@
+{
+  "id": 137,
+  "kind": "normal",
+  "board": {
+    "w": 6,
+    "h": 8
+  },
+  "prefillRows": 4,
+  "obstacles": [
+    {
+      "type": "lock",
+      "count": 4,
+      "pattern": "buried"
+    },
+    {
+      "type": "ice2",
+      "count": 2,
+      "pattern": "top"
+    }
+  ],
+  "goals": [
+    {
+      "type": "obstacles"
+    }
+  ],
+  "assist": 0.27,
+  "minWordLen": 3,
+  "guide": "none",
+  "stars": {
+    "tr": {
+      "three": 39,
+      "two": 81
+    },
+    "en": {
+      "three": 35,
+      "two": 88
+    }
+  },
+  "layout": {
+    "tr": 2,
+    "en": 5
+  },
+  "template": "N-engel-2"
+}

@@ -1,0 +1,30 @@
+{
+  "id": 141,
+  "kind": "normal",
+  "board": {
+    "w": 6,
+    "h": 8
+  },
+  "prefillRows": 4,
+  "obstacles": [],
+  "goals": [
+    {
+      "type": "words",
+      "count": 12
+    }
+  ],
+  "assist": 0.26,
+  "minWordLen": 3,
+  "guide": "none",
+  "stars": {
+    "tr": {
+      "three": 25,
+      "two": 32
+    },
+    "en": {
+      "three": 26,
+      "two": 31
+    }
+  },
+  "template": "Nefes"
+}

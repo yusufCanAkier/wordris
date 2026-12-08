@@ -1,0 +1,34 @@
+{
+  "id": 85,
+  "kind": "hard",
+  "board": {
+    "w": 6,
+    "h": 8
+  },
+  "prefillRows": 3,
+  "obstacles": [],
+  "goals": [
+    {
+      "type": "words",
+      "count": 8
+    }
+  ],
+  "assist": 0.24,
+  "minWordLen": 4,
+  "guide": "none",
+  "stars": {
+    "tr": {
+      "three": 41,
+      "two": 51
+    },
+    "en": {
+      "three": 45,
+      "two": 52
+    }
+  },
+  "layout": {
+    "tr": 1,
+    "en": 7
+  },
+  "template": "Z-dört"
+}
