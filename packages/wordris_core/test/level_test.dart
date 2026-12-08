@@ -1165,7 +1165,12 @@ void main() {
         for (final cell in path) {
           game.tap(cell);
         }
-        final events = game.submit();
+        var events = game.submit();
+        // The round offers a mix first; this player turns it down.
+        if (events.last is WordsRanOut) {
+          expect(game.isOver, isFalse);
+          events = game.endOutOfWords();
+        }
         ended = events.whereType<GameEnded>().isNotEmpty;
         if (ended) {
           expect(
