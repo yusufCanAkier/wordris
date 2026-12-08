@@ -855,14 +855,22 @@ class _RulesSheet extends StatelessWidget {
             const SizedBox(height: 4),
             Row(
               children: [
-                if (mode == GameMode.main)
-                  TextButton(
-                    key: const ValueKey('replay-tutorial'),
-                    style: TextButton.styleFrom(minimumSize: const Size(0, 48)),
-                    onPressed: () => Navigator.of(context).pop(true),
-                    child: const Text('Öğreticiyi oyna'),
-                  ),
-                const Spacer(),
+                Expanded(
+                  child: mode != GameMode.main
+                      ? const SizedBox.shrink()
+                      : Align(
+                          alignment: Alignment.centerLeft,
+                          child: TextButton(
+                            key: const ValueKey('replay-tutorial'),
+                            style: TextButton.styleFrom(
+                              minimumSize: const Size(0, 48),
+                            ),
+                            onPressed: () => Navigator.of(context).pop(true),
+                            child: const Text('Öğreticiyi oyna', maxLines: 1),
+                          ),
+                        ),
+                ),
+                const SizedBox(width: 8),
                 FilledButton(
                   key: const ValueKey('close-rules'),
                   style: FilledButton.styleFrom(
