@@ -1,0 +1,444 @@
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:wordris_core/wordris_core.dart';
+
+import '../game/tap_select_view.dart';
+import '../score_display.dart';
+import '../services/app_services.dart';
+import '../theme.dart';
+import 'play_widgets.dart';
+
+/// Loads the word list and opens bonus round [number].
+Future<void> openBonus(
+  BuildContext context,
+  AppServices services,
+  Language language,
+  int number,
+) async {
+  final dictionary = await services.dictionaries.load(language);
+  if (!context.mounted) return;
+  await Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => BonusScreen(
+        services: services,
+        language: language,
+        dictionary: dictionary,
+        number: number,
+      ),
+    ),
+  );
+}
+
+String tierName(BonusTier tier) => switch (tier) {
+  BonusTier.none => 'Kademe yok',
+  BonusTier.bronze => 'Bronz',
+  BonusTier.silver => 'Gümüş',
+  BonusTier.gold => 'Altın',
+};
+
+Color tierColor(BonusTier tier) => switch (tier) {
+  BonusTier.none => WordrisColors.textMuted,
+  BonusTier.bronze => WordrisColors.bronze,
+  BonusTier.silver => WordrisColors.silver,
+  BonusTier.gold => WordrisColors.gold,
+};
+
+/// A bonus round: a full board, words picked by hand, no way to lose. It is
+/// played once; the tier reached is kept.
+class BonusScreen extends StatefulWidget {
+  const BonusScreen({
+    super.key,
+    required this.services,
+    required this.language,
+    required this.dictionary,
+    required this.number,
+  });
+
+  final AppServices services;
+  final Language language;
+  final Dictionary dictionary;
+  final int number;
+
+  @override
+  State<BonusScreen> createState() => BonusScreenState();
+}
+
+class BonusScreenState extends State<BonusScreen> {
+  late final TapSelectView view = TapSelectView(
+    BonusGame(
+      number: widget.number,
+      language: widget.language,
+      dictionary: widget.dictionary,
+    ),
+    feedback: widget.services.feedback,
+  )..revision.addListener(_onGameChanged);
+
+  bool _booked = false;
+
+  BonusGame get game => view.game as BonusGame;
+
+  @override
+  void dispose() {
+    view.revision.removeListener(_onGameChanged);
+    super.dispose();
+  }
+
+  void _onGameChanged() {
+    if (view.finished) _book();
+  }
+
+  /// Keeps the result; a round counts as played once anything was scored
+  /// or it was ended.
+  void _book() {
+    if (_booked) return;
+    _booked = true;
+    widget.services.progress.recordBonus(widget.number, game.tier, game.score);
+    widget.services.analytics.log('bonus_done', {
+      'number': widget.number,
+      'tier': game.tier.name,
+      'score': game.score,
+    });
+  }
+
+  Future<bool> _confirmStop() async {
+    final stop = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        key: const ValueKey('confirm-finish'),
+        backgroundColor: WordrisColors.panel,
+        title: const Text('Bonus bitsin mi?'),
+        content: Text(
+          'Bu bonus bir kez oynanır. Şu anki kademen: ${tierName(game.tier)}.',
+        ),
+        actions: [
+          TextButton(
+            style: TextButton.styleFrom(minimumSize: const Size(72, 48)),
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Sürdür'),
+          ),
+          FilledButton(
+            key: const ValueKey('confirm-finish-yes'),
+            style: FilledButton.styleFrom(minimumSize: const Size(72, 48)),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Bitir'),
+          ),
+        ],
+      ),
+    );
+    return stop ?? false;
+  }
+
+  Future<void> _finish() async {
+    if (view.busy || game.isOver) return;
+    if (await _confirmStop()) view.stop();
+  }
+
+  /// Leaving in the middle ends the round, so that is asked first. A round
+  /// nothing was done in is left untouched.
+  Future<void> _leave() async {
+    final navigator = Navigator.of(context);
+    if (!game.isOver && view.hasInteracted) {
+      if (!await _confirmStop()) return;
+      _book();
+    }
+    navigator.pop();
+  }
+
+  KeyEventResult _onKey(KeyEvent event) {
+    if (event is! KeyDownEvent) return KeyEventResult.ignored;
+    if (event.logicalKey == LogicalKeyboardKey.enter) {
+      view.submit();
+      return KeyEventResult.handled;
+    }
+    if (event.logicalKey == LogicalKeyboardKey.escape) {
+      view.clearSelection();
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _leave();
+      },
+      child: PlayFrame(
+        game: view,
+        feedback: widget.services.feedback,
+        onKey: _onKey,
+        header: (context) => Row(
+          children: [
+            const BackToPrevious(),
+            Expanded(
+              flex: 4,
+              child: Stat(
+                key: const ValueKey('score'),
+                label: 'PUAN',
+                value: '${shownPoints(view.displayedScore)}',
+                large: true,
+              ),
+            ),
+            Expanded(
+              flex: 3,
+              child: Stat(
+                key: const ValueKey('word-count'),
+                label: 'KELİME',
+                value: '${game.words.length}',
+              ),
+            ),
+            Expanded(
+              flex: 4,
+              child: Stat(
+                key: const ValueKey('bonus-tier'),
+                label: 'KADEME',
+                value: game.tier == BonusTier.none ? '-' : tierName(game.tier),
+                color: tierColor(game.tier),
+              ),
+            ),
+            IconButton(
+              key: const ValueKey('show-rules'),
+              tooltip: 'Kurallar',
+              onPressed: () => showRulesSheet(
+                context,
+                game: view,
+                title: 'Bonus · kurallar',
+                lines: [
+                  'Birbirine değen harfleri sırayla seç; çapraz da olur.',
+                  'En az ${game.rules.minWordLength} harfli kelimeyi Gönder '
+                      'ile onayla.',
+                  'Yukarıdan yeni harf gelmez. Kelime kalmayınca bonus biter.',
+                  'Kaybetmek yok, süre yok. Topladığın puan kademeni belirler.',
+                  'Bitir ile istediğin an bitirebilirsin. Her bonus bir kez '
+                      'oynanır.',
+                ],
+              ),
+              icon: const Icon(Icons.help_outline_rounded),
+            ),
+          ],
+        ),
+        strips: (context) => [
+          TierBar(score: view.displayedScore, thresholds: game.thresholds),
+          RulesStrip(
+            minWordLength: game.rules.minWordLength,
+            freeDirection: true,
+          ),
+        ],
+        overlays: (context) => [
+          FirstMoveHint(
+            text:
+                'Komşu harflerin üzerinden parmağını kaydır ya da sırayla '
+                'dokun, sonra Gönder.',
+            visible: !view.hasInteracted,
+            height: -0.45,
+          ),
+          if (view.finished)
+            ResultCard(
+              key: const ValueKey('bonus-result'),
+              children: [
+                const ResultTitle('Bonus bitti'),
+                Icon(
+                  game.tier == BonusTier.none
+                      ? Icons.sentiment_neutral_rounded
+                      : Icons.workspace_premium_rounded,
+                  size: 56,
+                  color: tierColor(game.tier),
+                ),
+                Text(
+                  tierName(game.tier),
+                  key: const ValueKey('result-tier'),
+                  style: TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.w700,
+                    color: tierColor(game.tier),
+                  ),
+                ),
+                ResultNote(
+                  '${shownPoints(game.score)} puan · '
+                  '${game.words.length} kelime',
+                ),
+                const ResultNote(
+                  'Kademen kaydedildi. Ödüller jokerlerle birlikte gelecek.',
+                ),
+                CardButton(
+                  key: const ValueKey('leave-bonus'),
+                  label: 'Haritaya dön',
+                  onPressed: () => Navigator.of(context).pop(),
+                ),
+                const SizedBox(height: 8),
+              ],
+            ),
+        ],
+        controls: (context) => _WordControls(view: view, onFinish: _finish),
+      ),
+    );
+  }
+}
+
+/// The score on a bar with the three tier marks.
+class TierBar extends StatelessWidget {
+  const TierBar({super.key, required this.score, required this.thresholds});
+
+  /// Raw score.
+  final int score;
+  final List<int> thresholds;
+
+  @override
+  Widget build(BuildContext context) {
+    final full = thresholds.last * 1.12;
+    const tiers = [BonusTier.bronze, BonusTier.silver, BonusTier.gold];
+    return Padding(
+      key: const ValueKey('tier-bar'),
+      padding: const EdgeInsets.fromLTRB(16, 2, 16, 2),
+      child: SizedBox(
+        height: 26,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final width = constraints.maxWidth;
+            return Stack(
+              clipBehavior: Clip.none,
+              alignment: Alignment.centerLeft,
+              children: [
+                Container(
+                  height: 10,
+                  decoration: BoxDecoration(
+                    color: WordrisColors.panel,
+                    borderRadius: BorderRadius.circular(5),
+                  ),
+                ),
+                Container(
+                  height: 10,
+                  width: width * (score / full).clamp(0.0, 1.0),
+                  decoration: BoxDecoration(
+                    color: WordrisColors.accent,
+                    borderRadius: BorderRadius.circular(5),
+                  ),
+                ),
+                for (final (index, threshold) in thresholds.indexed)
+                  Positioned(
+                    left: width * threshold / full - 11,
+                    child: Container(
+                      width: 22,
+                      height: 22,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: score >= threshold
+                            ? tierColor(tiers[index])
+                            : WordrisColors.slot,
+                        border: Border.all(
+                          color: tierColor(tiers[index]),
+                          width: 2,
+                        ),
+                      ),
+                      child: Icon(
+                        Icons.star_rounded,
+                        size: 14,
+                        color: score >= threshold
+                            ? WordrisColors.tileText
+                            : tierColor(tiers[index]),
+                      ),
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+/// Clear, submit (showing the word being spelled) and finish, in one row of
+/// 48 point buttons.
+class _WordControls extends StatelessWidget {
+  const _WordControls({required this.view, required this.onFinish});
+
+  final TapSelectView view;
+  final VoidCallback onFinish;
+
+  static final _side = OutlinedButton.styleFrom(
+    padding: const EdgeInsets.symmetric(horizontal: 6),
+    minimumSize: const Size(0, 48),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final game = view.game;
+    final word = game.currentWord;
+    final isWord = game.isCurrentWordValid;
+    return Row(
+      children: [
+        Expanded(
+          flex: 3,
+          child: OutlinedButton(
+            key: const ValueKey('clear-word'),
+            onPressed: word.isEmpty ? null : view.clearSelection,
+            style: _side,
+            child: const Text('Temizle', maxLines: 1),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          flex: 5,
+          child: FilledButton(
+            key: const ValueKey('submit-word'),
+            onPressed: word.isEmpty ? null : view.submit,
+            style: FilledButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              minimumSize: const Size(0, 48),
+              backgroundColor: isWord ? WordrisColors.matched : null,
+              foregroundColor: isWord ? WordrisColors.tileText : null,
+            ),
+            child: word.isEmpty
+                ? const Text(
+                    'Harf seç',
+                    key: ValueKey('current-word'),
+                    maxLines: 1,
+                  )
+                : Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          isWord
+                              ? '$word  +${shownPoints(game.currentWordScore)}'
+                              : word,
+                          key: const ValueKey('current-word'),
+                          maxLines: 1,
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 1.5,
+                            height: 1.1,
+                          ),
+                        ),
+                      ),
+                      const Text(
+                        'GÖNDER',
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 1,
+                          height: 1.2,
+                        ),
+                      ),
+                    ],
+                  ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          flex: 3,
+          child: OutlinedButton(
+            key: const ValueKey('finish-bonus'),
+            onPressed: game.isOver ? null : onFinish,
+            style: _side,
+            child: const Text('Bitir', maxLines: 1),
+          ),
+        ),
+      ],
+    );
+  }
+}

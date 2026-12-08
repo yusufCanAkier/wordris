@@ -2,90 +2,131 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wordris_core/wordris_core.dart';
 
 import '../build_info.dart';
-import '../dictionary_repository.dart';
-import '../feedback/game_feedback.dart';
 import '../game_mode.dart';
 import '../launch_options.dart';
+import '../services/app_services.dart';
 import '../theme.dart';
-import 'game_screen.dart';
+import 'bonus_screen.dart';
+import 'endless_screen.dart';
+import 'level_screen.dart';
+import 'map_screen.dart';
 
-/// Start screen: one big way into the main mode, the two side modes beneath
-/// it, and the few settings.
+/// Start screen: one big way into the next level, the map and the endless
+/// mode beneath it, and the few settings.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({
     super.key,
-    required this.dictionaries,
-    required this.feedback,
+    required this.services,
     this.launchOptions = const LaunchOptions(),
   });
 
-  final DictionaryRepository dictionaries;
-  final GameFeedback feedback;
+  final AppServices services;
   final LaunchOptions launchOptions;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
+/// What is being opened; the matching button shows a spinner meanwhile.
+enum _Opening { level, map, endless, other }
+
 class _HomeScreenState extends State<HomeScreen> {
   late Language _language = widget.launchOptions.language ?? Language.turkish;
-  GameMode? _opening;
+  _Opening? _opening;
+
+  AppServices get _services => widget.services;
+  ProgressStore get _progress => _services.progress;
 
   @override
   void initState() {
     super.initState();
-    widget.feedback.settings.addListener(_onSettingsChanged);
+    _services.feedback.settings.addListener(_onSettingsChanged);
     final options = widget.launchOptions;
-    final mode = options.mode;
-    if (mode != null) {
-      WidgetsBinding.instance.addPostFrameCallback(
-        (_) => _open(mode, seed: options.seed, tutorial: options.tutorial),
-      );
-    }
+    final completed = options.completed;
+    if (completed != null) _progress.unlockThrough(completed + 1);
+    final level = options.level;
+    if (level != null) _progress.unlockThrough(level);
+    if (level == null && options.mode == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (level != null) {
+        _openLevel(level);
+        return;
+      }
+      switch (options.mode!) {
+        case GameMode.main:
+          _openLevel(_progress.nextLevel);
+        case GameMode.endless:
+          _openEndless(seed: options.seed, fromLink: true);
+        case GameMode.bonus:
+          _open(
+            _Opening.other,
+            () => openBonus(context, _services, _language, options.bonus ?? 1),
+          );
+        case GameMode.map:
+          _openMap();
+      }
+    });
   }
 
   @override
   void dispose() {
-    widget.feedback.settings.removeListener(_onSettingsChanged);
+    _services.feedback.settings.removeListener(_onSettingsChanged);
     super.dispose();
   }
 
   void _onSettingsChanged() => setState(() {});
 
-  /// Opens [mode]. The main mode starts with the tutorial until the player
-  /// has been through it; [tutorial] overrides that.
-  Future<void> _open(GameMode mode, {int? seed, bool? tutorial}) async {
-    if (_opening != null) return;
-    setState(() => _opening = mode);
-    final language = _language;
-    final feedback = widget.feedback;
+  /// Runs [open] with the buttons locked; the screen is rebuilt when the
+  /// player comes back, since progress may have changed.
+  Future<T?> _open<T>(_Opening what, Future<T?> Function() open) async {
+    if (_opening != null) return null;
+    setState(() => _opening = what);
     try {
-      final dictionary = await widget.dictionaries.load(language);
-      if (!mounted) return;
-      await Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => GameScreen(
-            mode: mode,
-            language: language,
-            dictionary: dictionary,
-            feedback: feedback,
-            seed: seed,
-            tutorial:
-                mode == GameMode.main &&
-                (tutorial ?? !feedback.settings.tutorialSeen),
-          ),
-        ),
-      );
+      return await open();
     } finally {
       if (mounted) setState(() => _opening = null);
     }
   }
 
+  Future<void> _openLevel(int id) async {
+    final exit = await _open(
+      _Opening.level,
+      () => openLevel(context, _services, _language, id),
+    );
+    if (exit == LevelExit.map && mounted) await _openMap();
+  }
+
+  Future<void> _openMap() =>
+      _open(_Opening.map, () => openMap(context, _services, _language));
+
+  /// The endless mode opens once level 10 is done; a link gets in anyway.
+  Future<void> _openEndless({int? seed, bool fromLink = false}) async {
+    if (!fromLink && !_progress.endlessUnlocked) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Sonsuz mod, ${GameConfig.endlessUnlockLevel}. bölümü '
+              'bitirince açılır.',
+            ),
+          ),
+        );
+      return;
+    }
+    await _open(
+      _Opening.endless,
+      () => openEndless(context, _services, _language, seed: seed),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final feedback = widget.feedback;
+    final feedback = _services.feedback;
     final settings = feedback.settings;
     final canVibrate = feedback.haptics.isAvailable;
+    final next = _progress.nextLevel;
+    final endlessOpen = _progress.endlessUnlocked;
     return Scaffold(
       body: Listener(
         onPointerDown: (_) => feedback.userActed(),
@@ -119,8 +160,9 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                     const SizedBox(height: 22),
                     _PlayButton(
-                      loading: _opening == GameMode.main,
-                      onTap: () => _open(GameMode.main),
+                      loading: _opening == _Opening.level,
+                      detail: next == 1 ? 'Bölüm 1' : 'Devam: Bölüm $next',
+                      onTap: () => _openLevel(next),
                     ),
                     const SizedBox(height: 12),
                     IntrinsicHeight(
@@ -129,23 +171,32 @@ class _HomeScreenState extends State<HomeScreen> {
                         children: [
                           Expanded(
                             child: _SideEntry(
-                              key: const ValueKey('play-endless'),
-                              icon: Icons.all_inclusive_rounded,
-                              title: 'Sonsuz mod',
-                              summary: 'Harfler düşer, hız artar',
-                              loading: _opening == GameMode.endless,
-                              onTap: () => _open(GameMode.endless),
+                              key: const ValueKey('open-map'),
+                              icon: Icons.map_rounded,
+                              title: 'Harita',
+                              summary: next == 1
+                                  ? 'Bölümler ve bonuslar'
+                                  : '${_progress.completedLevels} bölüm · '
+                                        '${_progress.totalStars} yıldız',
+                              loading: _opening == _Opening.map,
+                              onTap: _openMap,
                             ),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
                             child: _SideEntry(
-                              key: const ValueKey('play-bonus'),
-                              icon: Icons.star_rounded,
-                              title: 'Bonus',
-                              summary: 'Kelimeyi sen seç',
-                              loading: _opening == GameMode.bonus,
-                              onTap: () => _open(GameMode.bonus),
+                              key: const ValueKey('play-endless'),
+                              icon: endlessOpen
+                                  ? Icons.all_inclusive_rounded
+                                  : Icons.lock_rounded,
+                              title: 'Sonsuz mod',
+                              summary: endlessOpen
+                                  ? 'Harfler düşer, hız artar'
+                                  : '${GameConfig.endlessUnlockLevel}. bölümü '
+                                        'bitirince açılır',
+                              dimmed: !endlessOpen,
+                              loading: _opening == _Opening.endless,
+                              onTap: _openEndless,
                             ),
                           ),
                         ],
@@ -216,7 +267,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         style: TextButton.styleFrom(
                           minimumSize: const Size(0, 48),
                         ),
-                        onPressed: () => _open(GameMode.main, tutorial: true),
+                        onPressed: () => _openLevel(1),
                         icon: const Icon(Icons.school_rounded),
                         label: const Text('Nasıl oynanır?'),
                       ),
@@ -274,11 +325,18 @@ class _SectionLabel extends StatelessWidget {
   }
 }
 
-/// The way into the main mode; the largest thing on the screen.
+/// The way into the next level; the largest thing on the screen.
 class _PlayButton extends StatelessWidget {
-  const _PlayButton({required this.loading, required this.onTap});
+  const _PlayButton({
+    required this.loading,
+    required this.detail,
+    required this.onTap,
+  });
 
   final bool loading;
+
+  /// Which level it opens.
+  final String detail;
   final VoidCallback onTap;
 
   @override
@@ -311,13 +369,30 @@ class _PlayButton extends StatelessWidget {
                   color: WordrisColors.tileText,
                 ),
               const SizedBox(width: 6),
-              const Text(
-                'Oyna',
-                style: TextStyle(
-                  fontSize: 32,
-                  fontWeight: FontWeight.w700,
-                  color: WordrisColors.tileText,
-                ),
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Oyna',
+                    style: TextStyle(
+                      fontSize: 30,
+                      fontWeight: FontWeight.w700,
+                      height: 1.1,
+                      color: WordrisColors.tileText,
+                    ),
+                  ),
+                  Text(
+                    detail,
+                    key: const ValueKey('play-level'),
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      height: 1.2,
+                      color: WordrisColors.tileText,
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(width: 14),
             ],
@@ -328,7 +403,7 @@ class _PlayButton extends StatelessWidget {
   }
 }
 
-/// A smaller entry for one of the side modes.
+/// A smaller entry: the map, the endless mode.
 class _SideEntry extends StatelessWidget {
   const _SideEntry({
     super.key,
@@ -337,12 +412,16 @@ class _SideEntry extends StatelessWidget {
     required this.summary,
     required this.loading,
     required this.onTap,
+    this.dimmed = false,
   });
 
   final IconData icon;
   final String title;
   final String summary;
   final bool loading;
+
+  /// Drawn muted: the entry is still locked.
+  final bool dimmed;
   final VoidCallback onTap;
 
   @override
@@ -367,7 +446,13 @@ class _SideEntry extends StatelessWidget {
                       child: CircularProgressIndicator(strokeWidth: 2.5),
                     )
                   else
-                    Icon(icon, size: 22, color: WordrisColors.accent),
+                    Icon(
+                      icon,
+                      size: 22,
+                      color: dimmed
+                          ? WordrisColors.textMuted
+                          : WordrisColors.accent,
+                    ),
                   const SizedBox(width: 6),
                   Expanded(
                     child: FittedBox(
@@ -376,10 +461,12 @@ class _SideEntry extends StatelessWidget {
                       child: Text(
                         title,
                         maxLines: 1,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 17,
                           fontWeight: FontWeight.w700,
-                          color: WordrisColors.textPrimary,
+                          color: dimmed
+                              ? WordrisColors.textMuted
+                              : WordrisColors.textPrimary,
                         ),
                       ),
                     ),

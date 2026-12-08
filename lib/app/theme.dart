@@ -19,6 +19,20 @@ abstract final class WordrisColors {
   static const falling = Color(0xFFBDE0FE);
   static const fallingEdge = Color(0xFF7FB0DC);
 
+  static const stone = Color(0xFF7C819E);
+  static const stoneEdge = Color(0xFF545977);
+  static const ice = Color(0xFFDDF1FF);
+  static const iceEdge = Color(0xFF8FBDE6);
+  static const frost = Color(0xFF6FC3FF);
+  static const lock = Color(0xFFE9D5FF);
+  static const lockEdge = Color(0xFF7E4BC4);
+
+  static const bronze = Color(0xFFCD8B52);
+  static const silver = Color(0xFFC9CEDB);
+  static const gold = Color(0xFFFFC93C);
+  static const hard = Color(0xFFFF8A4C);
+  static const boss = Color(0xFFE5484D);
+
   static const accent = Color(0xFFFFB703);
   static const textPrimary = Color(0xFFF4F4FA);
   static const textMuted = Color(0xFF9CA0C4);

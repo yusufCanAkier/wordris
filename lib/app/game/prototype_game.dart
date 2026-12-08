@@ -64,6 +64,9 @@ abstract class PrototypeGame extends FlameGame {
   /// True once the game is over and the last animation has played.
   bool finished = false;
 
+  /// True once the goals of a level are met and that has been shown.
+  bool won = false;
+
   /// True once the player has made a move; the screen hides the hint then.
   bool hasInteracted = false;
 
@@ -136,8 +139,10 @@ abstract class PrototypeGame extends FlameGame {
   void arrange() {
     for (final cell in session.board.occupiedCells) {
       final center = board.centerOf(cell);
-      board.ensureTile(session.board.tileAt(cell)!, center)
+      final tile = session.board.tileAt(cell)!;
+      board.ensureTile(tile, center)
         ..snapTo(center)
+        ..kind = tile.kind
         ..look = TileLook.normal;
     }
     _updateDanger();
@@ -149,6 +154,10 @@ abstract class PrototypeGame extends FlameGame {
 
   /// Called for a rejected word; only the bonus mode produces these.
   void onWordRejected(WordRejected event) {}
+
+  /// Called when the tray has been dealt afresh; only the turn-based modes
+  /// have one.
+  void onTrayDealt(TrayDealt event) {}
 
   /// Where a tile that enters the grid starts its fall when it has no
   /// component yet.
@@ -198,13 +207,34 @@ abstract class PrototypeGame extends FlameGame {
           _queueGravity(event);
         case WordRejected():
           onWordRejected(event);
+        case ObstaclesHit():
+          _queueObstacleHits(event);
+        case TilesRemoved():
+          _queueRemoval(event);
+        case TrayDealt():
+          onTrayDealt(event);
+        case GoalsCompleted():
+          enqueue(() => Pace.gameOverPause);
+          enqueue(() {
+            finished = true;
+            won = true;
+            feedback
+              ..play(SoundKind.streak, step: 3)
+              ..buzz(HapticStrength.heavy);
+            notify();
+            return 0;
+          });
         case GameEnded():
           enqueue(() => Pace.gameOverPause);
           enqueue(() {
             finished = true;
-            feedback
-              ..play(SoundKind.gameOver)
-              ..buzz(HapticStrength.heavy);
+            // A bonus round just ends; anything else is a defeat.
+            if (event.reason == GameOverReason.boardFull ||
+                event.reason == GameOverReason.columnOverflow) {
+              feedback
+                ..play(SoundKind.gameOver)
+                ..buzz(HapticStrength.heavy);
+            }
             notify();
             return 0;
           });
@@ -335,6 +365,62 @@ abstract class PrototypeGame extends FlameGame {
       notify();
       return Pace.burst;
     });
+  }
+
+  /// Obstacles beside the cleared word crack: a stone goes, ice thins or
+  /// frees its letter.
+  void _queueObstacleHits(ObstaclesHit event) {
+    enqueue(() {
+      for (final hit in event.hits) {
+        final center = board.centerOf(hit.cell);
+        final after = hit.after;
+        if (after == null) {
+          board.release(hit.before)
+            ?..snapTo(center)
+            ..pop(Pace.burst);
+        } else {
+          board.tileFor(hit.before)
+            ?..kind = after.kind
+            ..pulse();
+        }
+        board.add(
+          Burst(
+            center: center,
+            color: hit.before.kind == TileKind.stone
+                ? WordrisColors.stone
+                : WordrisColors.frost,
+            reach: board.cell * 0.8,
+            count: 8,
+            particleSize: board.cell * 0.11,
+          ),
+        );
+      }
+      feedback
+        ..play(SoundKind.burst, step: 2)
+        ..buzz(HapticStrength.medium);
+      notify();
+      return Pace.burst;
+    });
+  }
+
+  /// Tiles leave the board without a word (room made by a "continue").
+  void _queueRemoval(TilesRemoved event) {
+    enqueue(() {
+      for (final MapEntry(key: cell, value: tile) in event.removed.entries) {
+        board.release(tile)
+          ?..snapTo(board.centerOf(cell))
+          ..pop(Pace.burst);
+      }
+      feedback.play(SoundKind.burst);
+      return Pace.burst;
+    });
+  }
+
+  /// Takes a finished game back into play (after a "continue").
+  void reopen() {
+    finished = false;
+    won = false;
+    notify();
   }
 
   void _showBanner(WordsCleared event, String? headline) {

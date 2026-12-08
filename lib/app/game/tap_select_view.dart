@@ -25,8 +25,9 @@ class TapSelectView extends PrototypeGame {
   Cell? _pressCell;
   bool _sliding = false;
 
+  // Room for the letters waiting above the grid; a bonus round has none.
   @override
-  double get topCells => 0.9;
+  double get topCells => session.rules.rainPerTurn == 0 ? 0.35 : 0.9;
 
   @override
   Future<void> onLoad() async {
@@ -195,6 +196,14 @@ class TapSelectView extends PrototypeGame {
     if (busy || session.isOver) return;
     markInteracted();
     _playTurn(game.pass());
+  }
+
+  /// Ends a bonus round at the player's wish.
+  void stop() {
+    final round = game;
+    if (round is! BonusGame || busy || session.isOver) return;
+    game.clearSelection();
+    _playTurn(round.stop());
   }
 
   void clearSelection() {

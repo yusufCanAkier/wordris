@@ -1,37 +1,35 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'dictionary_repository.dart';
 import 'feedback/game_feedback.dart';
 import 'feedback/key_value_store.dart';
 import 'feedback/settings.dart';
 import 'launch_options.dart';
 import 'platform/safe_area.dart';
 import 'screens/home_screen.dart';
+import 'services/app_services.dart';
+import 'services/rewarded_ads.dart';
 import 'theme.dart';
 
 class WordrisApp extends StatefulWidget {
-  const WordrisApp({
-    super.key,
-    this.dictionaries,
-    this.launchOptions,
-    this.feedback,
-  });
+  const WordrisApp({super.key, this.services, this.launchOptions});
 
   /// Overridable for tests.
-  final DictionaryRepository? dictionaries;
+  final AppServices? services;
   final LaunchOptions? launchOptions;
-  final GameFeedback? feedback;
 
   @override
   State<WordrisApp> createState() => _WordrisAppState();
 }
 
 class _WordrisAppState extends State<WordrisApp> {
-  late final GameFeedback _feedback =
-      widget.feedback ??
-      GameFeedback(settings: AppSettings(createKeyValueStore()));
-  late final DictionaryRepository _dictionaries =
-      widget.dictionaries ?? DictionaryRepository();
+  late final LaunchOptions _options =
+      widget.launchOptions ?? LaunchOptions.fromUri(Uri.base);
+  late final AppServices _services =
+      widget.services ??
+      AppServices(
+        feedback: GameFeedback(settings: AppSettings(createKeyValueStore())),
+        ads: FakeRewardedAds(fails: _options.adsFail),
+      );
   final _safeArea = createSafeAreaInsets();
 
   @override
@@ -42,11 +40,7 @@ class _WordrisAppState extends State<WordrisApp> {
       theme: buildWordrisTheme(),
       builder: (context, child) =>
           SafeAreaInsetsScope(insets: _safeArea, child: child!),
-      home: HomeScreen(
-        dictionaries: _dictionaries,
-        feedback: _feedback,
-        launchOptions: widget.launchOptions ?? LaunchOptions.fromUri(Uri.base),
-      ),
+      home: HomeScreen(services: _services, launchOptions: _options),
     );
   }
 }

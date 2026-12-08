@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flame/components.dart';
+import 'package:flutter/painting.dart' show FontWeight, TextStyle;
 import 'package:wordris_core/wordris_core.dart';
 
 import '../theme.dart';
@@ -39,6 +40,12 @@ class BoardComponent extends PositionComponent {
   Cell? beckonCell;
   double _clock = 0;
 
+  /// Cells where the selected letter would complete a word, with the word:
+  /// the guidance of the first levels. Drawn softly; it is a hint, not an
+  /// instruction.
+  Map<Cell, String> hintCells = const {};
+  TextPaint? _hintPaint;
+
   @override
   void update(double dt) {
     super.update(dt);
@@ -56,6 +63,16 @@ class BoardComponent extends PositionComponent {
     for (final tile in _tiles.values) {
       tile.resize(cell);
     }
+    _hintPaint = TextPaint(
+      style: TextStyle(
+        fontFamily: wordrisFont,
+        fontWeight: FontWeight.w700,
+        fontSize: cell * 0.2,
+        height: 1,
+        letterSpacing: cell * 0.01,
+        color: WordrisColors.matched.withValues(alpha: 0.85),
+      ),
+    );
   }
 
   /// Centre of [cell] in board coordinates. Rows above 0 and below the last
@@ -146,6 +163,32 @@ class BoardComponent extends PositionComponent {
             radius,
           ),
           col == highlightColumn ? lit : slot,
+        );
+      }
+    }
+
+    if (hintCells.isNotEmpty) {
+      final wave = 0.5 + 0.5 * math.sin(_clock * 4);
+      final glow = Paint()
+        ..color = WordrisColors.matched.withValues(alpha: 0.16 + 0.14 * wave);
+      for (final MapEntry(key: hint, value: word) in hintCells.entries) {
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromLTWH(
+              hint.col * cell + inset,
+              hint.row * cell + inset,
+              cell - 2 * inset,
+              cell - 2 * inset,
+            ),
+            radius,
+          ),
+          glow,
+        );
+        _hintPaint?.render(
+          canvas,
+          word,
+          Vector2((hint.col + 0.5) * cell, (hint.row + 0.5) * cell),
+          anchor: Anchor.center,
         );
       }
     }
