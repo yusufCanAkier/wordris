@@ -165,20 +165,21 @@ class LevelGame extends TurnBasedGame {
     resume();
     return [
       ...makeRoom(perColumn: GameConfig.continueTilesPerColumn),
-      redealTray(assistChance: 1),
+      redealTray(mustHelp: true),
       ..._judge(),
     ];
   }
 
   @override
-  String chooseLetter(List<String> hand, {double? assistChance}) =>
+  String chooseLetter(List<String> hand, {bool mustHelp = false}) =>
       generator.nextFor(
         board,
         finder,
-        assistChance: assistChance ?? rules.assistChance,
+        assistChance: mustHelp ? 1 : rules.assistChance,
         crowdedBoardAssist: rules.crowdedBoardAssist,
         hand: hand,
         helpfulTiers: _helpfulTiers,
+        mustHelp: mustHelp,
       );
 
   /// Letters that help, most wanted first: ones that damage an obstacle

@@ -117,6 +117,10 @@ class LetterGenerator {
   /// of a helpful letter: sets of letters, most wanted first. The first set
   /// that is not empty is the one the hand is checked against; the letter
   /// comes from the first set that has one the vowel band allows.
+  ///
+  /// The vowel band can leave no helpful letter to deal (a run of vowels,
+  /// then only a vowel helps). With [mustHelp] the band gives way in that
+  /// case; pass an [assistChance] of 1 with it.
   String nextFor(
     Board board,
     WordFinder finder, {
@@ -124,6 +128,7 @@ class LetterGenerator {
     double crowdedBoardAssist = 1,
     List<String> hand = const [],
     Iterable<List<String>> Function()? helpfulTiers,
+    bool mustHelp = false,
   }) {
     if (dealing == LetterDealing.bag) {
       return _nextWithFlatAssist(board, finder, assistChance);
@@ -136,9 +141,18 @@ class LetterGenerator {
           assistChance + (1 - assistChance) * fill * crowdedBoardAssist;
       final helpful = helpfulTiers == null
           ? _wordTier(board, finder, hand, chance)
-          : _firstUsableTier(helpfulTiers(), hand, chance, wantVowel);
+          : _firstUsableTier(
+              helpfulTiers(),
+              hand,
+              chance,
+              wantVowel,
+              mustHelp: mustHelp,
+            );
       final matching = _matching(helpful, wantVowel);
       if (matching.isNotEmpty) return _remember(_pickWeighted(matching));
+      if (mustHelp && helpful.isNotEmpty) {
+        return _remember(_pickWeighted(helpful));
+      }
     }
     return _remember(_drawBestFit(board, finder.dictionary, wantVowel, hand));
   }
@@ -162,19 +176,22 @@ class LetterGenerator {
     Iterable<List<String>> tiers,
     List<String> hand,
     double chance,
-    bool? wantVowel,
-  ) {
+    bool? wantVowel, {
+    bool mustHelp = false,
+  }) {
     var decided = false;
+    List<String>? first;
     for (final tier in tiers) {
       if (tier.isEmpty) continue;
       if (!decided) {
         if (hand.any(tier.contains)) return const [];
         if (_rng.nextDouble() >= chance) return const [];
         decided = true;
+        first = tier;
       }
       if (_matching(tier, wantVowel).isNotEmpty) return tier;
     }
-    return const [];
+    return mustHelp && first != null ? first : const [];
   }
 
   String _nextWithFlatAssist(

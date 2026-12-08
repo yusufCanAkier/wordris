@@ -737,6 +737,56 @@ void main() {
       expect(game.tray, hasLength(game.rules.traySize));
     });
 
+    group('continue deals a letter that helps', () {
+      // No word on the board and no vowel. Once the continue has taken two
+      // letters off each column, an A on the first one reads AŞK downwards.
+      LevelGame lost(int attempt, List<String> tray) {
+        final game = play(
+          spec(goals: const [WordsGoal(1)]),
+          ['.....', 'BCDFG', 'ŞDFGB', 'KFGBC', 'CGBCD', 'BBCDF'],
+          tray: tray,
+          language: turkish,
+          dictionary: Dictionary(const ['AŞK']),
+          attempt: attempt,
+        );
+        for (var column = 0; column < 5; column++) {
+          game.drop(0, column);
+        }
+        expect(game.isLost, isTrue);
+        return game;
+      }
+
+      List<String> letters(LevelGame game) => [
+        for (final tile in game.tray) tile.letter,
+      ];
+
+      test('after a run of vowels, when only a vowel helps', () {
+        // The board holds consonants only, so the letters dealt on the way
+        // to the loss are vowels: the vowel band asks for a consonant next.
+        for (var attempt = 1; attempt <= 12; attempt++) {
+          final game = lost(attempt, ['B', 'C', 'D']);
+          game.continueAfterLoss();
+
+          expect(letters(game), contains('A'), reason: 'attempt $attempt');
+          expect(game.generator.helpfulLetters(game.board, game.finder), ['A']);
+        }
+      });
+
+      test('whatever the old tray held', () {
+        // The A waits in the tray through the loss; it is dealt out with
+        // the rest and must not count as "already in the hand".
+        for (var attempt = 1; attempt <= 12; attempt++) {
+          final game = lost(attempt, ['B', 'A', 'D', 'F', 'G', 'B', 'C', 'D']);
+          expect(letters(game)[1], 'A');
+          game.continueAfterLoss();
+
+          expect(letters(game), contains('A'), reason: 'attempt $attempt');
+          // One helpful letter is enough: the rest of the tray is ordinary.
+          expect(letters(game).where((letter) => letter == 'A'), hasLength(1));
+        }
+      });
+    });
+
     test('continue works once per attempt', () {
       final game = nearlyFull();
       game.drop(0, 1);

@@ -76,35 +76,40 @@ class TurnBasedGame extends GameSession {
     if (board.isFull) end(GameOverReason.boardFull),
   ];
 
-  /// Deals every tray slot afresh; [assistChance] overrides the rules' for
-  /// these letters.
+  /// Deals every tray slot afresh. With [mustHelp] the new tray holds a
+  /// letter that helps whenever there is one, whatever came before.
   @protected
-  TrayDealt redealTray({double? assistChance}) {
+  TrayDealt redealTray({bool mustHelp = false}) {
     _scripted.clear();
+    // The letters on their way out say nothing about the new hand.
+    final dealt = <String>[];
     for (var slot = 0; slot < _tray.length; slot++) {
-      _tray[slot] = _dealTile(slot: slot, assistChance: assistChance);
+      final tile = newTile(chooseLetter(dealt, mustHelp: mustHelp));
+      dealt.add(tile.letter);
+      _tray[slot] = tile;
     }
     return TrayDealt(tray);
   }
 
-  /// The letter for tray slot [slot], given the letters in [hand].
+  /// The letter for a tray slot, given the letters in [hand].
   @protected
-  String chooseLetter(List<String> hand, {double? assistChance}) =>
+  String chooseLetter(List<String> hand, {bool mustHelp = false}) =>
       generator.nextFor(
         board,
         finder,
-        assistChance: assistChance ?? rules.assistChance,
+        assistChance: mustHelp ? 1 : rules.assistChance,
         crowdedBoardAssist: rules.crowdedBoardAssist,
         hand: hand,
+        mustHelp: mustHelp,
       );
 
-  Tile _dealTile({int? slot, double? assistChance}) {
+  Tile _dealTile({int? slot}) {
     if (_scripted.isNotEmpty) return newTile(_scripted.removeAt(0));
     return newTile(
       chooseLetter([
         for (var i = 0; i < _tray.length; i++)
           if (i != slot) _tray[i].letter,
-      ], assistChance: assistChance),
+      ]),
     );
   }
 }
