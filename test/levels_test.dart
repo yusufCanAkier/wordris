@@ -191,6 +191,79 @@ void main() {
         }
       });
 
+      test('the level that teaches the Mixer is stuck until it is mixed, and '
+          'the mix opens two moves', () {
+        final named = scripts(language);
+        final level = levels.singleWhere((level) => level.script == 'mixer');
+        expect(level.id, 4);
+        final script = named['mixer']!;
+        expect(script.mixed, hasLength(script.layout.length));
+
+        LevelGame start([int attempt = 1]) => LevelGame(
+          level: level,
+          language: language,
+          dictionary: dictionary,
+          script: script,
+          attempt: attempt,
+        );
+
+        /// The (tray slot, column) pairs that make a word.
+        List<(int, int)> openings(LevelGame game) => [
+          for (var slot = 0; slot < game.tray.length; slot++)
+            for (var col = 0; col < game.board.width; col++)
+              if ((game.preview(slot, col)?.chains ?? 0) > 0) (slot, col),
+        ];
+        List<String> stack(LevelGame game) =>
+            game.board.toRows().sublist(game.board.height - 3);
+
+        final game = start();
+        expect(stack(game), script.layout);
+        expect(openings(game), isEmpty, reason: 'no move before the mix');
+        expect(game.canMix, isTrue);
+
+        final plan = game.planMix()!;
+        expect(plan.swap, isNull);
+        final events = game.applyMix(plan);
+        expect(events.single, isA<TilesMixed>());
+        expect(stack(game), script.mixed);
+        expect(game.finder.findClearable(game.board), isEmpty);
+        expect(game.moves, 0);
+        // At least two thirds of the letters have moved: it shows.
+        expect(
+          plan.moves.length * 3,
+          greaterThanOrEqualTo(game.board.tileCount * 2),
+        );
+
+        // Two letters of the tray make a word each, in two columns each.
+        final open = openings(game);
+        expect(open.map((opening) => opening.$1).toSet(), {0, 1});
+        expect(open, hasLength(4));
+
+        // Whichever is played first, the other still has its word.
+        for (final (slot, col) in open) {
+          final played = start()..applyMix(start().planMix()!);
+          final other = played.tray[1 - slot];
+          final first = played.drop(slot, col);
+          expect(first.whereType<WordsCleared>(), hasLength(1));
+          final next = played.tray.indexOf(other);
+          expect(next, isNot(-1));
+          expect(
+            [
+              for (var column = 0; column < played.board.width; column++)
+                played.preview(next, column)?.chains ?? 0,
+            ],
+            contains(greaterThan(0)),
+            reason: '$slot in column $col first',
+          );
+        }
+
+        // Every attempt opens the same way.
+        final again = start(5);
+        expect(stack(again), script.layout);
+        again.applyMix(again.planMix()!);
+        expect(stack(again), script.mixed);
+      });
+
       test('the first bonus rounds are rich in words', () {
         final paths = PathWordFinder(dictionary);
         for (var number = 1; number <= 12; number++) {
