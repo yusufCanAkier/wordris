@@ -311,13 +311,19 @@ abstract class PrototypeGame extends FlameGame {
       return Pace.wordShown;
     });
     enqueue(() {
-      for (final tile in event.removed) {
+      for (final MapEntry(key: cell, value: tile)
+          in event.removedByCell.entries) {
         final component = board.release(tile);
         if (component == null) continue;
-        component.pop(Pace.burst);
+        // The letter bursts where the rules had it, even if a slow frame
+        // kept its fall from finishing on screen.
+        final center = board.centerOf(cell);
+        component
+          ..snapTo(center)
+          ..pop(Pace.burst);
         board.add(
           Burst(
-            center: component.position,
+            center: center,
             color: WordrisColors.matched,
             reach: board.cell * 1.1,
             particleSize: board.cell * 0.13,
@@ -376,12 +382,18 @@ abstract class PrototypeGame extends FlameGame {
     });
   }
 
+  /// The longest step of game time one frame may take. After a stalled
+  /// frame the animation carries on from where it was instead of skipping
+  /// ahead, so the player still sees what happened.
+  static const maxFrameSeconds = 0.1;
+
   @override
   void update(double dt) {
-    super.update(dt);
-    _updateShake(dt);
+    final step = math.min(dt, maxFrameSeconds);
+    super.update(step);
+    _updateShake(step);
     if (!busy) return;
-    _wait -= dt;
+    _wait -= step;
     while (_wait <= 0 && _steps.isNotEmpty) {
       _wait += _steps.removeFirst()();
     }

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flame/components.dart';
 import 'package:flutter/animation.dart' show Curves;
 import 'package:flutter/painting.dart' show FontWeight, TextStyle;
@@ -113,7 +115,7 @@ class RealtimeView extends PrototypeGame {
   void update(double dt) {
     super.update(dt);
     if (busy || session.isOver) return;
-    _fallClock += dt * 1000;
+    _fallClock += math.min(dt, PrototypeGame.maxFrameSeconds) * 1000;
     if (_fallClock >= game.fallIntervalMs) {
       _fallClock = 0;
       _advance(game.tick());
