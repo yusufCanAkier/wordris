@@ -1,0 +1,221 @@
+import 'dart:math' as math;
+import 'dart:ui';
+
+import 'package:flame/components.dart';
+import 'package:flutter/animation.dart' show Curve, Curves;
+import 'package:flutter/painting.dart' show FontWeight, TextStyle;
+import 'package:wordris_core/wordris_core.dart';
+
+import '../theme.dart';
+
+enum TileLook {
+  /// Resting on the board.
+  normal,
+
+  /// Part of the player's current selection or the chosen tray letter.
+  selected,
+
+  /// Part of a word that is about to clear.
+  matched,
+
+  /// Still in the air: the falling letter, or rain that has been announced.
+  falling,
+}
+
+/// One letter tile. Positioned by its centre so it can scale in place.
+class TileComponent extends PositionComponent {
+  TileComponent(this.tile, {required this.letterScore, required double cell})
+    : super(anchor: Anchor.center) {
+    resize(cell);
+  }
+
+  final Tile tile;
+  final int letterScore;
+
+  TileLook look = TileLook.normal;
+
+  /// Resting size relative to a cell; animations scale around it.
+  double baseScale = 1;
+
+  double _cell = 0;
+  late TextPaint _letterPaint;
+  late TextPaint _scorePaint;
+
+  Vector2? _moveFrom;
+  Vector2? _moveTo;
+  double _moveTime = 0;
+  double _moveDuration = 0;
+  Curve _moveCurve = Curves.linear;
+
+  double _popTime = -1;
+  double _popDuration = 0;
+  double _appearTime = -1;
+  double _shakeTime = -1;
+  double _bumpTime = -1;
+
+  bool get isMoving => _moveTo != null;
+
+  void resize(double cell) {
+    _cell = cell;
+    size = Vector2.all(cell);
+    _letterPaint = TextPaint(
+      style: TextStyle(
+        fontFamily: wordrisFont,
+        fontWeight: FontWeight.w700,
+        fontSize: cell * 0.56,
+        height: 1,
+        color: WordrisColors.tileText,
+      ),
+    );
+    _scorePaint = TextPaint(
+      style: TextStyle(
+        fontFamily: wordrisFont,
+        fontWeight: FontWeight.w600,
+        fontSize: cell * 0.2,
+        height: 1,
+        color: WordrisColors.tileText.withValues(alpha: 0.55),
+      ),
+    );
+  }
+
+  /// Glides to [target]; a move already under way is replaced.
+  void moveTo(
+    Vector2 target, {
+    required double duration,
+    Curve curve = Curves.easeIn,
+  }) {
+    if (duration <= 0) {
+      snapTo(target);
+      return;
+    }
+    _moveFrom = position.clone();
+    _moveTo = target.clone();
+    _moveTime = 0;
+    _moveDuration = duration;
+    _moveCurve = curve;
+  }
+
+  void snapTo(Vector2 target) {
+    _moveFrom = null;
+    _moveTo = null;
+    position.setFrom(target);
+  }
+
+  /// Small squash when the tile lands.
+  void bump() => _bumpTime = 0;
+
+  /// Grows in from nothing, for a tile that just came into being.
+  void appear() {
+    _appearTime = 0;
+    scale.setAll(0);
+  }
+
+  bool get isPopping => _popTime >= 0;
+
+  void shake() => _shakeTime = 0;
+
+  /// Bursts and removes itself.
+  void pop(double duration) {
+    _popTime = 0;
+    _popDuration = duration;
+  }
+
+  @override
+  void update(double dt) {
+    super.update(dt);
+    final target = _moveTo;
+    if (target != null) {
+      _moveTime += dt;
+      final t = (_moveTime / _moveDuration).clamp(0.0, 1.0);
+      position
+        ..setFrom(_moveFrom!)
+        ..lerp(target, _moveCurve.transform(t));
+      if (t >= 1) {
+        _moveFrom = null;
+        _moveTo = null;
+      }
+    }
+
+    var scaleX = baseScale;
+    var scaleY = baseScale;
+    if (_popTime >= 0) {
+      _popTime += dt;
+      final t = (_popTime / _popDuration).clamp(0.0, 1.0);
+      // Swell briefly, then shrink away.
+      final swell = t < 0.3
+          ? 1 + 0.25 * (t / 0.3)
+          : 1.25 * (1 - (t - 0.3) / 0.7);
+      scaleX = scaleY = baseScale * swell;
+      if (t >= 1) removeFromParent();
+    } else if (_appearTime >= 0) {
+      _appearTime += dt;
+      final t = (_appearTime / 0.18).clamp(0.0, 1.0);
+      scaleX = scaleY = baseScale * Curves.easeOutBack.transform(t);
+      if (t >= 1) _appearTime = -1;
+    } else if (_bumpTime >= 0) {
+      _bumpTime += dt;
+      final t = (_bumpTime / 0.16).clamp(0.0, 1.0);
+      final squash = math.sin(t * math.pi) * 0.12;
+      scaleX = baseScale * (1 + squash);
+      scaleY = baseScale * (1 - squash);
+      if (t >= 1) _bumpTime = -1;
+    }
+    scale.setValues(scaleX, scaleY);
+
+    if (_shakeTime >= 0) {
+      _shakeTime += dt;
+      if (_shakeTime >= 0.3) _shakeTime = -1;
+    }
+  }
+
+  @override
+  void render(Canvas canvas) {
+    final (face, edge) = switch (look) {
+      TileLook.normal => (WordrisColors.tile, WordrisColors.tileEdge),
+      TileLook.selected => (WordrisColors.selected, WordrisColors.selectedEdge),
+      TileLook.matched => (WordrisColors.matched, WordrisColors.matchedEdge),
+      TileLook.falling => (WordrisColors.falling, WordrisColors.fallingEdge),
+    };
+
+    final shakeOffset = _shakeTime >= 0
+        ? math.sin(_shakeTime * 60) * _cell * 0.06 * (1 - _shakeTime / 0.3)
+        : 0.0;
+    final inset = _cell * 0.05;
+    final lip = _cell * 0.07;
+    final radius = Radius.circular(_cell * 0.18);
+    final body = Rect.fromLTWH(
+      inset + shakeOffset,
+      inset,
+      _cell - 2 * inset,
+      _cell - 2 * inset,
+    );
+
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(body, radius),
+      Paint()..color = edge,
+    );
+    final top = Rect.fromLTWH(
+      body.left,
+      body.top,
+      body.width,
+      body.height - lip,
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(top, radius),
+      Paint()..color = face,
+    );
+
+    _letterPaint.render(
+      canvas,
+      tile.letter,
+      Vector2(top.center.dx, top.center.dy),
+      anchor: Anchor.center,
+    );
+    _scorePaint.render(
+      canvas,
+      '$letterScore',
+      Vector2(top.right - _cell * 0.09, top.bottom - _cell * 0.06),
+      anchor: Anchor.bottomRight,
+    );
+  }
+}

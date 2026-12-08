@@ -1,0 +1,35 @@
+{
+    "name": "wordris prototip",
+    "short_name": "wordris",
+    "start_url": ".",
+    "display": "standalone",
+    "background_color": "#171A33",
+    "theme_color": "#171A33",
+    "description": "wordris (kod adı): düşen harflerle kelime oyunu prototipi",
+    "orientation": "portrait-primary",
+    "prefer_related_applications": false,
+    "icons": [
+        {
+            "src": "icons/Icon-192.png",
+            "sizes": "192x192",
+            "type": "image/png"
+        },
+        {
+            "src": "icons/Icon-512.png",
+            "sizes": "512x512",
+            "type": "image/png"
+        },
+        {
+            "src": "icons/Icon-maskable-192.png",
+            "sizes": "192x192",
+            "type": "image/png",
+            "purpose": "maskable"
+        },
+        {
+            "src": "icons/Icon-maskable-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "maskable"
+        }
+    ]
+}

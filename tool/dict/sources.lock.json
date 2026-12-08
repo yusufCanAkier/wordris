@@ -1,0 +1,41 @@
+{
+  "note": "Sozluk kaynaklari kilidi. tool/dict/build_dict.dart bu dosyadaki adreslerden indirir ve sha256 tutmazsa durur. Aciklama: docs/sozluk.md",
+  "sources": [
+    {
+      "id": "enable",
+      "description": "ENABLE (Enhanced North American Benchmark Lexicon) kelime listesi",
+      "url": "https://raw.githubusercontent.com/dolph/dictionary/233d25a56b9ac8bef906916ccf091a976995cce0/enable1.txt",
+      "version": "dolph/dictionary@233d25a56b9ac8bef906916ccf091a976995cce0 (ENABLE1 yansisi)",
+      "sha256": "3f16130220645692ed49c7134e24a18504c2ca55b3c012f7290e3e77c63b1a89",
+      "license": "Public domain",
+      "use": "Ingilizce: gecerli kelime kumesi"
+    },
+    {
+      "id": "scowl",
+      "description": "SCOWL (Spell Checker Oriented Word Lists) 2020.12.07",
+      "url": "https://downloads.sourceforge.net/project/wordlist/SCOWL/2020.12.07/scowl-2020.12.07.tar.gz",
+      "version": "2020.12.07",
+      "sha256": "5587667caa20c4891390c2d42dbb4d5c4c3f41bee77af1457ece3ba23fb859cc",
+      "license": "SCOWL (MIT benzeri, izin verici); bildirim: third_party/dict/SCOWL-Copyright.txt",
+      "use": "Ingilizce: yayginlik katmani (boyut 10, 20, 35)"
+    },
+    {
+      "id": "zemberek-dictionary",
+      "description": "Zemberek-NLP ana sozlugu (master-dictionary.dict)",
+      "url": "https://raw.githubusercontent.com/ahmetaa/zemberek-nlp/677a06accf9d50d7ec8fd59378fad4c5fd18046a/morphology/src/main/resources/tr/master-dictionary.dict",
+      "version": "ahmetaa/zemberek-nlp@677a06accf9d50d7ec8fd59378fad4c5fd18046a",
+      "sha256": "a3eb2fe74709e97dc0cddabf9a1f2fa1190bf14391527bf96af35e775d71562a",
+      "license": "Apache-2.0; bildirim: third_party/dict/zemberek-nlp-LICENSE.txt",
+      "use": "Turkce: madde baslari ve fiil kokleri"
+    },
+    {
+      "id": "zemberek-frequency",
+      "description": "Zemberek-NLP sozcuk sikligi listesi (freq-100k.txt.gz)",
+      "url": "https://raw.githubusercontent.com/ahmetaa/zemberek-nlp/677a06accf9d50d7ec8fd59378fad4c5fd18046a/experiment/src/main/resources/ambiguity/freq-100k.txt.gz",
+      "version": "ahmetaa/zemberek-nlp@677a06accf9d50d7ec8fd59378fad4c5fd18046a",
+      "sha256": "e4df06a22da1185cd463d02174a15150702870edf8cdad9c971fbeb89a5a9e18",
+      "license": "Apache-2.0; bildirim: third_party/dict/zemberek-nlp-LICENSE.txt",
+      "use": "Turkce: yayginlik suzgeci (ilk 100 bin yuzey bicimi)"
+    }
+  ]
+}
