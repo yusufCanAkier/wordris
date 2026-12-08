@@ -1944,11 +1944,11 @@ void main() {
       final state = await _openBonus(tester);
       final bar = tester.widget<TierBar>(find.byType(TierBar));
 
-      expect(bar.thresholds, [50, 90, 140]);
+      expect(bar.thresholds, [55, 100, 155]);
       expect(state.game.thresholds, bar.thresholds);
-      expect(tierName(BonusGame.tierFor(50, 'tr')), 'Bronz');
-      expect(tierName(BonusGame.tierFor(90, 'tr')), 'Gümüş');
-      expect(tierName(BonusGame.tierFor(140, 'tr')), 'Altın');
+      expect(tierName(BonusGame.tierFor(55, 'tr')), 'Bronz');
+      expect(tierName(BonusGame.tierFor(100, 'tr')), 'Gümüş');
+      expect(tierName(BonusGame.tierFor(155, 'tr')), 'Altın');
     });
 
     testWidgets('leaving a round that was started asks first and ends it', (

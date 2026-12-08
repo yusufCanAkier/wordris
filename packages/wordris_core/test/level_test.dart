@@ -1131,17 +1131,18 @@ void main() {
 
     test('the score decides the tier, per language', () {
       expect(BonusGame.tierFor(0, 'tr'), BonusTier.none);
-      expect(BonusGame.tierFor(49, 'tr'), BonusTier.none);
-      expect(BonusGame.tierFor(50, 'tr'), BonusTier.bronze);
-      expect(BonusGame.tierFor(89, 'tr'), BonusTier.bronze);
-      expect(BonusGame.tierFor(90, 'tr'), BonusTier.silver);
-      expect(BonusGame.tierFor(139, 'tr'), BonusTier.silver);
-      expect(BonusGame.tierFor(140, 'tr'), BonusTier.gold);
-      expect(BonusGame.tierFor(94, 'en'), BonusTier.bronze);
-      expect(BonusGame.tierFor(95, 'en'), BonusTier.silver);
-      expect(BonusGame.tierFor(150, 'en'), BonusTier.gold);
+      expect(BonusGame.tierFor(54, 'tr'), BonusTier.none);
+      expect(BonusGame.tierFor(55, 'tr'), BonusTier.bronze);
+      expect(BonusGame.tierFor(99, 'tr'), BonusTier.bronze);
+      expect(BonusGame.tierFor(100, 'tr'), BonusTier.silver);
+      expect(BonusGame.tierFor(154, 'tr'), BonusTier.silver);
+      expect(BonusGame.tierFor(155, 'tr'), BonusTier.gold);
+      expect(BonusGame.tierFor(99, 'en'), BonusTier.bronze);
+      expect(BonusGame.tierFor(100, 'en'), BonusTier.silver);
+      expect(BonusGame.tierFor(169, 'en'), BonusTier.silver);
+      expect(BonusGame.tierFor(170, 'en'), BonusTier.gold);
       expect(round(1).tier, BonusTier.none);
-      expect(round(1, turkish).thresholds, [50, 90, 140]);
+      expect(round(1, turkish).thresholds, [55, 100, 155]);
     });
   });
 
