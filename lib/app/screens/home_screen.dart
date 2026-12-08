@@ -123,30 +123,33 @@ class _HomeScreenState extends State<HomeScreen> {
                       onTap: () => _open(GameMode.main),
                     ),
                     const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _SideEntry(
-                            key: const ValueKey('play-endless'),
-                            icon: Icons.all_inclusive_rounded,
-                            title: 'Sonsuz mod',
-                            summary: 'Harfler düşer, hız artar',
-                            loading: _opening == GameMode.endless,
-                            onTap: () => _open(GameMode.endless),
+                    IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(
+                            child: _SideEntry(
+                              key: const ValueKey('play-endless'),
+                              icon: Icons.all_inclusive_rounded,
+                              title: 'Sonsuz mod',
+                              summary: 'Harfler düşer, hız artar',
+                              loading: _opening == GameMode.endless,
+                              onTap: () => _open(GameMode.endless),
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: _SideEntry(
-                            key: const ValueKey('play-bonus'),
-                            icon: Icons.star_rounded,
-                            title: 'Bonus',
-                            summary: 'Kelimeyi sen seç',
-                            loading: _opening == GameMode.bonus,
-                            onTap: () => _open(GameMode.bonus),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: _SideEntry(
+                              key: const ValueKey('play-bonus'),
+                              icon: Icons.star_rounded,
+                              title: 'Bonus',
+                              summary: 'Kelimeyi sen seç',
+                              loading: _opening == GameMode.bonus,
+                              onTap: () => _open(GameMode.bonus),
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                     const SizedBox(height: 20),
                     const _SectionLabel('KELİME DİLİ'),

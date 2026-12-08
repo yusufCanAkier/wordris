@@ -101,14 +101,18 @@ class TurnBasedView extends PrototypeGame {
     for (var slot = 0; slot < game.tray.length; slot++) {
       final tile = board.tileFor(game.tray[slot]);
       if (tile == null) continue;
-      final isSelected = slot == selectedSlot;
+      // While the tutorial waits for a letter to be picked, none looks
+      // picked already.
+      final isSelected =
+          slot == selectedSlot && guidePhase != GuidePhase.pickLetter;
       tile
         ..look = isSelected ? TileLook.selected : TileLook.normal
         ..baseScale = isSelected ? 1.15 : 1.0
         ..beckon = guidePhase == GuidePhase.pickLetter && slot == guideSlot;
     }
-    board.beckonColumn = guidePhase == GuidePhase.pickColumn
-        ? guideStep!.column
+    final column = guideStep?.column;
+    board.beckonCell = guidePhase == GuidePhase.pickColumn && column != null
+        ? Cell(column, session.board.landingRow(column) ?? 0)
         : null;
   }
 

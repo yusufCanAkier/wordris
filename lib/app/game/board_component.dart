@@ -34,8 +34,9 @@ class BoardComponent extends PositionComponent {
   /// True when the stack is close to the top.
   bool danger = false;
 
-  /// Column the tutorial points at: it glows and an arrow bobs above it.
-  int? beckonColumn;
+  /// Where the tutorial wants the next letter: the column glows and an
+  /// arrow bobs above this cell, where the letter will land.
+  Cell? beckonCell;
   double _clock = 0;
 
   @override
@@ -149,13 +150,13 @@ class BoardComponent extends PositionComponent {
       }
     }
 
-    final beckon = beckonColumn;
+    final beckon = beckonCell;
     if (beckon != null) {
       final wave = 0.5 + 0.5 * math.sin(_clock * 7);
       canvas.drawRRect(
         RRect.fromRectAndRadius(
           Rect.fromLTWH(
-            beckon * cell + inset,
+            beckon.col * cell + inset,
             inset,
             cell - 2 * inset,
             size.y - 2 * inset,
@@ -165,7 +166,10 @@ class BoardComponent extends PositionComponent {
         Paint()
           ..color = WordrisColors.accent.withValues(alpha: 0.12 + 0.2 * wave),
       );
-      final tip = Offset((beckon + 0.5) * cell, -cell * (0.2 + 0.12 * wave));
+      final tip = Offset(
+        (beckon.col + 0.5) * cell,
+        beckon.row * cell + cell * (0.3 - 0.14 * wave),
+      );
       canvas.drawPath(
         Path()
           ..moveTo(tip.dx, tip.dy)

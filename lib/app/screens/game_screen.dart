@@ -544,7 +544,7 @@ class _FirstMoveHint extends StatelessWidget {
       GameMode.endless => (
         'Bir sütuna dokun: harf oraya düşer. '
             'Parmağını kaydırarak yer seç, bırakınca düşer.',
-        0.15,
+        0.6,
       ),
       GameMode.bonus => (
         'Komşu harflerin üzerinden parmağını kaydır ya da sırayla dokun, '
