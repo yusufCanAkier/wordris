@@ -107,13 +107,59 @@ elle çizilmiş bir tahtayla açılır; düğme parlar ve tahta ilk karışıma 
 harf kabul etmez. Bu ilk karışımın sonucu önceden bellidir ve tepsideki iki
 harfe birer kelime bırakır.
 
+## Jokerler
+
+Üç joker var; tepsinin solundaki **Joker** düğmesi üçünü birden açar. Düğmenin
+köşesindeki sayı bu oyunda kalan kullanım hakkıdır.
+
+| Joker | Ne yapar | Hamle sayılır mı |
+| --- | --- | --- |
+| **İpucu** | Kelime kuran bir hamleyi gösterir: tepsideki harf seçilir, sütun ve kurulacak kelime parlar. Önce hedefi ilerleten, sonra en uzun, sonra en çok puan getiren hamle. Bir sonraki hamleye ya da 6 saniyeye kadar durur. | Hayır |
+| **Silgi** | Dokunduğun serbest harfi (ya da bekleyen joker harfi) siler; üstündekiler düşer. Taşı, buzlu ve kilitli harfi silmez; öyle bir kareye dokunursan silgi harcanmaz. "Vazgeç" ile bırakılır. | Hayır |
+| **Joker harf** | Tepsiye dördüncü bir harf olarak gelir (pembe, yıldızlı) ve bıraktığın yerde her harfin yerine geçer. Kendi puanı 0'dır; bir kelimede en çok 2 joker harf olur. Kelime çıkmazsa tahtada bekler. Bırakmadan önce düğmesinden "Geri al" ile geri alınır. | Evet |
+
+Kurallar:
+
+- Bir denemede (ve bir sonsuz oyunda) en çok **2 joker** kullanılır; "Devam
+  et" bu sayıyı sıfırlamaz. Bonus turunda joker yoktur.
+- Her jokerden en çok **3** tane birikir. Stoğu dolu bir joker kazanılırsa
+  yeri olan başka bir jokere çevrilir (önce ipucu, sonra silgi, sonra joker
+  harf); hiçbirinde yer yoksa kaybolur ve "stok dolu" bildirimi çıkar.
+- İpucu kurulabilecek kelime bulamazsa harcanmaz: "Şu an kurulabilecek kelime
+  yok" yazar ve Karıştır düğmesi parlar.
+- Joker kullanılan denemede 3 yıldız, seri ve uzun kelime sayaçları
+  ilerlemez.
+
+**Kazanma:**
+
+| Kaynak | Ödül |
+| --- | --- |
+| 8., 14. ve 17. bölümler | Dersin jokerinden 1 tane (bir kez) |
+| Bonus kademesi | Bronz: ipucu, gümüş: silgi, altın: joker harf (her bonus bir kez) |
+| Jokersiz, ilk kez 3 yıldızla bitirilen her 5. bölüm | İpucu |
+| İlk denemede, jokersiz ve "Devam et"siz üst üste bitirilen her 5. bölüm | Silgi |
+| En az 5 harfli (joker harfsiz) kelime kurulan her 3. deneme ya da sonsuz oyun | Joker harf |
+| Günlük hediye (oyun açılınca) | 1., 3., 5. gün ipucu; 2., 4., 6. gün silgi; 7. gün joker harf ve ipucu. Bir gün atlanırsa baştan başlar. |
+| Ödüllü reklam | Stoğu biten jokerden 1 tane. Günde en çok 3 joker, joker harf günde 1. 5. bölüm bitmeden önerilmez. |
+
+Reklamlı joker, stoğu biten jokerin kendi düğmesinde ("reklamla") ve haritada
+bölüm kartındaki joker rafında önerilir. **Reklam henüz gerçek değil:** aynı
+deneme kartı çıkar; yarıda kapatılırsa joker verilmez.
+
+**Dersler.** 8. bölüm üçüncü hamlede ipucunu, 14. bölüm ilk hamlede silgiyi,
+17. bölüm ilk hamlede joker harfi öğretir. Bölüm jokeri hediye eder, Joker
+düğmesi ve ilgili joker parlar; joker kullanılana kadar tahta harf kabul
+etmez. 17. bölümde yan yana duran iki harfin yanına joker harfi bırakmak adım
+adım gösterilir. Her ders bir kez oynanır.
+
 ## Harita
 
 Aşağıdan yukarı kıvrılan bir yol. Bitmiş bölümlerin altında yıldızları,
 sıradaki bölümde "Oyna", kilitli bölümlerde kilit görünür; zor ve boss
-bölümleri renkle ve adla ayrılır. Sağ üstte toplam yıldız yazar. Bir bölüme
-dokununca hedefi, engelleri ve yıldız eşikleri bir kartta çıkar; bitmiş bölüm
-yeniden oynanabilir. Bir bölüm, önceki bitince açılır; yıldız sayısı kilit
+bölümleri renkle ve adla ayrılır. Sağ üstte toplam yıldız yazar; başlığın
+altında joker stoğu ve üç sayaç durur ("3 yıldız 3/5 · Seri 2/5 · Uzun kelime
+1/3"). Bir bölüme dokununca hedefi, engelleri, yıldız eşikleri ve joker rafı
+bir kartta çıkar; bitmiş bölüm yeniden oynanabilir. Bir bölüm, önceki bitince açılır; yıldız sayısı kilit
 açmaz.
 
 İlk 60 bölüm elle ayarlandı; 61–300 şablonlardan üretilip botla doğrulandı.
@@ -129,8 +175,11 @@ kalmadığında, Karıştır hakkı duruyorsa bölüm bitmeden önce **Karışt�
 sürdür** önerilir (ücretsiz hak varsa ücretsiz, yoksa reklamla); istemezsen
 "Bonusu bitir" dersin. Bonusta karışım, kurulabilecek kelimesi en çok olan
 düzeni seçer. Toplanan
-puana göre bronz, gümüş ya da altın kademe kazanılır; bu sürüm yalnızca
-kademeyi kaydeder (ödül olan jokerler sonraki adımda).
+puana göre bronz, gümüş ya da altın kademe kazanılır; kademe bir joker
+kazandırır (bronz: ipucu, gümüş: silgi, altın: joker harf). Kademe eşikleri
+Türkçe'de 650 / 1200 / 1600, İngilizce'de 550 / 1050 / 1750 puandır (ekranda
+görünen puan). Bonus tahtasında kaybetmek olmadığı için kırmızı "tehlike"
+çerçevesi çıkmaz.
 
 ## Sonsuz mod
 
@@ -141,7 +190,11 @@ başına %10 artar (en çok 2 kat), harf yardımı azalır. **Yığın tepeye ik
 satır kala düşüş %25 yavaşlar.** Harfin çıktığı sütun tepeye kadar dolunca
 oyun biter; oyun başına bir kez "Devam et" önerilir. Karıştır düğmesi alttaki
 düğmelerin sağındadır: basınca düşen harf yerinde bekler (reklam sürerken de),
-karışımdan 1 saniye sonra oyun sürer.
+karışımdan 1 saniye sonra oyun sürer. Yanındaki **Joker** düğmesi alttaki
+düğmelerin yerine üç jokeri getirir; açıkken düşen harf bekler. Burada ipucu
+düşen harfin kelime kurduğu sütunu parlatır ve düşüşü 2 saniye durdurur;
+joker harf düşen harfi joker harfe çevirir; silgi seçilecek harfe dokunulana
+kadar düşüşü bekletir.
 
 ## Bağlantıyla doğrudan açma
 
@@ -158,6 +211,7 @@ sonuna eklenir:
 | `mod=sonsuz` | Sonsuz modu açar (kilitliyken de); `tohum=123` aynı harf sırasını verir. |
 | `mod=ana` | Sıradaki bölümü açar. |
 | `reklam=yok` | Deneme reklamı "yüklenemedi" durumuna düşer; Karıştır düğmesi "reklam yok" görünür. |
+| `joker=2` | Her jokerden o kadar (0–3) ile başlar. |
 
 Örnek: `…/wordris/?mod=harita&ilerleme=23`, `…/wordris/?bolum=60&dil=en`.
 
@@ -165,11 +219,11 @@ sonuna eklenir:
 
 - **Kayıt yok.** İlerleme, yıldızlar ve rekor sayfa yenilenince sıfırlanır
   (Adım 5).
-- **Jokerler yok** (Adım 4). 8., 14. ve 17. bölümlerin öğreteceği ipucu, silgi
-  ve joker harf dersleri bu yüzden gösterilmez; o bölümler sıradan bölüm
-  olarak oynanır. Bonus kademesinin ödülü verilmez.
-- **Gerçek reklam yok.** "Devam et" ve reklamlı Karıştır bir deneme kartı
-  gösterir.
+- **Kayıt olmadığı için joker stoğu ve sayaçlar da** sayfa yenilenince
+  sıfırlanır; her açılış ilk gün sayılır ve günlük hediyenin 1. günü (1 ipucu)
+  verilir.
+- **Gerçek reklam yok.** "Devam et", reklamlı Karıştır ve reklamlı joker bir
+  deneme kartı gösterir.
 - Yalnızca tarayıcıda çalışır; mağaza uygulaması yok.
 
 ## Açık konular

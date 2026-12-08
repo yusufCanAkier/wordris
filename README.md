@@ -31,9 +31,14 @@ Pages, bir değişiklik birleştikten sonra açıldıysa yayını elle başlat:
 hamle sayılmaz; deneme başına bir kez ücretsiz, sonrası (şimdilik deneme
 kartı olan) ödüllü reklamla. 4. bölüm bunu öğretir.
 
+Bölümlerde ve sonsuz modda üç **joker** var: ipucu, silgi ve joker harf. Bir
+oyunda en çok 2 joker kullanılır; jokerler bölümlerden, bonuslardan, günlük
+hediyeden ve stoğu bitince ödüllü reklamdan kazanılır. 8., 14. ve 17.
+bölümler birer jokeri öğretir.
+
 İlerleme henüz kaydedilmiyor: sayfa yenilenince baştan başlar. İleri bir
 bölümü denemek için adresin sonuna parametre eklenir, örneğin
-`?mod=harita&ilerleme=23` ya da `?bolum=38`
+`?mod=harita&ilerleme=23`, `?bolum=38` ya da `?bolum=20&joker=2`
 ([tam liste](docs/bolumler.md#bağlantıyla-doğrudan-açma)).
 
 Kelime dili, ses ve titreşim ana ekrandan seçilir.
