@@ -1,0 +1,111 @@
+name: Otomatik birleştirme
+
+# CI bir pull request için başarıyla bitince o PR'ı main'e birleştirir.
+#
+# `workflow_run` her zaman main'deki bu dosyayla çalışır; PR'ın getirdiği
+# iş akışı dosyası burada geçerli olmaz. Bu iş akışı depoyu çekmez ve PR'dan
+# gelen hiçbir kodu ya da metni çalıştırmaz: dal adı ve commit yalnızca
+# ortam değişkeni olarak okunur, PR bilgisi GitHub API'sinden veri olarak
+# alınır.
+#
+# Durdurmak için: PR'ı taslak yapın, PR'a `no-automerge` etiketi ekleyin ya
+# da bu dosyayı silin.
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions: {}
+
+concurrency:
+  group: auto-merge-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: false
+
+jobs:
+  merge:
+    name: PR'ı main'e birleştir
+    # Yalnızca bu depodaki `cursor/` dallarından açılmış PR'ların başarılı
+    # CI koşuları. Çatallardan (fork) gelen PR'lar hiçbir zaman birleşmez.
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      startsWith(github.event.workflow_run.head_branch, 'cursor/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # PR'ı main'e birleştirmek
+      pull-requests: write # PR'ı birleştirildi olarak kapatmak
+      actions: write # birleştirmeden sonra main için CI'ı başlatmak
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+      HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      - name: Birleştirilecek PR'ı bul
+        id: find
+        run: |
+          set -euo pipefail
+
+          # Aynı depodan, main'i hedefleyen, açık ve CI'ın koştuğu commit'i
+          # hâlâ en üstte taşıyan PR. Koşudan sonra yeni commit geldiyse
+          # eşleşmez; o commit'in kendi CI koşusu beklenir.
+          prs=$(gh pr list --state open --base main --head "$HEAD_BRANCH" --limit 20 \
+            --json number,isDraft,isCrossRepository,headRefOid,headRefName,labels)
+          pr=$(jq -c --arg sha "$HEAD_SHA" '
+            [ .[]
+              | select(.isCrossRepository | not)
+              | select(.headRefName | startswith("cursor/"))
+              | select(.headRefOid == $sha)
+            ] | first // empty' <<<"$prs")
+
+          if [ -z "$pr" ]; then
+            echo "::notice title=Birleştirilmedi::Bu CI koşusuna karşılık gelen, main'i hedefleyen açık bir PR yok ya da PR'a yeni commit gelmiş."
+            exit 0
+          fi
+
+          number=$(jq -r '.number' <<<"$pr")
+          if ! [[ "$number" =~ ^[0-9]+$ ]]; then
+            echo "::error title=Birleştirilmedi::PR numarası okunamadı."
+            exit 1
+          fi
+          if [ "$(jq -r '.isDraft' <<<"$pr")" = "true" ]; then
+            echo "::notice title=Birleştirilmedi::PR #$number taslak. Hazır olarak işaretlenince bir sonraki başarılı CI koşusunda birleşir."
+            exit 0
+          fi
+          if [ "$(jq -r 'any(.labels[]; .name == "no-automerge")' <<<"$pr")" = "true" ]; then
+            echo "::notice title=Birleştirilmedi::PR #$number üzerinde no-automerge etiketi var."
+            exit 0
+          fi
+
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+
+      - name: Birleştir
+        if: steps.find.outputs.number != ''
+        env:
+          PR_NUMBER: ${{ steps.find.outputs.number }}
+        run: |
+          set -euo pipefail
+
+          # --match-head-commit: PR'ın başı CI'ın koştuğu commit değilse
+          # GitHub birleştirmeyi reddeder.
+          if ! gh pr merge "$PR_NUMBER" --merge --match-head-commit "$HEAD_SHA"; then
+            echo "::error title=Birleştirilemedi::PR #$PR_NUMBER birleştirilemedi. Çakışma olabilir ya da PR .github/workflows altında değişiklik içeriyor olabilir (bu iş akışının yetkisi buna yetmez); böyle bir PR'ı elle birleştirin."
+            exit 1
+          fi
+          echo "::notice title=Birleştirildi::PR #$PR_NUMBER main'e birleştirildi."
+
+      # Bu iş akışının yaptığı birleştirme main'de yeni bir CI koşusu
+      # başlatmaz (GitHub kuralı). Oyun adresi güncellensin diye main için CI
+      # ve yayın elle başlatılır.
+      - name: main için CI ve yayını başlat
+        if: steps.find.outputs.number != ''
+        run: |
+          set -euo pipefail
+
+          if ! gh workflow run ci.yml --ref main; then
+            echo "::error title=Yayın başlatılamadı::PR birleşti ama main için CI başlatılamadı. Actions > CI > Run workflow ile main dalında elle başlatın."
+            exit 1
+          fi
