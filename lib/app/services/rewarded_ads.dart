@@ -67,12 +67,20 @@ class _FakeAd extends StatefulWidget {
 }
 
 class _FakeAdState extends State<_FakeAd> {
-  late final Timer _timer = Timer(widget.duration, () {
-    if (mounted) {
-      Navigator.of(context)
-          .pop(widget.fails ? AdResult.failed : AdResult.rewarded);
-    }
-  });
+  late final Timer _timer = Timer(
+    widget.duration,
+    () => _close(widget.fails ? AdResult.failed : AdResult.rewarded),
+  );
+  bool _closed = false;
+
+  // Once only: the card is still there for a moment after it was closed,
+  // and a second pop would take the game's screen with it.
+  void _close(AdResult result) {
+    if (_closed || !mounted) return;
+    _closed = true;
+    _timer.cancel();
+    Navigator.of(context).pop(result);
+  }
 
   @override
   void initState() {
@@ -138,8 +146,7 @@ class _FakeAdState extends State<_FakeAd> {
                     style: TextButton.styleFrom(
                       minimumSize: const Size(96, 48),
                     ),
-                    onPressed: () =>
-                        Navigator.of(context).pop(AdResult.dismissed),
+                    onPressed: () => _close(AdResult.dismissed),
                     child: const Text('Reklamı kapat'),
                   ),
                 ),

@@ -28,6 +28,7 @@ import 'package:wordris/app/services/app_services.dart';
 import 'package:wordris/app/services/level_repository.dart';
 import 'package:wordris/app/services/rewarded_ads.dart';
 import 'package:wordris/app/theme.dart';
+import 'package:wordris/app/tutorial.dart';
 import 'package:wordris/app/wordris_app.dart';
 import 'package:wordris_core/wordris_core.dart';
 
@@ -211,6 +212,23 @@ LevelSpec _level({
 /// A board with KU and ÇA on the floor; Ş and Y, the first two letters of
 /// the tray, complete KUŞ and ÇAY.
 const _twoWords = LevelScript(layout: ['KU.ÇA.'], tray: ['Ş', 'Y', 'B']);
+
+/// A board whose letters make no word as they stand, and where a K above
+/// a U on a Ş, or above an A on a Z or a T, would: a mix helps the K of the
+/// tray.
+const _stuck = LevelScript(layout: ['ŞZŞTŞZ', 'UAUAUA'], tray: ['K', 'B', 'B']);
+
+/// An endless game that starts on a stack.
+class _StackedEndless extends RealtimeGame {
+  _StackedEndless(List<String> rows)
+    : super(
+        language: Language.turkish,
+        dictionary: Dictionary(_words),
+        seed: 7,
+      ) {
+    placeStartingRows(rows);
+  }
+}
 
 /// A level that is lost after five moves: a 5 x 6 board with one row free
 /// and no word to make.
@@ -2425,6 +2443,758 @@ void main() {
     });
   });
 
+  group('mixer', () {
+    /// A level on [_stuck]; the ads are on once level 5 is done.
+    Future<LevelScreenState> openStuck(
+      WidgetTester tester, {
+      AppServices? services,
+      Dictionary? dictionary,
+      LevelScript script = _stuck,
+    }) => _openLevel(
+      tester,
+      _level(id: 20, goals: const [WordsGoal(9)]),
+      script: script,
+      services: services ?? _services(progress: _progressAfter(19)),
+      dictionary: dictionary,
+    );
+
+    Future<void> mix(WidgetTester tester) async {
+      await tester.tap(_key('mixer-button'));
+      await _pumpFor(tester, 1200);
+    }
+
+    List<String> letters(Board board) =>
+        [for (final cell in board.occupiedCells) board.tileAt(cell)!.letter]
+          ..sort();
+
+    testWidgets('the first mix is free: the letters trade places, and no '
+        'move is counted', (tester) async {
+      final recorder = _Recorder();
+      final services = _services(
+        recorder: recorder,
+        progress: _progressAfter(19),
+      );
+      final state = await openStuck(tester, services: services);
+      final view = state.view;
+      final rules = state.game;
+      final before = rules.board.toRows();
+      final lettersBefore = letters(rules.board);
+
+      expect(_textOf(tester, 'mixer-label'), 'Karıştır');
+      expect(_textOf(tester, 'mixer-free'), '1');
+      expect(find.byTooltip('Karıştır: 1 ücretsiz hak'), findsOneWidget);
+
+      await tester.tap(_key('mixer-button'));
+      await _pumpFor(tester, 100);
+      expect(view.mixing, isTrue);
+
+      // The letters are on their way, not there yet.
+      final moved = [
+        for (final cell in rules.board.occupiedCells)
+          if (before[cell.row][cell.col] != rules.board.tileAt(cell)!.letter)
+            cell,
+      ];
+      expect(moved, isNotEmpty);
+      double offBy(Cell cell) => view.board
+          .tileFor(rules.board.tileAt(cell)!)!
+          .position
+          .distanceTo(view.board.centerOf(cell));
+      expect(moved.map(offBy), contains(greaterThan(1)));
+
+      // The board takes no letter meanwhile.
+      await tester.tapAt(_cellOnScreen(tester, view, const Cell(0, 7)));
+      await _pumpFor(tester, 1200);
+
+      expect(view.busy, isFalse);
+      expect(view.mixing, isFalse);
+      expect(moved.map(offBy), everyElement(lessThan(0.01)));
+      expect(rules.board.toRows(), isNot(before));
+      expect(letters(rules.board), lettersBefore);
+      expect(rules.moves, 0);
+      expect(rules.score, 0);
+      expect(rules.mixesUsed, 1);
+      expect(_textOf(tester, 'move-count'), '0');
+      expect(
+        view.board.tiles.length,
+        rules.board.tileCount + rules.tray.length,
+      );
+      expect(recorder.sound.kinds, contains(SoundKind.mix));
+      expect(
+        (services.analytics as _RecordingAnalytics).events,
+        contains('mixer_used'),
+      );
+      // The K of the tray now has a word to make.
+      expect([
+        for (var col = 0; col < 6; col++) rules.preview(0, col)?.chains ?? 0,
+      ], contains(1));
+    });
+
+    testWidgets('the second and the third mix cost an ad each; then the '
+        'rights are spent', (tester) async {
+      final progress = _progressAfter(19);
+      final state = await openStuck(
+        tester,
+        services: _services(progress: progress),
+      );
+      final rules = state.game;
+      await mix(tester);
+
+      expect(_key('mixer-free'), findsNothing);
+      expect(_key('mixer-ad'), findsOneWidget);
+      expect(_textOf(tester, 'mixer-label'), 'Karıştır');
+      expect(find.byTooltip('Karıştır: reklam izleyerek'), findsOneWidget);
+
+      final before = rules.board.toRows();
+      await tester.tap(_key('mixer-button'));
+      await _pumpFor(tester, 200);
+      expect(_key('fake-ad'), findsOneWidget);
+      // Nothing moves until the ad has been watched.
+      expect(rules.mixesUsed, 1);
+      expect(rules.board.toRows(), before);
+
+      await _pumpFor(tester, 1600);
+      expect(_key('fake-ad'), findsNothing);
+      expect(rules.mixesUsed, 2);
+      expect(rules.board.toRows(), isNot(before));
+      expect(progress.rewardedAdsToday, 1);
+
+      await tester.tap(_key('mixer-button'));
+      await _pumpFor(tester, 2000);
+      expect(rules.mixesUsed, 3);
+      expect(progress.rewardedAdsToday, 2);
+      expect(rules.moves, 0);
+
+      expect(_textOf(tester, 'mixer-label'), 'hak bitti');
+      expect(_key('mixer-ad'), findsNothing);
+      await tester.tap(_key('mixer-button'));
+      await _pumpFor(tester, 600);
+      expect(_key('fake-ad'), findsNothing);
+      expect(rules.mixesUsed, 3);
+    });
+
+    testWidgets('an ad closed early mixes nothing and uses nothing up', (
+      tester,
+    ) async {
+      final progress = _progressAfter(19);
+      final state = await openStuck(
+        tester,
+        services: _services(progress: progress),
+      );
+      final rules = state.game;
+      await mix(tester);
+      final before = rules.board.toRows();
+
+      await tester.tap(_key('mixer-button'));
+      await _pumpFor(tester, 200);
+      _expectTouchTargets(tester, ['close-ad'], _phone);
+      await tester.tap(_key('close-ad'));
+      await _pumpFor(tester, 800);
+
+      expect(_key('fake-ad'), findsNothing);
+      expect(find.text('Reklam yüklenemedi. Sonra dene.'), findsNothing);
+      expect(rules.mixesUsed, 1);
+      expect(rules.board.toRows(), before);
+      expect(progress.rewardedAdsToday, 0);
+      // The game's screen is still there, and so is the offer.
+      expect(find.byType(LevelScreen), findsOneWidget);
+      expect(_key('mixer-ad'), findsOneWidget);
+    });
+
+    testWidgets('without an ad to show the button says so; a tap tries and '
+        'mixes nothing', (tester) async {
+      final progress = _progressAfter(19);
+      final state = await openStuck(
+        tester,
+        services: _services(progress: progress, adsFail: true),
+      );
+      final rules = state.game;
+      // The free mix needs no ad.
+      await mix(tester);
+      expect(rules.mixesUsed, 1);
+      final before = rules.board.toRows();
+
+      expect(_textOf(tester, 'mixer-label'), 'reklam yok');
+      expect(_key('mixer-ad'), findsNothing);
+
+      await tester.tap(_key('mixer-button'));
+      await _pumpFor(tester, 1600);
+
+      expect(find.text('Reklam yüklenemedi. Sonra dene.'), findsOneWidget);
+      expect(rules.mixesUsed, 1);
+      expect(rules.board.toRows(), before);
+      expect(progress.rewardedAdsToday, 0);
+      expect(_textOf(tester, 'mixer-label'), 'reklam yok');
+    });
+
+    testWidgets('after the last ad of the day the button says so and '
+        'is off', (tester) async {
+      final progress = _progressAfter(19);
+      for (var ad = 0; ad < GameConfig.dailyRewardedAds; ad++) {
+        progress.countRewardedAd();
+      }
+      final state = await openStuck(
+        tester,
+        services: _services(progress: progress),
+      );
+      // The free mix is not an ad.
+      expect(_textOf(tester, 'mixer-free'), '1');
+      await mix(tester);
+      expect(state.game.mixesUsed, 1);
+
+      expect(_textOf(tester, 'mixer-label'), 'bugünlük bitti');
+      await tester.tap(_key('mixer-button'));
+      await _pumpFor(tester, 600);
+      expect(_key('fake-ad'), findsNothing);
+      expect(state.game.mixesUsed, 1);
+    });
+
+    testWidgets('no ad is offered for a mix before level 5 is done', (
+      tester,
+    ) async {
+      final state = await openStuck(
+        tester,
+        services: _services(progress: _progressAfter(3)),
+      );
+      await mix(tester);
+      expect(state.game.mixesUsed, 1);
+
+      expect(_textOf(tester, 'mixer-label'), 'hak bitti');
+      expect(_key('mixer-ad'), findsNothing);
+      await tester.tap(_key('mixer-button'));
+      await _pumpFor(tester, 600);
+      expect(_key('fake-ad'), findsNothing);
+      expect(state.game.mixesUsed, 1);
+    });
+
+    testWidgets('is off with fewer than four free letters, or when they are '
+        'all the same', (tester) async {
+      var state = await openStuck(
+        tester,
+        script: const LevelScript(layout: ['KU.Ç..'], tray: ['B', 'B', 'B']),
+      );
+      expect(_textOf(tester, 'mixer-free'), '1');
+      await mix(tester);
+      expect(state.game.mixesUsed, 0);
+      expect(state.game.board.toRows().last, 'KU.Ç..');
+      expect(find.byType(SnackBar), findsNothing);
+
+      await tester.pumpWidget(const SizedBox());
+      state = await openStuck(
+        tester,
+        script: const LevelScript(layout: ['AAAAA.'], tray: ['B', 'B', 'B']),
+      );
+      await mix(tester);
+      expect(state.game.mixesUsed, 0);
+    });
+
+    testWidgets('is off while a move plays out', (tester) async {
+      final state = await openStuck(tester);
+      final view = state.view;
+
+      await tester.tapAt(_cellOnScreen(tester, view, const Cell(0, 7)));
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(view.busy, isTrue);
+      await tester.tap(_key('mixer-button'));
+      await _pumpFor(tester, 1200);
+
+      expect(state.game.moves, 1);
+      expect(state.game.mixesUsed, 0);
+      expect(_textOf(tester, 'mixer-free'), '1');
+    });
+
+    testWidgets('a mix that cannot help says so and costs nothing', (
+      tester,
+    ) async {
+      final services = _services(progress: _progressAfter(19));
+      final state = await openStuck(
+        tester,
+        services: services,
+        dictionary: Dictionary(const []),
+      );
+      final before = state.game.board.toRows();
+
+      await mix(tester);
+
+      expect(
+        find.text('Bu tahtada karıştırmak işe yaramıyor.'),
+        findsOneWidget,
+      );
+      expect(state.game.mixesUsed, 0);
+      expect(state.game.board.toRows(), before);
+      expect(_textOf(tester, 'mixer-free'), '1');
+      expect(
+        (services.analytics as _RecordingAnalytics).events,
+        contains('mixer_useless'),
+      );
+    });
+
+    testWidgets('a mixed board without a move trades a letter of the tray', (
+      tester,
+    ) async {
+      // Only K helps, wherever an A ends up above a T.
+      final state = await openStuck(
+        tester,
+        script: const LevelScript(
+          layout: ['AAAAAA', 'TTTTTT'],
+          tray: ['B', 'Z', 'B'],
+        ),
+        dictionary: Dictionary(const ['KAT']),
+      );
+      final view = state.view;
+      final rules = state.game;
+      final dearest = rules.tray[1];
+
+      await mix(tester);
+
+      expect(rules.mixesUsed, 1);
+      expect([for (final tile in rules.tray) tile.letter], ['B', 'K', 'B']);
+      expect(view.board.tileFor(dearest), isNull);
+      final dealt = view.board.tileFor(rules.tray[1])!;
+      expect(dealt.position.distanceTo(view.slotCenter(1)), lessThan(0.01));
+      expect(
+        view.board.tiles.length,
+        rules.board.tileCount + rules.tray.length,
+      );
+
+      // The new letter makes its word.
+      final column = [
+        for (var col = 0; col < 6; col++)
+          if ((rules.preview(1, col)?.chains ?? 0) > 0) col,
+      ].first;
+      await _move(tester, view, 1, column);
+      expect(view.lastWord, 'KAT');
+    });
+
+    testWidgets('level 4 teaches it: the board waits for the mix, which '
+        'comes out as drawn', (tester) async {
+      final services = _services(progress: _progressAfter(3));
+      await _pumpApp(
+        tester,
+        services: services,
+        launchOptions: const LaunchOptions(level: 4),
+      );
+      await _pumpFor(tester, 600);
+      final state = _levelScreen(tester);
+      final view = state.view;
+      final rules = state.game;
+      final script = (await services.levels.script(
+        rules.level,
+        Language.turkish,
+      ))!;
+      List<String> stack() =>
+          rules.board.toRows().sublist(rules.board.height - 3);
+
+      expect(stack(), script.layout);
+      expect(_textOf(tester, 'mixer-lesson'), LevelLessons.beforeMix);
+      expect(_key('mixer-beckon'), findsOneWidget);
+      expect(_key('first-move-hint'), findsNothing);
+
+      // Neither the tray nor the board answers before the mix.
+      await tester.tapAt(_slotOnScreen(tester, view, 1));
+      await tester.pump();
+      expect(view.selectedSlot, 0);
+      await tester.tapAt(_cellOnScreen(tester, view, const Cell(0, 7)));
+      await _pumpFor(tester, 600);
+      expect(rules.moves, 0);
+      // Nor does a hint point at a move that is not there.
+      await _pumpFor(tester, 8000);
+      expect(rules.moves, 0);
+      expect(_key('mixer-lesson'), findsOneWidget);
+
+      await mix(tester);
+
+      expect(stack(), script.mixed);
+      expect(rules.mixesUsed, 1);
+      expect(rules.moves, 0);
+      expect(_key('mixer-lesson'), findsNothing);
+      expect(_key('mixer-beckon'), findsNothing);
+      expect(_textOf(tester, 'note-text'), LevelLessons.afterMix);
+      expect(_textOf(tester, 'mixer-label'), 'hak bitti');
+
+      await tester.tap(_key('lesson-read'));
+      await tester.pump();
+      expect(_key('lesson-card'), findsNothing);
+
+      // K, the first letter of the tray, now makes KUŞ on the left.
+      await _move(tester, view, 0, 0);
+      expect(view.lastWord, 'KUŞ');
+      expect(rules.moves, 1);
+    });
+
+    testWidgets('the rules sheet of a level tells about it', (tester) async {
+      await openStuck(tester);
+      await tester.tap(_key('show-rules'));
+      await _pumpFor(tester, 600);
+
+      expect(
+        find.descendant(
+          of: _key('rules-sheet'),
+          matching: find.textContaining('Karıştır'),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    group('in the endless mode', () {
+      Future<EndlessScreenState> openStacked(
+        WidgetTester tester, {
+        AppServices? services,
+      }) async {
+        final all = services ?? _services(progress: _progressAfter(19));
+        all.endlessIntroSeen = true;
+        await _pumpScreen(
+          tester,
+          EndlessScreen(
+            services: all,
+            language: Language.turkish,
+            dictionary: Dictionary(_words),
+            game: _StackedEndless(const ['ŞZŞTŞZ', 'UAUAUA']),
+          ),
+        );
+        return _endlessScreen(tester);
+      }
+
+      testWidgets('the letter waits through the mix and a second longer', (
+        tester,
+      ) async {
+        final state = await openStacked(tester);
+        final view = state.view;
+        final rules = state.game;
+        final piece = rules.piece!.tile;
+        final before = rules.board.toRows();
+
+        expect(_textOf(tester, 'mixer-free'), '1');
+        await tester.tap(_key('mixer-button'));
+        await _pumpFor(tester, 100);
+        final row = rules.piece!.row;
+        expect(view.onHold, isTrue);
+        expect(rules.mixesUsed, 1);
+
+        // 0.6 s of mixing, then a second of rest.
+        await _pumpFor(tester, 1400);
+        expect(view.onHold, isTrue);
+        expect(rules.piece!.tile, piece);
+        expect(rules.piece!.row, row);
+        // The buttons wait as well.
+        await tester.tap(_key('drop-now'));
+        await tester.pump();
+        expect(rules.piece!.tile, piece);
+
+        await _pumpFor(tester, 500);
+        expect(view.onHold, isFalse);
+        expect(view.busy, isFalse);
+        expect(rules.board.toRows(), isNot(before));
+        expect(rules.moves, 0);
+
+        await _pumpFor(tester, 1500);
+        expect(rules.piece!.row, greaterThan(row));
+      });
+
+      testWidgets('the letter waits through the ad as well, and falls on '
+          'when the ad is closed', (tester) async {
+        final progress = _progressAfter(19);
+        final state = await openStacked(
+          tester,
+          services: _services(progress: progress),
+        );
+        final view = state.view;
+        final rules = state.game;
+        await tester.tap(_key('mixer-button'));
+        await _pumpFor(tester, 2200);
+        expect(view.onHold, isFalse);
+        expect(_key('mixer-ad'), findsOneWidget);
+
+        await tester.tap(_key('mixer-button'));
+        await _pumpFor(tester, 200);
+        final row = rules.piece!.row;
+        expect(_key('fake-ad'), findsOneWidget);
+        expect(view.onHold, isTrue);
+
+        await tester.tap(_key('close-ad'));
+        await _pumpFor(tester, 400);
+        expect(view.onHold, isFalse);
+        expect(rules.mixesUsed, 1);
+        expect(progress.rewardedAdsToday, 0);
+
+        await _pumpFor(tester, 1500);
+        expect(rules.piece!.row, greaterThan(row));
+      });
+
+      testWidgets('is off during the walk-through', (tester) async {
+        final services = _services(progress: _progressAfter(19));
+        await _pumpScreen(
+          tester,
+          EndlessScreen(
+            services: services,
+            language: Language.turkish,
+            dictionary: Dictionary(_words),
+            game: _StackedEndless(const ['ŞZŞTŞZ', 'UAUAUA']),
+          ),
+        );
+        final state = _endlessScreen(tester);
+        expect(_key('endless-intro'), findsOneWidget);
+
+        await tester.tap(_key('mixer-button'), warnIfMissed: false);
+        await _pumpFor(tester, 1200);
+        expect(state.game.mixesUsed, 0);
+      });
+    });
+
+    group('in a bonus round', () {
+      final anagrams = Dictionary(const [
+        'KAT',
+        'KTA',
+        'AKT',
+        'ATK',
+        'TAK',
+        'TKA',
+      ]);
+
+      Future<BonusScreenState> openRound(
+        WidgetTester tester,
+        List<String> rows, {
+        AppServices? services,
+        Size size = _phone,
+      }) async {
+        await _pumpScreen(
+          tester,
+          BonusScreen(
+            services: services ?? _services(progress: _progressAfter(19)),
+            language: Language.turkish,
+            dictionary: anagrams,
+            number: 1,
+            game: BonusGame.fromRows(
+              rows: rows,
+              language: Language.turkish,
+              dictionary: anagrams,
+            ),
+          ),
+          size: size,
+        );
+        final state = tester.state<BonusScreenState>(find.byType(BonusScreen));
+        expect(state.view.isLoaded, isTrue);
+        return state;
+      }
+
+      Future<void> spell(
+        WidgetTester tester,
+        BonusScreenState state,
+        List<Cell> cells,
+      ) async {
+        for (final cell in cells) {
+          await tester.tapAt(_cellOnScreen(tester, state.view, cell));
+          await tester.pump();
+        }
+        await tester.tap(_key('submit-word'));
+        await _pumpFor(tester, 2500);
+      }
+
+      const firstWord = [Cell(0, 7), Cell(1, 7), Cell(2, 7)];
+
+      testWidgets('the button mixes the board and drops the selection', (
+        tester,
+      ) async {
+        final state = await openRound(tester, const [
+          'TXKXAX',
+          'XAXTXK',
+          'KXTXAX',
+        ]);
+        final rules = state.game;
+        final before = rules.board.toRows();
+        await tester.tapAt(_cellOnScreen(tester, state.view, const Cell(0, 7)));
+        await tester.pump();
+        expect(rules.selection, hasLength(1));
+
+        expect(_textOf(tester, 'mixer-free'), '1');
+        await mix(tester);
+
+        expect(rules.mixesUsed, 1);
+        expect(rules.selection, isEmpty);
+        expect(rules.board.toRows(), isNot(before));
+        expect(rules.paths.hasWord(rules.board), isTrue);
+        expect(_key('mixer-ad'), findsOneWidget);
+      });
+
+      testWidgets('out of words, a mix is offered; taking it plays on', (
+        tester,
+      ) async {
+        final state = await openRound(tester, const ['T.....', 'KATKXA']);
+        final rules = state.game;
+        await spell(tester, state, firstWord);
+
+        expect(rules.words, ['KAT']);
+        expect(rules.isOver, isFalse);
+        expect(_key('out-of-words'), findsOneWidget);
+        expect(find.text('Kelime kalmadı'), findsOneWidget);
+        expect(find.text('ücretsiz'), findsOneWidget);
+        expect(_key('bonus-result'), findsNothing);
+        _expectTouchTargets(tester, ['mix-and-continue', 'end-bonus'], _phone);
+
+        await tester.tap(_key('mix-and-continue'));
+        await _pumpFor(tester, 1200);
+
+        expect(_key('out-of-words'), findsNothing);
+        expect(rules.isOver, isFalse);
+        expect(rules.mixesUsed, 1);
+        expect(rules.paths.hasWord(rules.board), isTrue);
+
+        // The last word leaves one letter: nothing to mix, the round ends.
+        await spell(
+          tester,
+          state,
+          rules.paths.findWords(rules.board).values.first,
+        );
+        expect(rules.words, hasLength(2));
+        expect(_key('out-of-words'), findsNothing);
+        expect(_key('bonus-result'), findsOneWidget);
+      });
+
+      testWidgets('the offered mix can be turned down, which ends the '
+          'round', (tester) async {
+        final services = _services(progress: _progressAfter(19));
+        final state = await openRound(tester, const [
+          'T.....',
+          'KATKXA',
+        ], services: services);
+        await spell(tester, state, firstWord);
+
+        await tester.tap(_key('end-bonus'));
+        await _pumpFor(tester, 800);
+
+        expect(state.game.isOver, isTrue);
+        expect(state.game.mixesUsed, 0);
+        expect(_key('out-of-words'), findsNothing);
+        expect(_key('bonus-result'), findsOneWidget);
+        expect(services.progress.bonus(1)!.score, state.game.score);
+      });
+
+      testWidgets('a later offer costs an ad', (tester) async {
+        final progress = _progressAfter(19);
+        // A board that runs out of words one word after its first mix,
+        // with letters left that a second mix brings together.
+        final state = await openRound(tester, const [
+          'XXKXXX',
+          'XXXTKA',
+          'KTXAXT',
+        ], services: _services(progress: progress));
+        final rules = state.game;
+        await mix(tester);
+        expect(rules.mixesUsed, 1);
+
+        var guard = 0;
+        while (!rules.outOfWords && !rules.isOver && guard++ < 6) {
+          await spell(
+            tester,
+            state,
+            rules.paths.findWords(rules.board).values.first,
+          );
+        }
+        expect(rules.outOfWords, isTrue);
+        expect(_key('out-of-words'), findsOneWidget);
+        expect(find.text('reklam izle'), findsOneWidget);
+
+        await tester.tap(_key('mix-and-continue'));
+        await _pumpFor(tester, 200);
+        expect(_key('fake-ad'), findsOneWidget);
+        await _pumpFor(tester, 2000);
+
+        expect(_key('out-of-words'), findsNothing);
+        expect(rules.mixesUsed, 2);
+        expect(rules.isOver, isFalse);
+        expect(progress.rewardedAdsToday, 1);
+      });
+
+      testWidgets('with no mix left to offer the round ends by itself', (
+        tester,
+      ) async {
+        // Ads are not on yet: the free mix is the only one.
+        final state = await openRound(tester, const [
+          'T.....',
+          'KATKXA',
+          'KATKXA',
+        ], services: _services(progress: _progressAfter(3)));
+        final rules = state.game;
+        await mix(tester);
+        expect(_textOf(tester, 'mixer-label'), 'hak bitti');
+
+        var guard = 0;
+        while (!rules.isOver && guard++ < 6) {
+          await spell(
+            tester,
+            state,
+            rules.paths.findWords(rules.board).values.first,
+          );
+          expect(_key('out-of-words'), findsNothing);
+        }
+        expect(rules.isOver, isTrue);
+        expect(_key('bonus-result'), findsOneWidget);
+      });
+
+      for (final size in _phoneViewports) {
+        final name = '${size.width.toInt()}x${size.height.toInt()}';
+
+        testWidgets('the offer fits $name', (tester) async {
+          final state = await openRound(tester, const [
+            'T.....',
+            'KATKXA',
+          ], size: size);
+          await spell(tester, state, firstWord);
+
+          expect(tester.takeException(), isNull);
+          _expectTouchTargets(tester, ['mix-and-continue', 'end-bonus'], size);
+          final card = tester.getRect(_key('out-of-words'));
+          expect(card.top, greaterThanOrEqualTo(0));
+          expect(card.bottom, lessThanOrEqualTo(size.height));
+        });
+      }
+    });
+
+    for (final size in _phoneViewports) {
+      final name = '${size.width.toInt()}x${size.height.toInt()}';
+
+      testWidgets('the lesson of level 4 fits $name', (tester) async {
+        await _pumpApp(
+          tester,
+          services: _services(progress: _progressAfter(3)),
+          launchOptions: const LaunchOptions(level: 4),
+          size: size,
+        );
+        await _pumpFor(tester, 600);
+        final view = _levelScreen(tester).view;
+
+        expect(tester.takeException(), isNull);
+        _expectBoardFits(tester, view, size);
+        _expectTouchTargets(tester, ['mixer-button'], size);
+        final button = tester.getRect(_key('mixer-button'));
+        expect(button.width, greaterThanOrEqualTo(48));
+        expect(button.height, greaterThanOrEqualTo(48));
+        // The button keeps clear of the tray; the tray stays in reach.
+        final last = _slotOnScreen(tester, view, 2);
+        expect(button.left - last.dx, greaterThanOrEqualTo(22));
+        expect(
+          last.dx - _slotOnScreen(tester, view, 1).dx,
+          greaterThanOrEqualTo(44),
+        );
+        // The card leaves the letters of the board in view.
+        Rect card() => tester.getRect(
+          find
+              .ancestor(of: _key('note-text'), matching: find.byType(Container))
+              .first,
+        );
+        final top = view.game.board.height - 3;
+        final letters =
+            _cellOnScreen(tester, view, Cell(0, top)).dy - view.board.cell / 2;
+        expect(card().bottom, lessThanOrEqualTo(letters));
+
+        await tester.tap(_key('mixer-button'));
+        await _pumpFor(tester, 1200);
+        expect(tester.takeException(), isNull);
+        _expectTouchTargets(tester, ['lesson-read'], size);
+        expect(card().bottom, lessThanOrEqualTo(letters));
+      });
+    }
+  });
+
   group('on a phone', () {
     for (final size in _phoneViewports) {
       final name = '${size.width.toInt()}x${size.height.toInt()}';
@@ -2466,6 +3236,7 @@ void main() {
           'leave-game',
           'show-rules',
           'restart-level',
+          'mixer-button',
         ], size);
         for (final key in ['goal-strip', 'rules-strip']) {
           final strip = tester.getRect(_key(key));
@@ -2566,6 +3337,7 @@ void main() {
           'clear-word',
           'submit-word',
           'finish-bonus',
+          'mixer-button',
         ], size);
 
         await tester.tap(_key('finish-bonus'));
@@ -2588,6 +3360,7 @@ void main() {
           'steer-left',
           'drop-now',
           'steer-right',
+          'mixer-button',
           'intro-skip',
           'intro-continue',
         ], size);

@@ -59,8 +59,7 @@ abstract final class LevelLessons {
   static const beforeMix =
       'Bu harflerle kelime çıkmıyor. Parlayan Karıştır düğmesine dokun.';
   static const afterMix =
-      'Harfler yer değiştirdi. Karıştırmak hamle saymaz; her bölümde bir kez '
-      'ücretsiz.';
+      'Karıştırmak hamle saymaz. Her bölümde bir kez ücretsiz.';
 
   /// Shown on a card when the level opens.
   static const intro = <String, String>{

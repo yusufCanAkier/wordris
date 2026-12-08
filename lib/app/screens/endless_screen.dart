@@ -46,6 +46,7 @@ class EndlessScreen extends StatefulWidget {
     required this.language,
     required this.dictionary,
     this.seed,
+    this.game,
   });
 
   final AppServices services;
@@ -54,6 +55,10 @@ class EndlessScreen extends StatefulWidget {
 
   /// Fixes the letter sequence of the first game; later games are random.
   final int? seed;
+
+  /// The first game to play instead of a newly dealt one; for tests.
+  @visibleForTesting
+  final RealtimeGame? game;
 
   @override
   State<EndlessScreen> createState() => EndlessScreenState();
@@ -111,7 +116,7 @@ class EndlessScreenState extends State<EndlessScreen>
   @override
   void initState() {
     super.initState();
-    _start(widget.seed);
+    _start(widget.seed, widget.game);
     if (!_services.endlessIntroSeen) {
       _introStep = 0;
       view.onHold = true;
@@ -125,13 +130,14 @@ class EndlessScreenState extends State<EndlessScreen>
     super.dispose();
   }
 
-  void _start(int? seed) {
+  void _start(int? seed, [RealtimeGame? game]) {
     view = RealtimeView(
-      RealtimeGame(
-        language: widget.language,
-        dictionary: widget.dictionary,
-        seed: seed ?? math.Random().nextInt(0x7FFFFFFF),
-      ),
+      game ??
+          RealtimeGame(
+            language: widget.language,
+            dictionary: widget.dictionary,
+            seed: seed ?? math.Random().nextInt(0x7FFFFFFF),
+          ),
       feedback: _services.feedback,
     )..revision.addListener(_onGameChanged);
     _bestBefore =
