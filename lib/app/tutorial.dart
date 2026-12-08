@@ -52,6 +52,36 @@ abstract final class LevelLessons {
     'longWord': [
       'Uzun kelime daha çok puan getirir: 4 harf 1,5 kat, 5 harf 2 kat.',
     ],
+    'wild': ['Joker harf eksik harfin yerine geçti. Kendi puanı 0.'],
+  };
+
+  /// The joker a level teaches, by its script name.
+  static const joker = <String, JokerKind>{
+    'hint': JokerKind.hint,
+    'eraser': JokerKind.eraser,
+    'wild': JokerKind.wild,
+  };
+
+  /// Said while the level waits for its joker to be used; the gift of the
+  /// level is named in front of it the first time.
+  static const beforeJoker = <JokerKind, String>{
+    JokerKind.hint:
+        'Joker düğmesinden İpucu\'nu seç: kurulabilecek bir '
+        'kelimeyi gösterir.',
+    JokerKind.eraser:
+        'Tahta dolu. Joker düğmesinden Silgi\'yi seç, sonra bir '
+        'harfe dokun.',
+    JokerKind.wild:
+        'Joker düğmesinden Joker harfi seç: her harfin yerine '
+        'geçer.',
+  };
+
+  /// Said once the joker has been used.
+  static const afterJoker = <JokerKind, String>{
+    JokerKind.hint:
+        'İpucu hamle saymaz. Bir bölümde en çok 2 joker '
+        'kullanılır.',
+    JokerKind.eraser: 'Silgi hamle saymaz. Taşı, buzu ve kilidi silemez.',
   };
 
   /// The level that teaches the Mixer: said while its stuck board waits

@@ -13,6 +13,7 @@ import '../score_display.dart';
 import '../services/app_services.dart';
 import '../services/rewarded_ads.dart';
 import '../theme.dart';
+import 'joker_bar.dart';
 import 'mixer_button.dart';
 import 'play_widgets.dart';
 
@@ -65,7 +66,7 @@ class EndlessScreen extends StatefulWidget {
 }
 
 class EndlessScreenState extends State<EndlessScreen>
-    with MixerHost<EndlessScreen> {
+    with MixerHost<EndlessScreen>, JokerHost<EndlessScreen> {
   static const _introSteps = [
     'Harf yukarıdan düşer. Bir sütuna dokun ya da parmağını kaydır: harf o '
         'sütuna geçer.',
@@ -80,6 +81,7 @@ class EndlessScreenState extends State<EndlessScreen>
   int _bestBefore = 0;
   bool _recordCelebrated = false;
   bool _booked = false;
+  bool _longWordBooked = false;
   bool _watchingAd = false;
 
   /// Step of the first-visit walk-through on screen, or null.
@@ -103,7 +105,61 @@ class EndlessScreenState extends State<EndlessScreen>
 
   @override
   bool get mixerBlocked =>
-      _watchingAd || _introStep != null || _countdown != null;
+      _watchingAd ||
+      jokerBusy ||
+      jokersOpen ||
+      view.erasing ||
+      _introStep != null ||
+      _countdown != null;
+
+  @override
+  AppServices get jokerServices => _services;
+
+  @override
+  PrototypeGame get jokerView => view;
+
+  @override
+  String get jokerMode => 'endless';
+
+  @override
+  bool get jokerBlocked =>
+      _watchingAd ||
+      mixerBusy ||
+      view.mixing ||
+      _introStep != null ||
+      _countdown != null;
+
+  @override
+  bool useHint() => view.showHint();
+
+  @override
+  bool toggleWild() => view.turnWild();
+
+  // The falling letter waits while the jokers are being looked at; the
+  // eraser keeps it waiting until a letter has been chosen.
+  @override
+  void onJokersOpened({required bool open}) =>
+      view.onHold = open || view.erasing;
+
+  @override
+  void onHintFoundNothing() {
+    _mixerBeckonTimer?.cancel();
+    setState(() => _mixerBeckons = true);
+    _mixerBeckonTimer = Timer(const Duration(seconds: 4), () {
+      if (mounted) setState(() => _mixerBeckons = false);
+    });
+  }
+
+  /// True for a moment after a hint found no word: the Mixer is the way
+  /// out, so its button draws the eye.
+  bool _mixerBeckons = false;
+  Timer? _mixerBeckonTimer;
+
+  /// The joker this game earned, for the card at its end.
+  JokerGrant? _earned;
+
+  @override
+  void onMixed() => _mixerBeckons = false;
 
   // The falling letter waits from the tap on; after a mix the view lets
   // it go again by itself.
@@ -126,6 +182,7 @@ class EndlessScreenState extends State<EndlessScreen>
   @override
   void dispose() {
     _countdownTimer?.cancel();
+    _mixerBeckonTimer?.cancel();
     view.revision.removeListener(_onGameChanged);
     super.dispose();
   }
@@ -140,6 +197,10 @@ class EndlessScreenState extends State<EndlessScreen>
           ),
       feedback: _services.feedback,
     )..revision.addListener(_onGameChanged);
+    attachJokers();
+    _earned = null;
+    _longWordBooked = false;
+    _mixerBeckons = false;
     _bestBefore =
         _services.progress.endlessBest(widget.language.code)?.score ?? 0;
     _recordCelebrated = false;
@@ -181,7 +242,14 @@ class EndlessScreenState extends State<EndlessScreen>
         'score': game.score,
         'stage': game.stage,
         'words': game.words.length,
+        'jokers': game.jokersUsed,
       });
+      // One long word a game counts towards a wild letter.
+      if (!_longWordBooked && game.earnedLongWord) {
+        _longWordBooked = true;
+        _earned = _services.jokers.longWordMade();
+        reportJokerGrants(context, _services, [?_earned]);
+      }
     }
   }
 
@@ -302,6 +370,10 @@ class EndlessScreenState extends State<EndlessScreen>
                 'Harfin çıktığı sütun tepeye kadar dolarsa oyun biter.',
                 'Karıştır düğmesi yığındaki harflerin yerini değiştirir. '
                     'Her oyunda bir kez ücretsizdir.',
+                'Jokerler: ipucu düşen harf için bir sütun gösterir, silgi '
+                    'bir harfi siler, joker harf düşen harfi her harfin '
+                    'yerine geçen bir harfe çevirir. Bir oyunda en çok '
+                    '${GameConfig.jokersPerGame} joker kullanılır.',
               ],
             ),
             icon: const Icon(Icons.help_outline_rounded),
@@ -332,7 +404,28 @@ class EndlessScreenState extends State<EndlessScreen>
         ),
       ],
       overlays: (context) => [
-        if (introStep != null)
+        if (jokersOpen)
+          Positioned.fill(
+            child: GestureDetector(
+              key: const ValueKey('joker-scrim'),
+              behavior: HitTestBehavior.opaque,
+              onTap: closeJokers,
+            ),
+          ),
+        if (view.erasing)
+          NoteCard(
+            key: const ValueKey('eraser-pick'),
+            text: 'Silmek istediğin harfe dokun.',
+            actions: [
+              TextButton(
+                key: const ValueKey('eraser-cancel'),
+                style: TextButton.styleFrom(minimumSize: const Size(72, 48)),
+                onPressed: view.stopErasing,
+                child: const Text('Vazgeç'),
+              ),
+            ],
+          )
+        else if (introStep != null)
           NoteCard(
             key: const ValueKey('endless-intro'),
             text: _introSteps[introStep],
@@ -404,6 +497,14 @@ class EndlessScreenState extends State<EndlessScreen>
                   if (game.bestChain > 1) 'en iyi zincir: x${game.bestChain}',
                 ].join(' · '),
               ),
+              if (_earned case final grant?)
+                UnlockNote(
+                  key: const ValueKey('joker-earned'),
+                  icon: grant.given == null
+                      ? Icons.inventory_2_rounded
+                      : jokerIcon(grant.given!),
+                  text: grantText(grant),
+                ),
               if (_canContinue)
                 CardButton(
                   key: const ValueKey('continue-endless'),
@@ -424,45 +525,67 @@ class EndlessScreenState extends State<EndlessScreen>
             ],
           ),
       ],
-      controls: (context) => Row(
-        children: [
-          Expanded(
-            child: _PadButton(
-              key: const ValueKey('steer-left'),
-              icon: Icons.chevron_left_rounded,
-              tooltip: 'Sola',
-              onPressed: () => view.steer(-1),
+      controls: (context) => jokersOpen
+          ? Row(
+              children: [
+                jokerToggle(size: 52),
+                for (final kind in JokerKind.values) ...[
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: LayoutBuilder(
+                      builder: (context, constraints) => jokerButton(
+                        kind,
+                        size: 52,
+                        width: constraints.maxWidth,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            )
+          : Row(
+              children: [
+                Expanded(
+                  child: _PadButton(
+                    key: const ValueKey('steer-left'),
+                    icon: Icons.chevron_left_rounded,
+                    tooltip: 'Sola',
+                    onPressed: () => view.steer(-1),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _PadButton(
+                    key: const ValueKey('drop-now'),
+                    icon: Icons.keyboard_double_arrow_down_rounded,
+                    tooltip: 'Hemen bırak',
+                    highlighted: true,
+                    onPressed: view.dropNow,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _PadButton(
+                    key: const ValueKey('steer-right'),
+                    icon: Icons.chevron_right_rounded,
+                    tooltip: 'Sağa',
+                    onPressed: () => view.steer(1),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                jokerToggle(size: 52),
+                const SizedBox(width: 8),
+                MixerButton(
+                  key: const ValueKey('mixer-button'),
+                  look: mixerLook,
+                  enabled: mixerEnabled,
+                  onPressed: useMixer,
+                  width: 52,
+                  height: 52,
+                  beckon: _mixerBeckons && mixerEnabled,
+                ),
+              ],
             ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: _PadButton(
-              key: const ValueKey('drop-now'),
-              icon: Icons.keyboard_double_arrow_down_rounded,
-              tooltip: 'Hemen bırak',
-              highlighted: true,
-              onPressed: view.dropNow,
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: _PadButton(
-              key: const ValueKey('steer-right'),
-              icon: Icons.chevron_right_rounded,
-              tooltip: 'Sağa',
-              onPressed: () => view.steer(1),
-            ),
-          ),
-          const SizedBox(width: 10),
-          MixerButton(
-            key: const ValueKey('mixer-button'),
-            look: mixerLook,
-            enabled: mixerEnabled,
-            onPressed: useMixer,
-            height: 52,
-          ),
-        ],
-      ),
     );
   }
 }

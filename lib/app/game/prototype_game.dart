@@ -232,6 +232,11 @@ abstract class PrototypeGame extends FlameGame {
           _queueMix(event);
         case HandLetterSwapped():
           onHandLetterSwapped(event);
+        case TileErased():
+          _queueErase(event);
+        case WildOffered() || WildWithdrawn() || PieceTurnedWild():
+          // Shown at once by the view that asked for it.
+          break;
         case WordsRanOut():
           // The screen offers a mix once the word has played out.
           enqueue(() {
@@ -332,14 +337,20 @@ abstract class PrototypeGame extends FlameGame {
         lastWord = word.word;
         lastWordScore = word.score;
       }
-      // Light the letters up in reading order, word by word.
+      // Light the letters up in reading order, word by word. A wild
+      // letter shows the letter it stands for.
       final tiles = event.removedByCell;
       final lit = <Cell>{};
       for (final word in event.words) {
+        final letters = word.word.runes.toList();
         for (var i = 0; i < word.cells.length; i++) {
           if (!lit.add(word.cells[i])) continue;
-          board.tileFor(tiles[word.cells[i]]!)
+          final tile = tiles[word.cells[i]]!;
+          board.tileFor(tile)
             ?..look = TileLook.matched
+            ..standsFor = tile.isWild && i < letters.length
+                ? String.fromCharCode(letters[i])
+                : null
             ..pulse(delay: i * Pace.letterStagger);
         }
       }
@@ -437,6 +448,89 @@ abstract class PrototypeGame extends FlameGame {
           ..pop(Pace.burst);
       }
       feedback.play(SoundKind.burst);
+      return Pace.burst;
+    });
+  }
+
+  /// Called when a joker has done its work: the screen takes it out of the
+  /// stock.
+  void Function(JokerKind kind)? onJokerUsed;
+
+  /// Called when the eraser was pointed at something it cannot take.
+  void Function()? onEraseRefused;
+
+  /// True while the eraser waits for a letter to be tapped.
+  bool get erasing => _erasing;
+  bool _erasing = false;
+
+  /// Starts waiting for the letter the eraser should take. False when no
+  /// joker may be used right now.
+  bool startErasing() {
+    if (_erasing) return true;
+    if (busy || finished || !session.canUseJoker) return false;
+    pointerCancel();
+    _erasing = true;
+    board.picking = true;
+    onErasingChanged();
+    notify();
+    return true;
+  }
+
+  /// Stops waiting; the eraser was not used.
+  void stopErasing() {
+    if (!_erasing) return;
+    _erasing = false;
+    board.picking = false;
+    onErasingChanged();
+    notify();
+  }
+
+  /// Called when the eraser starts or stops waiting for a letter.
+  void onErasingChanged() {}
+
+  /// Erases the letter under [canvasPoint], if the eraser can take it. An
+  /// obstacle shakes its head and the eraser keeps waiting.
+  bool eraseAt(Vector2 canvasPoint) {
+    if (!_erasing || busy) return false;
+    final cell = board.cellAt(toBoard(canvasPoint));
+    final tile = cell == null ? null : session.board.tileAt(cell);
+    if (cell == null || tile == null) return false;
+    if (!session.canErase(cell)) {
+      board.tileFor(tile)?.shake();
+      feedback.buzz(HapticStrength.light);
+      onEraseRefused?.call();
+      return false;
+    }
+    final events = session.erase(cell);
+    if (events.isEmpty) return false;
+    _erasing = false;
+    board.picking = false;
+    play(events);
+    onJokerUsed?.call(JokerKind.eraser);
+    onErasingChanged();
+    notify();
+    return true;
+  }
+
+  /// The erased letter bursts where it stood.
+  void _queueErase(TileErased event) {
+    enqueue(() {
+      final center = board.centerOf(event.cell);
+      board.release(event.tile)
+        ?..snapTo(center)
+        ..pop(Pace.burst);
+      board.add(
+        Burst(
+          center: center,
+          color: WordrisColors.wild,
+          reach: board.cell * 0.9,
+          count: 8,
+          particleSize: board.cell * 0.12,
+        ),
+      );
+      feedback
+        ..play(SoundKind.burst)
+        ..buzz(HapticStrength.medium);
       return Pace.burst;
     });
   }

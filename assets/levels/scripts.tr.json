@@ -71,5 +71,26 @@
       "ŞOETY",
       "IİRMI"
     ]
+  },
+  "wild": {
+    "layout": [
+      "KU....",
+      "TYMSLS",
+      "LRİLYO",
+      "AAARUI",
+      "NRUZİO"
+    ],
+    "tray": [
+      "E",
+      "T",
+      "N"
+    ],
+    "moves": [
+      {
+        "letter": "*",
+        "column": 2,
+        "word": "KUL"
+      }
+    ]
   }
 }

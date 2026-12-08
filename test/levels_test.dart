@@ -162,7 +162,7 @@ void main() {
         final guided = levels.where(
           (level) => named[level.script]?.moves.isNotEmpty ?? false,
         );
-        expect(guided.map((level) => level.id), [1, 2, 6]);
+        expect(guided.map((level) => level.id), [1, 2, 6, 17]);
 
         for (final level in guided) {
           final script = named[level.script]!;
@@ -173,8 +173,18 @@ void main() {
             script: script,
           );
           for (final move in script.moves) {
+            // The level of the wild letter starts with taking it out, and
+            // until then no letter of the tray makes a word.
+            if (move.letter == Tile.wildMark) {
+              for (var slot = 0; slot < game.tray.length; slot++) {
+                expect(MoveAdvisor.completions(game, slot), isEmpty);
+              }
+              expect(game.offerWild(), hasLength(1));
+            }
             final slot = game.tray.indexWhere(
-              (tile) => tile.letter == move.letter,
+              (tile) => move.letter == Tile.wildMark
+                  ? tile.isWild
+                  : tile.letter == move.letter,
             );
             expect(slot, isNot(-1), reason: 'level ${level.id}');
             // The player is told which word the move makes; nothing else

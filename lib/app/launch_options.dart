@@ -12,7 +12,8 @@ import 'game_mode.dart';
 /// `&ilerleme=23` counts the first 23 levels as done, with sample stars,
 /// `&bonus=2` which bonus round `mod=bonus` opens,
 /// `&tohum=123` the letter sequence of the endless mode,
-/// `&reklam=yok` makes the trial ads fail to load.
+/// `&reklam=yok` makes the trial ads fail to load,
+/// `&joker=2` starts with that many of every joker (0 to 3).
 class LaunchOptions {
   const LaunchOptions({
     this.mode,
@@ -22,6 +23,7 @@ class LaunchOptions {
     this.completed,
     this.bonus,
     this.adsFail = false,
+    this.jokers,
   });
 
   factory LaunchOptions.fromUri(Uri uri) {
@@ -41,6 +43,7 @@ class LaunchOptions {
       completed: positive('ilerleme'),
       bonus: positive('bonus'),
       adsFail: parameters['reklam'] == 'yok',
+      jokers: int.tryParse(parameters['joker'] ?? ''),
     );
   }
 
@@ -55,4 +58,7 @@ class LaunchOptions {
   final int? completed;
   final int? bonus;
   final bool adsFail;
+
+  /// How many of every joker to start with.
+  final int? jokers;
 }

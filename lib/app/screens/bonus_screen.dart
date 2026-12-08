@@ -7,6 +7,7 @@ import '../game/tap_select_view.dart';
 import '../score_display.dart';
 import '../services/app_services.dart';
 import '../theme.dart';
+import 'joker_bar.dart';
 import 'mixer_button.dart';
 import 'play_widgets.dart';
 
@@ -83,6 +84,9 @@ class BonusScreenState extends State<BonusScreen> with MixerHost<BonusScreen> {
 
   bool _booked = false;
 
+  /// The joker the round's tier earned.
+  JokerGrant? _reward;
+
   BonusGame get game => view.game as BonusGame;
 
   @override
@@ -117,6 +121,8 @@ class BonusScreenState extends State<BonusScreen> with MixerHost<BonusScreen> {
   void _book() {
     if (_booked) return;
     _booked = true;
+    _reward = widget.services.jokers.bonusPlayed(widget.number, game.tier);
+    reportJokerGrants(context, widget.services, [?_reward]);
     widget.services.progress.recordBonus(widget.number, game.tier, game.score);
     widget.services.analytics.log('bonus_done', {
       'number': widget.number,
@@ -313,9 +319,21 @@ class BonusScreenState extends State<BonusScreen> with MixerHost<BonusScreen> {
                   '${shownPoints(game.score)} puan · '
                   '${game.words.length} kelime',
                 ),
-                const ResultNote(
-                  'Kademen kaydedildi. Ödüller jokerlerle birlikte gelecek.',
-                ),
+                if (_reward case final grant?)
+                  UnlockNote(
+                    key: const ValueKey('bonus-reward'),
+                    icon: grant.given == null
+                        ? Icons.inventory_2_rounded
+                        : jokerIcon(grant.given!),
+                    text: grantText(grant),
+                  )
+                else
+                  ResultNote(
+                    game.tier == BonusTier.none
+                        ? 'Bronz ve üstü bir joker kazandırır.'
+                        : 'Bu bonusun ödülü daha önce alındı.',
+                    key: const ValueKey('bonus-no-reward'),
+                  ),
                 CardButton(
                   key: const ValueKey('leave-bonus'),
                   label: 'Haritaya dön',
