@@ -51,7 +51,7 @@ dilimler).
 
 **Bölüm türleri:** öğretici (yeni bir şeyi ilk kez gösterir), normal, zor
 (10. ve 15. bölüm, sonra 25, 35, 45 …) ve boss (20, 30, 40 …; iki hedefli).
-Her zor ya da boss bölümünden sonra kolay bir "nefes" bölümü gelir.
+Zor ve boss bölümlerinden sonra çoğunlukla kolay bir "nefes" bölümü gelir.
 
 **Yol gösterme:** 1. ve 2. bölümde ve 6. bölümün ilk kelimesinde hamle adım
 adım gösterilir; yalnızca gösterilen harf ve sütun tepki verir. Erken
