@@ -150,6 +150,23 @@ void main() {
       expect(crowded, greaterThan(empty + 30));
     });
 
+    test('a filling board does not raise the chance when that is off', () {
+      final finder = WordFinder(Dictionary(['CAT']));
+      final board = Board.fromRows(['...X', 'XX.X', 'CA.X']);
+      var finishers = 0;
+      for (var seed = 0; seed < 200; seed++) {
+        final letter = aware(seed).nextFor(
+          board,
+          finder,
+          assistChance: 0.2,
+          crowdedBoardAssist: 0,
+          hand: ['B', 'E'],
+        );
+        if (letter == 'T') finishers++;
+      }
+      expect(finishers, inInclusiveRange(20, 65));
+    });
+
     test('a hand of consonants gets a vowel, a hand of vowels a consonant', () {
       final finder = WordFinder(Dictionary(const []));
       final board = Board(4, 4);

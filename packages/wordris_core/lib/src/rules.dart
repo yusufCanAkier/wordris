@@ -10,11 +10,12 @@ class GameRules {
     this.traySize = 3,
     this.dealing = LetterDealing.boardAware,
     this.assistChance = 0.5,
+    this.crowdedBoardAssist = 1,
     this.previewCount = 2,
-    this.startFallMs = 1000,
-    this.minFallMs = 320,
-    this.fallStepMs = 40,
-    this.wordsPerLevel = 3,
+    this.startFallMs = 650,
+    this.minFallMs = 350,
+    this.fallStepMs = 25,
+    this.wordsPerLevel = 5,
     this.initialRows = 4,
     this.rainPerTurn = 4,
   });
@@ -31,14 +32,21 @@ class GameRules {
 
   /// Chance of a letter that completes a word on the current board. With
   /// [LetterDealing.boardAware] it applies only while the player holds no
-  /// such letter, and grows as the board fills.
+  /// such letter.
   final double assistChance;
+
+  /// [LetterDealing.boardAware] only: how far a filling board raises
+  /// [assistChance] towards certainty (0 = not at all, 1 = a full board
+  /// always gets a finishing letter). Levels that are meant to be hard
+  /// because the board is full set this to 0.
+  final double crowdedBoardAssist;
 
   /// Real-time: upcoming letters shown to the player.
   final int previewCount;
 
   /// Real-time: time per row at the start, the fastest it gets, and how much
-  /// faster each level is.
+  /// faster each level is. The defaults are the speed curve of the game
+  /// design (650 ms down to 350 ms, 25 ms every 5 words).
   final int startFallMs;
   final int minFallMs;
   final int fallStepMs;

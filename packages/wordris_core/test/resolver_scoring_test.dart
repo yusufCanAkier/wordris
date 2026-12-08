@@ -39,6 +39,23 @@ void main() {
   group('resolveBoard', () {
     final finder = WordFinder(Dictionary(['CAT', 'DOG', 'SUN', 'ART']));
 
+    test('removedByCell maps every cleared cell to its tile', () {
+      // CAT along the top row and ART down the middle column share the A.
+      final board = Board.fromRows(['CAT', '.R.', '.T.']);
+      final before = {
+        for (final cell in board.occupiedCells) cell: board.tileAt(cell)!,
+      };
+      final cleared = resolveBoard(
+        board,
+        finder,
+        english,
+      ).events.whereType<WordsCleared>().single;
+
+      expect(cleared.words.map((w) => w.word), unorderedEquals(['CAT', 'ART']));
+      expect(cleared.removed, hasLength(5));
+      expect(cleared.removedByCell, before);
+    });
+
     test('does nothing on a board without words', () {
       final board = Board.fromRows(['...', 'XYZ']);
       final result = resolveBoard(board, finder, english);

@@ -126,6 +126,7 @@ class RealtimeGame extends GameSession {
       board,
       finder,
       assistChance: rules.assistChance,
+      crowdedBoardAssist: rules.crowdedBoardAssist,
       hand: [
         if (_piece != null) _piece!.tile.letter,
         for (final tile in _upcoming) tile.letter,

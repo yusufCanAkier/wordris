@@ -108,13 +108,15 @@ class LetterGenerator {
   ///
   /// - a hand of only consonants gets a vowel and the other way round;
   /// - when no letter in the hand completes a word, one that does is dealt
-  ///   with probability [assistChance], rising to certain as the board fills;
+  ///   with probability [assistChance]; [crowdedBoardAssist] (0 to 1) raises
+  ///   that towards certain as the board fills;
   /// - otherwise, of a few letters from the bag, the one that best continues
   ///   the letters already on the board is dealt.
   String nextFor(
     Board board,
     WordFinder finder, {
     required double assistChance,
+    double crowdedBoardAssist = 1,
     List<String> hand = const [],
   }) {
     if (dealing == LetterDealing.bag) {
@@ -127,7 +129,8 @@ class LetterGenerator {
     );
     if (!handCanScore && assistChance > 0) {
       final fill = board.tileCount / (board.width * board.height);
-      final chance = assistChance + (1 - assistChance) * fill;
+      final chance =
+          assistChance + (1 - assistChance) * fill * crowdedBoardAssist;
       if (_rng.nextDouble() < chance) {
         final helpful = _matching(helpfulLetters(board, finder), wantVowel);
         if (helpful.isNotEmpty) return _remember(_pickWeighted(helpful));

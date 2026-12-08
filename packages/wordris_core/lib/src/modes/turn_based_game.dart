@@ -58,6 +58,7 @@ class TurnBasedGame extends GameSession {
         board,
         finder,
         assistChance: rules.assistChance,
+        crowdedBoardAssist: rules.crowdedBoardAssist,
         hand: [
           for (var i = 0; i < _tray.length; i++)
             if (i != slot) _tray[i].letter,
