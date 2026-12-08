@@ -276,6 +276,7 @@ abstract class GameSession {
       moves: planner.movesFor(arrangement),
       openings: arrangement.openings,
       swap: swap,
+      repaired: arrangement.repaired,
       mixIndex: _mixes,
       moveCount: moves,
     );

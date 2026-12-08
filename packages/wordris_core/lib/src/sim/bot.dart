@@ -1,6 +1,7 @@
 import '../board.dart';
 import '../dictionary.dart';
 import '../level.dart';
+import '../mixer.dart';
 import '../modes/level_game.dart';
 import '../rng.dart';
 
@@ -44,6 +45,9 @@ class BotOutcome {
 /// the level's goal; when it notices none it sets a word up: it puts a
 /// letter where it extends the longest run that occurs inside some word,
 /// preferring low columns. It never uses "continue".
+///
+/// Told to, it also uses the Mixer: when it notices no scoring move and
+/// the board has two rows or less of room left.
 class LevelBot {
   LevelBot(this.fragments, {this.notice = 0.4, this.moveCap = 250});
 
@@ -53,7 +57,17 @@ class LevelBot {
   /// A game that takes longer counts as lost.
   final int moveCap;
 
-  BotOutcome play(LevelGame game, SeededRng rng) {
+  /// Plays [game] to its end. With [mixes] the bot may mix the board that
+  /// many times; [onMix] hears of every try, with null for a mix that
+  /// would not have helped.
+  BotOutcome play(
+    LevelGame game,
+    SeededRng rng, {
+    int mixes = 0,
+    void Function(MixPlan? plan)? onMix,
+  }) {
+    var mixesLeft = mixes;
+    int? triedMixAt;
     final level = game.level;
     final wantsObstacles = level.hasObstacleGoal;
     LongWordsGoal? longGoal;
@@ -99,6 +113,20 @@ class LevelBot {
       if (best != null && (bestValue > 0 || crowded)) {
         game.drop(best.$1, best.$2);
         continue;
+      }
+
+      if (mixesLeft > 0 &&
+          triedMixAt != game.moves &&
+          board.emptyCount <= 2 * board.width &&
+          game.canMix) {
+        triedMixAt = game.moves;
+        final plan = game.planMix();
+        onMix?.call(plan);
+        if (plan != null) {
+          game.applyMix(plan);
+          mixesLeft--;
+          continue;
+        }
       }
 
       final unnoticed = [

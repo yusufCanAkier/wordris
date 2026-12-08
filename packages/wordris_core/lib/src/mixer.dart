@@ -66,6 +66,7 @@ class MixPlan {
     required this.mixIndex,
     required this.moveCount,
     this.swap,
+    this.repaired = false,
   });
 
   /// The tiles that change cells. Together they are a permutation: every
@@ -77,6 +78,10 @@ class MixPlan {
   /// The hand letter that is exchanged because the mixed board would
   /// otherwise have no move in it.
   final HandSwap? swap;
+
+  /// True when no shuffle would do and the arrangement was put right by
+  /// hand ([MixArrangement.repaired]).
+  final bool repaired;
 
   /// The number of mixes and of moves made before this one.
   final int mixIndex;

@@ -1,4 +1,5 @@
 import 'package:test/test.dart';
+import 'package:wordris_core/sim.dart';
 import 'package:wordris_core/wordris_core.dart';
 
 final english = Language.english;
@@ -601,6 +602,64 @@ void main() {
         expect(events.whereType<WordsRanOut>(), isEmpty);
       }
       expect(game.isOver, isTrue);
+    });
+  });
+
+  group('the bot', () {
+    const level = LevelSpec(
+      id: 25,
+      kind: LevelKind.hard,
+      width: 6,
+      height: 6,
+      prefillRows: 3,
+      goals: [WordsGoal(40)],
+    );
+    final fragments = FragmentIndex(common);
+
+    ({LevelGame game, BotOutcome outcome, List<MixPlan?> tries}) play(
+      int attempt, {
+      int? mixes,
+    }) {
+      final game = LevelGame(
+        level: level,
+        language: english,
+        dictionary: common,
+        attempt: attempt,
+      );
+      final tries = <MixPlan?>[];
+      final bot = LevelBot(fragments);
+      final rng = SeededRng(attempt);
+      final outcome = mixes == null
+          ? bot.play(game, rng)
+          : bot.play(game, rng, mixes: mixes, onMix: tries.add);
+      return (game: game, outcome: outcome, tries: tries);
+    }
+
+    test('does not mix unless told to', () {
+      for (var attempt = 1; attempt <= 20; attempt++) {
+        final plain = play(attempt);
+        final none = play(attempt, mixes: 0);
+        expect(plain.game.mixesUsed, 0);
+        expect(none.tries, isEmpty);
+        expect(none.outcome.moves, plain.outcome.moves);
+        expect(none.outcome.score, plain.outcome.score);
+      }
+    });
+
+    test('mixes a crowded board, as often as it may and no more', () {
+      var mixed = 0;
+      for (var attempt = 1; attempt <= 20; attempt++) {
+        final one = play(attempt, mixes: 1);
+        final three = play(attempt, mixes: 3);
+        expect(one.game.mixesUsed, lessThanOrEqualTo(1));
+        expect(three.game.mixesUsed, lessThanOrEqualTo(3));
+        expect(
+          three.tries.whereType<MixPlan>(),
+          hasLength(three.game.mixesUsed),
+        );
+        mixed += three.game.mixesUsed;
+      }
+      expect(mixed, greaterThan(20));
     });
   });
 
