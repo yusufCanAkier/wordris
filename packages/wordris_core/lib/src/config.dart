@@ -74,10 +74,11 @@ abstract final class GameConfig {
 
   /// Raw score needed for bronze, silver and gold, per language: 0.65 and
   /// 1.2 times the median of a player who picks words at random and 0.8
-  /// times that of one who always picks the longest (tool/sim, --bonus).
+  /// times that of one who always picks the longest; both take the free
+  /// mix when the words run out (tool/sim, --bonus).
   static const bonusThresholds = {
-    'tr': [55, 100, 155],
-    'en': [55, 100, 170],
+    'tr': [65, 120, 160],
+    'en': [55, 105, 175],
   };
 
   // ---- Endless mode ------------------------------------------------------

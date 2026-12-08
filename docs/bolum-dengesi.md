@@ -218,6 +218,19 @@ Bonus kademe eşikleri (ham puan; bronz / gümüş / altın):
 Kural tasarımdaki gibi: bronz = rastgele oyuncunun medyanının 0,65 katı,
 gümüş = 1,2 katı, altın = en uzunu seçenin medyanının 0,8 katı.
 
+**Ücretsiz Mixer ile yeniden ölçüm (8 Aralık 2026).** Bonus turunda kelime
+kalmadığında ücretsiz karışım önerilir ve tur sürer; eşikler bunu hesaba
+katacak şekilde yeniden ölçüldü (iki bot da kelime bitince ücretsiz karışımı
+alır; reklamlı karışımlar sayılmaz):
+
+| | Mixer'sız (eski) | Ücretsiz Mixer ile (yeni) | Ölçüm |
+| --- | --- | --- | --- |
+| Türkçe | 55 / 100 / 155 | 65 / 120 / 160 | rastgele 84 → 98, en uzun 191 → 200 |
+| İngilizce | 55 / 100 / 170 | 55 / 105 / 175 | rastgele 83 → 88, en uzun 212 → 220 |
+
+Bonus tahtasında kaybetmek olmadığı için kırmızı "tehlike" çerçevesi de
+kaldırıldı.
+
 ## 61–300: üretilen bölümler
 
 Her bölüm bir şablondan gelir, zorluk basamağına göre ölçeklenir, sonra iki
@@ -304,5 +317,6 @@ oyunla, diğerleri 100 oyunla ölçüldü):
 - Geçme oranları ve yıldız eşikleri jokersiz ve Mixer'sız ölçülür (Mixer'in
   etkisi yukarıda ayrıca ölçüldü). Jokerler geldiğinde bölümler kolaylaşır;
   ölçüm yeniden yapılmalı.
-- Bonus kademe eşikleri Mixer'sız ölçüldü; ücretsiz karışım bir turu uzatır.
+- Bonus kademe eşikleri ücretsiz karışımla ölçüldü; reklamlı karışımlar bir
+  turu daha da uzatır ve eşiklerde hesaba katılmamıştır.
 - Harf yardımı ayarı 0,05'lik adımlarla yapıldı.

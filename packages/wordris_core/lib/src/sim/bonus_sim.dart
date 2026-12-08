@@ -39,6 +39,7 @@ BonusStats simulateBonus(
   Dictionary dictionary, {
   int boards = 40,
   int randomMaxLength = 5,
+  int mixes = 0,
 }) {
   final random = <int>[];
   final greedy = <int>[];
@@ -48,27 +49,45 @@ BonusStats simulateBonus(
         BonusGame(number: number, language: language, dictionary: dictionary),
         maxLength: randomMaxLength,
         rng: SeededRng(number * 31 + 7),
+        mixes: mixes,
       ),
     );
     greedy.add(
       _play(
         BonusGame(number: number, language: language, dictionary: dictionary),
         maxLength: 8,
+        mixes: mixes,
       ),
     );
   }
   return BonusStats(random, greedy);
 }
 
-int _play(BonusGame game, {required int maxLength, SeededRng? rng}) {
+/// Plays a round to its end. With [mixes] the player mixes the board that
+/// many times when it has run out of words, as the round offers.
+int _play(
+  BonusGame game, {
+  required int maxLength,
+  SeededRng? rng,
+  int mixes = 0,
+}) {
   final finder = PathWordFinder(game.dictionary);
+  var mixesLeft = mixes;
   while (!game.isOver) {
     final found = finder.findWords(game.board);
     final words = [
       for (final word in found.keys)
         if (word.runes.length <= maxLength) word,
     ]..sort();
-    if (words.isEmpty) break;
+    if (words.isEmpty) {
+      // Only a board that is really out of words is mixed, not one whose
+      // words are too long for this player.
+      final plan = found.isEmpty && mixesLeft > 0 ? game.planMix() : null;
+      if (plan == null) break;
+      mixesLeft--;
+      game.applyMix(plan);
+      continue;
+    }
     final String word;
     if (rng != null) {
       word = words[rng.nextInt(words.length)];

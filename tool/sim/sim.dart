@@ -30,12 +30,17 @@ Future<void> main(List<String> arguments) async {
   if (arguments.contains('--bonus')) {
     for (final code in codes) {
       final language = Language.byCode(code)!;
-      final stats = simulateBonus(language, readDictionary(language));
-      print(
-        '$code bonus: random player median ${stats.randomMedian}, '
-        'longest-word player median ${stats.greedyMedian} '
-        '-> bronze/silver/gold ${stats.thresholds.join(' / ')}',
-      );
+      final dictionary = readDictionary(language);
+      // Without a mix, and with the free one taken when the words run out.
+      for (final mixes in [0, 1]) {
+        final stats = simulateBonus(language, dictionary, mixes: mixes);
+        print(
+          '$code bonus, ${mixes == 0 ? 'no mix' : 'free mix'}: '
+          'random player median ${stats.randomMedian}, '
+          'longest-word player median ${stats.greedyMedian} '
+          '-> bronze/silver/gold ${stats.thresholds.join(' / ')}',
+        );
+      }
     }
     return;
   }
