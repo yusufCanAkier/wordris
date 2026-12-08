@@ -97,6 +97,29 @@ class TrayDealt extends GameEvent {
   final List<Tile> tiles;
 }
 
+/// The free letters changed places among themselves (the Mixer). Nothing
+/// clears and nothing falls.
+class TilesMixed extends GameEvent {
+  const TilesMixed(this.moves);
+
+  final List<TileMove> moves;
+}
+
+/// A letter in the player's hand (the tray, or the letters about to fall)
+/// was exchanged for another.
+class HandLetterSwapped extends GameEvent {
+  const HandLetterSwapped(this.before, this.after);
+
+  final Tile before;
+  final Tile after;
+}
+
+/// Bonus round: no word is left on the board, and a mix could still bring
+/// some. The round waits for the player to mix or to end it.
+class WordsRanOut extends GameEvent {
+  const WordsRanOut();
+}
+
 /// Every goal of the level has been met; the level is won.
 class GoalsCompleted extends GameEvent {
   const GoalsCompleted();

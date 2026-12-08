@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import '../board.dart';
 import '../cell.dart';
 import '../config.dart';
 import '../events.dart';
@@ -108,6 +109,25 @@ class RealtimeGame extends GameSession {
     if (!_spawn()) events.add(end(GameOverReason.columnOverflow));
     return events;
   }
+
+  /// The columns where the falling letter or one of the next ones would
+  /// complete a word.
+  @override
+  int countMixOpenings(Board arranged) {
+    final columns = <int>{};
+    dropOpenings(arranged, [
+      if (_piece != null) _piece!.tile,
+      ..._upcoming,
+    ]).values.forEach(columns.addAll);
+    return columns.length;
+  }
+
+  /// The falling letter stays as it is; the next one to fall can go.
+  @override
+  List<Tile> get mixHand => upcoming;
+
+  @override
+  void replaceInHand(int index, Tile tile) => _upcoming[index] = tile;
 
   /// Moves the piece one column left (-1) or right (+1). Returns false when a
   /// wall or a tile is in the way.

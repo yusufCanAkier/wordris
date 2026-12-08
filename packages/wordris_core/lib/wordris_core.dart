@@ -16,6 +16,7 @@ export 'src/language.dart';
 export 'src/letter_generator.dart';
 export 'src/level.dart';
 export 'src/level_builder.dart';
+export 'src/mixer.dart';
 export 'src/modes/bonus_game.dart';
 export 'src/modes/game_session.dart';
 export 'src/modes/level_game.dart';

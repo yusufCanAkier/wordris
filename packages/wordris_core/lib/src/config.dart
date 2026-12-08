@@ -109,6 +109,36 @@ abstract final class GameConfig {
   /// "continue".
   static const endlessResumeCountdown = 3;
 
+  // ---- Mixer -------------------------------------------------------------
+
+  /// Mixes per attempt (and per endless game or bonus round): the free
+  /// ones, then the ones an ad pays for.
+  static const freeMixes = 1;
+  static const adMixes = 2;
+
+  /// A board with fewer free letters than this is not mixed.
+  static const mixMinTiles = 4;
+
+  /// Shuffles tried, and how many acceptable ones are compared.
+  static const mixTries = 200;
+  static const mixCandidates = 30;
+
+  /// A shuffle counts only if at least one free letter in this many has
+  /// changed.
+  static const mixMinChangedShare = 3;
+
+  /// Letter swaps the repair of a shuffle may take.
+  static const mixRepairSwaps = 100;
+
+  /// Bonus round: words counted when a mixed board is rated.
+  static const mixPathWords = 10;
+
+  /// Seconds the letters take to change places.
+  static const mixSeconds = 0.6;
+
+  /// Seconds the endless mode waits after a mix before letters fall again.
+  static const endlessMixResumeSeconds = 1.0;
+
   // ---- Rewarded ads ------------------------------------------------------
 
   /// No ad placement shows before this level has been completed.

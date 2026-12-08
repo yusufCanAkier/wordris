@@ -2,11 +2,14 @@ import 'package:meta/meta.dart';
 
 import '../board.dart';
 import '../cell.dart';
+import '../config.dart';
 import '../dictionary.dart';
 import '../events.dart';
 import '../language.dart';
 import '../letter_generator.dart';
+import '../mixer.dart';
 import '../resolver.dart';
+import '../rng.dart';
 import '../rules.dart';
 import '../tile.dart';
 import '../word_finder.dart';
@@ -178,6 +181,145 @@ abstract class GameSession {
   /// Takes a lost game back into play (after a "continue").
   @protected
   void resume() => _isOver = false;
+
+  // ---- Mixer -------------------------------------------------------------
+
+  int _mixes = 0;
+
+  /// Mixes carried out in this game.
+  int get mixesUsed => _mixes;
+
+  /// What the next mix costs: the first ones are free, the next ones an ad
+  /// each, and then there are none left.
+  MixCost get mixCost {
+    if (_mixes < GameConfig.freeMixes) return MixCost.free;
+    if (_mixes < GameConfig.freeMixes + GameConfig.adMixes) return MixCost.ad;
+    return MixCost.none;
+  }
+
+  /// True when the board has enough on it to mix. Whether a mix would do
+  /// any good is only known once [planMix] has been asked.
+  bool get canMix => !isOver && MixPlanner.mixable(board);
+
+  /// True when a mixed board may not hold a word that clears on its own.
+  /// Not so where the player picks the words.
+  @protected
+  bool get mixKeepsWordsOut => true;
+
+  /// How many ways of making a word [arranged] leaves the player.
+  @protected
+  int countMixOpenings(Board arranged);
+
+  /// The letters the player holds, soonest first, when a mix may exchange
+  /// one of them; empty in a mode without a hand.
+  @protected
+  List<Tile> get mixHand => const [];
+
+  /// The place in [mixHand] a mix exchanges when it has to.
+  @protected
+  int get mixSwapIndex => 0;
+
+  /// Puts [tile] in place [index] of the hand.
+  @protected
+  void replaceInHand(int index, Tile tile) {}
+
+  /// The letters a hand-made mix of this board puts on [cells], when there
+  /// is one (a scripted level); null otherwise.
+  @protected
+  List<String>? scriptedMix(List<Cell> cells) => null;
+
+  /// Called once a mix has been carried out.
+  @protected
+  void onMixed() {}
+
+  /// The hand letters, each once, that complete a word when dropped into
+  /// some column of [arranged], with the columns they do it in.
+  @protected
+  Map<String, Set<int>> dropOpenings(Board arranged, Iterable<Tile> hand) {
+    final openings = <String, Set<int>>{};
+    for (final tile in hand) {
+      if (openings.containsKey(tile.letter)) continue;
+      final columns = openings[tile.letter] = <int>{};
+      for (var col = 0; col < arranged.width; col++) {
+        final row = arranged.landingRow(col);
+        if (row == null) continue;
+        final cell = Cell(col, row);
+        arranged.setTile(cell, Tile(-1, tile.letter));
+        if (finder.findThrough(arranged, cell).isNotEmpty) columns.add(col);
+        arranged.setTile(cell, null);
+      }
+    }
+    return openings;
+  }
+
+  /// Works out what a mix would do now, without doing it: the same state
+  /// always gives the same plan, so an ad can be shown in between. Null
+  /// when the board cannot be mixed or no mix would leave a word to make.
+  MixPlan? planMix() {
+    if (!canMix || mixCost == MixCost.none) return null;
+    final planner = MixPlanner(
+      board,
+      finder: mixKeepsWordsOut ? finder : null,
+      countOpenings: countMixOpenings,
+    );
+    final rng = SeededRng(mixSeed(seed, _mixes, moves));
+    final scripted = scriptedMix(planner.cells);
+    final fixed = scripted == null ? null : planner.fixed(scripted);
+    final found = fixed != null ? [fixed] : planner.arrangements(rng);
+    if (found.isEmpty) return null;
+
+    var best = found.first;
+    for (final arrangement in found) {
+      if (arrangement.openings > best.openings) best = arrangement;
+    }
+    MixPlan plan(MixArrangement arrangement, [HandSwap? swap]) => MixPlan(
+      moves: planner.movesFor(arrangement),
+      openings: arrangement.openings,
+      swap: swap,
+      mixIndex: _mixes,
+      moveCount: moves,
+    );
+    if (best.openings > 0) return plan(best);
+
+    // No letter in hand completes a word on any of them: one hand letter is
+    // exchanged for a letter that does, on the first board that has one.
+    if (mixHand.isEmpty) return null;
+    for (final arrangement in found) {
+      final helpful = generator.helpfulLetters(arrangement.board, finder);
+      if (helpful.isEmpty) continue;
+      return plan(
+        arrangement,
+        HandSwap(mixSwapIndex, helpful[rng.nextInt(helpful.length)]),
+      );
+    }
+    return null;
+  }
+
+  /// Carries out [plan]. It is not a move: nothing clears, nothing falls,
+  /// the move count and the streak stay. Returns nothing when the plan is
+  /// not for the game as it stands.
+  List<GameEvent> applyMix(MixPlan plan) {
+    if (isOver ||
+        mixCost == MixCost.none ||
+        plan.mixIndex != _mixes ||
+        plan.moveCount != moves) {
+      return const [];
+    }
+    for (final move in plan.moves) {
+      board.setTile(move.to, move.tile);
+    }
+    _mixes++;
+    final events = <GameEvent>[TilesMixed(plan.moves)];
+    final swap = plan.swap;
+    if (swap != null) {
+      final before = mixHand[swap.index];
+      final after = newTile(swap.letter);
+      replaceInHand(swap.index, after);
+      events.add(HandLetterSwapped(before, after));
+    }
+    onMixed();
+    return events;
+  }
 
   /// Makes room on a full board: removes the top [perColumn] plain letters
   /// of every column (obstacles stay), lets the rest fall and clears any

@@ -76,6 +76,31 @@ class TurnBasedGame extends GameSession {
     if (board.isFull) end(GameOverReason.boardFull),
   ];
 
+  @override
+  int countMixOpenings(Board arranged) => dropOpenings(
+    arranged,
+    _tray,
+  ).values.fold(0, (sum, columns) => sum + columns.length);
+
+  @override
+  List<Tile> get mixHand => tray;
+
+  /// The tray letter worth most points goes (the first of them on a tie).
+  @override
+  int get mixSwapIndex {
+    var index = 0;
+    for (var slot = 1; slot < _tray.length; slot++) {
+      if (language.scoreOf(_tray[slot].letter) >
+          language.scoreOf(_tray[index].letter)) {
+        index = slot;
+      }
+    }
+    return index;
+  }
+
+  @override
+  void replaceInHand(int index, Tile tile) => _tray[index] = tile;
+
   /// Deals every tray slot afresh. With [mustHelp] the new tray holds a
   /// letter that helps whenever there is one, whatever came before.
   @protected
