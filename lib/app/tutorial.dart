@@ -60,17 +60,13 @@ class Tutorial {
         letter: 'İ',
         column: 3,
         word: 'KEDİ',
-        lesson:
-            'Kelimeler soldan sağa okunur. En az 3 harfli bir kelime '
-            'oluşunca kendiliğinden patlar.',
+        lesson: 'Kelimeler soldan sağa okunur. En az 3 harf.',
       ),
       TutorialStep(
         letter: 'Ç',
         column: 5,
         word: 'ÇAY',
-        lesson:
-            'Kelimeler yukarıdan aşağıya da okunur. Üstteki harfler boşalan '
-            'yere düşer; yeni kelime olursa zincir başlar.',
+        lesson: 'Yukarıdan aşağıya da okunur. En üstteki ilk harftir.',
       ),
     ],
   );
@@ -83,17 +79,13 @@ class Tutorial {
         letter: 'G',
         column: 2,
         word: 'DOG',
-        lesson:
-            'Kelimeler soldan sağa okunur. En az 3 harfli bir kelime '
-            'oluşunca kendiliğinden patlar.',
+        lesson: 'Kelimeler soldan sağa okunur. En az 3 harf.',
       ),
       TutorialStep(
         letter: 'S',
         column: 5,
         word: 'SUN',
-        lesson:
-            'Kelimeler yukarıdan aşağıya da okunur. Üstteki harfler boşalan '
-            'yere düşer; yeni kelime olursa zincir başlar.',
+        lesson: 'Yukarıdan aşağıya da okunur. En üstteki ilk harftir.',
       ),
     ],
   );

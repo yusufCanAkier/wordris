@@ -154,10 +154,16 @@ class BoardComponent extends PositionComponent {
       final wave = 0.5 + 0.5 * math.sin(_clock * 7);
       canvas.drawRRect(
         RRect.fromRectAndRadius(
-          Rect.fromLTWH(beckon * cell + inset, inset, cell - 2 * inset, size.y - 2 * inset),
+          Rect.fromLTWH(
+            beckon * cell + inset,
+            inset,
+            cell - 2 * inset,
+            size.y - 2 * inset,
+          ),
           radius,
         ),
-        Paint()..color = WordrisColors.accent.withValues(alpha: 0.12 + 0.2 * wave),
+        Paint()
+          ..color = WordrisColors.accent.withValues(alpha: 0.12 + 0.2 * wave),
       );
       final tip = Offset((beckon + 0.5) * cell, -cell * (0.2 + 0.12 * wave));
       canvas.drawPath(

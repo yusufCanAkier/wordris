@@ -65,6 +65,10 @@ class TurnBasedView extends PrototypeGame {
   @override
   double get bottomCells => 1.75;
 
+  // The tutorial card covers the top of the grid.
+  @override
+  double get bannerHeight => tutorial == null ? 0.3 : 0.58;
+
   /// Centre of tray slot [index], below the grid.
   Vector2 slotCenter(int index) {
     final spacing = board.cell * 1.4;
@@ -222,7 +226,9 @@ class TurnBasedView extends PrototypeGame {
     final point = toBoard(canvasPoint);
     final slot = _heldSlot;
     final wasDragging = _dragging;
-    final dragColumn = slot != null && wasDragging ? _dragColumnAt(point) : null;
+    final dragColumn = slot != null && wasDragging
+        ? _dragColumnAt(point)
+        : null;
     final tapColumn = slot == null ? _columnAt(point) : null;
     _reset();
     if (session.isOver) return;

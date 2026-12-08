@@ -5,6 +5,8 @@ import 'package:flame/components.dart';
 import 'package:flutter/animation.dart' show Curves;
 import 'package:flutter/painting.dart' show FontWeight, Shadow, TextStyle;
 
+import 'package:wordris_core/wordris_core.dart' show WordAxis;
+
 import '../theme.dart';
 
 /// Opacity of an effect of age [t] (0..1) that fades over its last part.
@@ -120,7 +122,8 @@ class Burst extends PositionComponent {
   @override
   void render(Canvas canvas) {
     final t = (_age / lifetime).clamp(0.0, 1.0);
-    final paint = Paint()..color = color.withValues(alpha: _fadeOut(t, from: 0.3));
+    final paint = Paint()
+      ..color = color.withValues(alpha: _fadeOut(t, from: 0.3));
     for (final particle in _particles) {
       final side = particleSize * particle.scale * (1 - 0.5 * t);
       canvas
@@ -172,14 +175,16 @@ class WordFrame extends PositionComponent {
   void render(Canvas canvas) {
     final t = (_age / lifetime).clamp(0.0, 1.0);
     // Snaps on slightly oversized and settles onto the word.
-    final grow = cell * 0.12 * (1 - Curves.easeOut.transform((t * 3).clamp(0, 1)));
+    final grow =
+        cell * 0.12 * (1 - Curves.easeOut.transform((t * 3).clamp(0, 1)));
     final rect = Rect.fromLTWH(0, 0, size.x, size.y).inflate(grow);
     final shape = RRect.fromRectAndRadius(rect, Radius.circular(cell * 0.26));
     final opacity = _fadeOut(t, from: 0.7);
     canvas
       ..drawRRect(
         shape,
-        Paint()..color = WordrisColors.matched.withValues(alpha: 0.22 * opacity),
+        Paint()
+          ..color = WordrisColors.matched.withValues(alpha: 0.22 * opacity),
       )
       ..drawRRect(
         shape,
@@ -191,11 +196,12 @@ class WordFrame extends PositionComponent {
   }
 }
 
-/// The found word written large across the board, with what it earned and,
-/// for chains and streaks, a headline.
+/// The found word written large across the board, with an arrow for the
+/// direction it was read in, what it earned and, for chains and streaks, a
+/// headline.
 class WordBanner extends PositionComponent {
   WordBanner({
-    required this.word,
+    required this.words,
     required this.points,
     required Vector2 center,
     required double cell,
@@ -215,45 +221,58 @@ class WordBanner extends PositionComponent {
           ),
         );
 
-    // Shrink long words (or two words at once) to fit the board.
+    // Shrink long words to fit the board.
+    final available = maxWidth - cell * 1.6;
     var wordSize = cell * 0.62;
-    _wordPaint = paint(wordSize, WordrisColors.textPrimary, spacing: 2);
-    final natural = _wordPaint.getLineMetrics(word).width;
-    final available = maxWidth - cell * 0.8;
-    if (natural > available) {
-      wordSize *= available / natural;
-      _wordPaint = paint(wordSize, WordrisColors.textPrimary, spacing: 2);
+    var wordPaint = paint(wordSize, WordrisColors.textPrimary, spacing: 2);
+    var widest = 0.0;
+    for (final (word, _) in words) {
+      widest = math.max(widest, wordPaint.getLineMetrics(word).width);
     }
+    if (widest > available) {
+      wordSize *= available / widest;
+      widest = available;
+      wordPaint = paint(wordSize, WordrisColors.textPrimary, spacing: 2);
+    }
+    _wordPaint = wordPaint;
+    _wordSize = wordSize;
+    _arrowSize = wordSize * 0.62;
     _pointsPaint = paint(cell * 0.4, WordrisColors.matched);
     _headlinePaint = paint(cell * 0.3, WordrisColors.accent, spacing: 1.5);
+    _gap = cell * 0.14;
 
-    _lines = [
-      if (headline != null) (headline!, _headlinePaint, cell * 0.3),
-      (word, _wordPaint, wordSize),
-      ('+$points', _pointsPaint, cell * 0.4),
-    ];
-    final gap = cell * 0.14;
-    var width = 0.0;
-    var height = -gap;
-    for (final (text, linePaint, lineHeight) in _lines) {
-      width = math.max(width, linePaint.getLineMetrics(text).width);
-      height += lineHeight + gap;
+    final hasArrow = words.any((entry) => entry.$2 != WordAxis.path);
+    var width = widest + (hasArrow ? _arrowSize * 1.5 : 0);
+    var height = words.length * (wordSize + _gap) + cell * 0.4;
+    width = math.max(width, _pointsPaint.getLineMetrics(_pointsText).width);
+    if (headline != null) {
+      width = math.max(width, _headlinePaint.getLineMetrics(headline!).width);
+      height += cell * 0.3 + _gap;
     }
-    _gap = gap;
+    _headlineSize = cell * 0.3;
+    _pointsSize = cell * 0.4;
     size = Vector2(width + cell * 0.8, height + cell * 0.5);
   }
 
-  final String word;
+  /// The words that cleared together and the direction each was read in.
+  final List<(String, WordAxis)> words;
+
+  /// What the words earned, as shown to the player.
   final int points;
   final String? headline;
   final double lifetime;
 
-  late TextPaint _wordPaint;
+  late final TextPaint _wordPaint;
   late final TextPaint _pointsPaint;
   late final TextPaint _headlinePaint;
-  late final List<(String, TextPaint, double)> _lines;
+  late final double _wordSize;
+  late final double _arrowSize;
+  late final double _headlineSize;
+  late final double _pointsSize;
   late final double _gap;
   double _age = 0;
+
+  String get _pointsText => '+$points';
 
   /// Makes room for a newer banner.
   void dismiss() {
@@ -278,7 +297,10 @@ class WordBanner extends PositionComponent {
       bounds.inflate(4),
       Paint()..color = Color.fromRGBO(255, 255, 255, opacity),
     );
-    final pill = RRect.fromRectAndRadius(bounds, Radius.circular(size.y * 0.24));
+    final pill = RRect.fromRectAndRadius(
+      bounds,
+      Radius.circular(math.min(size.y * 0.24, 26)),
+    );
     canvas
       ..drawRRect(pill, Paint()..color = const Color(0xF0101226))
       ..drawRRect(
@@ -288,16 +310,79 @@ class WordBanner extends PositionComponent {
           ..strokeWidth = 2
           ..color = WordrisColors.matched,
       );
-    var y = (size.y - (_lines.fold(0.0, (sum, l) => sum + l.$3 + _gap) - _gap)) / 2;
-    for (final (text, linePaint, lineHeight) in _lines) {
-      linePaint.render(
+
+    final contentHeight =
+        (headline == null ? 0 : _headlineSize + _gap) +
+        words.length * (_wordSize + _gap) +
+        _pointsSize;
+    var y = (size.y - contentHeight) / 2;
+    final middle = size.x / 2;
+    if (headline != null) {
+      _headlinePaint.render(
         canvas,
-        text,
-        Vector2(size.x / 2, y + lineHeight / 2),
+        headline!,
+        Vector2(middle, y + _headlineSize / 2),
         anchor: Anchor.center,
       );
-      y += lineHeight + _gap;
+      y += _headlineSize + _gap;
     }
+    for (final (word, axis) in words) {
+      final lineY = y + _wordSize / 2;
+      if (axis == WordAxis.path) {
+        _wordPaint.render(
+          canvas,
+          word,
+          Vector2(middle, lineY),
+          anchor: Anchor.center,
+        );
+      } else {
+        final wordWidth = _wordPaint.getLineMetrics(word).width;
+        final left = middle - (wordWidth + _arrowSize * 1.5) / 2;
+        _drawArrow(
+          canvas,
+          Offset(left + _arrowSize / 2, lineY),
+          down: axis == WordAxis.vertical,
+        );
+        _wordPaint.render(
+          canvas,
+          word,
+          Vector2(left + _arrowSize * 1.5, lineY),
+          anchor: Anchor.centerLeft,
+        );
+      }
+      y += _wordSize + _gap;
+    }
+    _pointsPaint.render(
+      canvas,
+      _pointsText,
+      Vector2(middle, y + _pointsSize / 2),
+      anchor: Anchor.center,
+    );
     canvas.restore();
+  }
+
+  /// An arrow centred on [center], pointing right or [down].
+  void _drawArrow(Canvas canvas, Offset center, {required bool down}) {
+    final half = _arrowSize / 2;
+    final paint = Paint()
+      ..color = WordrisColors.accent
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = _arrowSize * 0.2
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    canvas
+      ..save()
+      ..translate(center.dx, center.dy);
+    if (down) canvas.rotate(math.pi / 2);
+    canvas
+      ..drawLine(Offset(-half, 0), Offset(half, 0), paint)
+      ..drawPath(
+        Path()
+          ..moveTo(half * 0.2, -half * 0.7)
+          ..lineTo(half, 0)
+          ..lineTo(half * 0.2, half * 0.7),
+        paint,
+      )
+      ..restore();
   }
 }

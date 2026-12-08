@@ -12,6 +12,7 @@ import 'package:wordris_core/wordris_core.dart';
 import '../feedback/game_feedback.dart';
 import '../feedback/haptics.dart';
 import '../feedback/sound.dart';
+import '../score_display.dart';
 import '../theme.dart';
 import 'board_component.dart';
 import 'effects.dart';
@@ -80,6 +81,10 @@ abstract class PrototypeGame extends FlameGame {
   /// grid yet.
   double get topCells => 0.35;
   double get bottomCells => 0.2;
+
+  /// How far down the grid the found word is announced, as a share of the
+  /// grid's height.
+  double get bannerHeight => 0.3;
 
   /// True while queued animation is still playing.
   bool get busy => _steps.isNotEmpty || _wait > 0;
@@ -301,11 +306,7 @@ abstract class PrototypeGame extends FlameGame {
         feedback.buzz(HapticStrength.medium);
       }
       feedback.play(SoundKind.word, step: event.chain - 1, letters: longest);
-      _showBanner(
-        event.words.map((word) => word.word).join(' + '),
-        event.score,
-        headline,
-      );
+      _showBanner(event, headline);
       notify();
       return Pace.wordShown;
     });
@@ -330,13 +331,13 @@ abstract class PrototypeGame extends FlameGame {
     });
   }
 
-  void _showBanner(String word, int points, String? headline) {
+  void _showBanner(WordsCleared event, String? headline) {
     _banner?.dismiss();
     final banner = WordBanner(
-      word: word,
-      points: points,
+      words: [for (final word in event.words) (word.word, word.axis)],
+      points: shownPoints(event.score),
       headline: headline,
-      center: Vector2(board.size.x / 2, board.size.y * 0.3),
+      center: Vector2(board.size.x / 2, board.size.y * bannerHeight),
       cell: board.cell,
       maxWidth: board.size.x,
     );
