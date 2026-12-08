@@ -18,16 +18,28 @@ Pages, bir değişiklik birleştikten sonra açıldıysa yayını elle başlat:
 
 ## Bu sürümde ne var
 
-İkinci deneme sürümü. Ayrıntı: [docs/prototip.md](docs/prototip.md).
+Üçüncü deneme sürümü: bölümler ve harita. Ayrıntı:
+[docs/bolumler.md](docs/bolumler.md).
 
 | Giriş | Mekanik | Kısaca |
 | --- | --- | --- |
-| **Oyna** | Sıra tabanlı (ana mod) | Tepsiden harf seç, sütuna bırak. Süre yok. İlk açılışta kısa öğretici. |
-| **Sonsuz mod** | Gerçek zamanlı | Harf kendiliğinden düşer; sütununu sen seçersin. Hız kademeli artar. |
-| **Bonus** | Dokun-seç | Komşu harfleri seçerek kelimeyi sen kurarsın. |
+| **Oyna** / **Harita** | Sıra tabanlı | Hedefli bölümler: kelime, puan, uzun kelime ya da engel temizleme. Hamle sayısına göre 1–3 yıldız. İlk 60 bölüm elle ayarlı, sonrası üretilmiş. 1. bölüm öğreticidir. |
+| **Bonus** | Dokun-seç | Her 5 bölümde bir haritada açılır. Dolu tahtadan komşu harfleri seçerek kelimeyi sen kurarsın. |
+| **Sonsuz mod** | Gerçek zamanlı | 10. bölüm bitince açılır. Harf kendiliğinden düşer; hız kademeli artar. |
 
-Kelime dili, ses ve titreşim ana ekrandan seçilir. Kelime listelerinin kaynağı
-ve lisansı: [docs/sozluk.md](docs/sozluk.md).
+İlerleme henüz kaydedilmiyor: sayfa yenilenince baştan başlar. İleri bir
+bölümü denemek için adresin sonuna parametre eklenir, örneğin
+`?mod=harita&ilerleme=23` ya da `?bolum=38`
+([tam liste](docs/bolumler.md#bağlantıyla-doğrudan-açma)).
+
+Kelime dili, ses ve titreşim ana ekrandan seçilir.
+
+| Belge | İçerik |
+| --- | --- |
+| [docs/bolumler.md](docs/bolumler.md) | Bölümler, hedefler, engeller, harita, bonus, sonsuz mod, bağlantılar. |
+| [docs/bolum-dengesi.md](docs/bolum-dengesi.md) | Bölüm sayılarının botla ölçümü. |
+| [docs/prototip.md](docs/prototip.md) | İkinci deneme sürümü: oyun hissi ve harf dağıtımı. |
+| [docs/sozluk.md](docs/sozluk.md) | Kelime listelerinin kaynağı ve lisansı. |
 
 ## PR'lar kendiliğinden birleşir
 

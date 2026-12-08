@@ -1,0 +1,246 @@
+# Bölüm dengesi: ölçümler
+
+Bölümlerin sayıları (harf yardımı, hedef büyüklüğü, yıldız eşikleri) elle
+tahmin edilmez; gerçek oyun kurallarını oynayan bir botla ölçülür. Bu belge
+ölçümün nasıl yapıldığını ve son sonuçları tutar. Bölümlerin nasıl oynandığı:
+[bolumler.md](bolumler.md).
+
+## Yöntem
+
+- Bot, `wordris_core` içindeki gerçek oyunu oynar (`packages/wordris_core/lib/sim.dart`);
+  ayrı bir kural kopyası yoktur. Harf dağıtımı, engeller, hedefler ve kayıp
+  kuralı oyundakiyle aynıdır.
+- **Gündelik bot** puan getiren hamlelerin %40'ını görür ve gördüklerinden
+  bölümün hedefine en çok yarayanı oynar; hiçbirini görmediğinde bir kelimeye
+  zemin hazırlayan bir hamle yapar. **Dikkatli bot** %80'ini görür. Joker,
+  Mixer ve "Devam et" kullanmaz: ölçülen şey ilk denemede geçme oranıdır.
+- Her bölüm, her dilde 200 kez oynatılır.
+- Yıldız eşikleri gündelik botun kazandığı oyunlardaki hamle sayısından gelir:
+  3 yıldız %35'lik dilim, 2 yıldız %75'lik dilim.
+- Bir bölümün sayıları iki dilde ortaktır. Diller arasındaki fark üç yerden
+  kapatılır: İngilizce'de harf yardımı 0,10 düşük ve puan hedefi 0,93 katıdır
+  (`GameConfig.assistDelta`, `scoreGoalFactor`); başlangıç tahtası her dil
+  için ayrı seçilir (bölüm dosyasındaki `layout`).
+
+Komutlar:
+
+```sh
+dart run tool/sim/sim.dart --levels 1-60            # geçme oranı ve hamle dağılımı
+dart run tool/sim/sim.dart --levels 1-60 --write    # yıldız eşiklerini dosyalara yaz
+dart run tool/sim/sim.dart --notice 0.8             # dikkatli bot
+dart run tool/sim/sim.dart --bonus                  # bonus kademe eşikleri
+dart run tool/sim/tune.dart                         # ilk 60 bölümü tasarımdaki orana getir
+dart run tool/sim/try.dart 55 assist=0,0.1 goal=14,18   # tek bölümde "ya şöyle olsaydı"
+dart run tool/levels/generate.dart                  # 61-300 arası bölümleri üret
+```
+
+Kelime listesi, harf dağıtımı ya da bir kural değişirse `tune.dart`, sonra
+`sim.dart --write` yeniden çalıştırılır ve bu belge güncellenir.
+
+## Özet (8 Aralık 2026)
+
+İlk 60 bölüm, gündelik bot:
+
+| | Türkçe | İngilizce |
+| --- | --- | --- |
+| Ortalama geçme oranı | %90,4 | %91,9 |
+| Kelime başına puan (ham) | 7,06 | 6,54 |
+| Kelime başına hamle | 3,02 | 2,98 |
+| Öğretici bölümler (14) | %100 | %99,9 |
+| Normal bölümler (35) | %94,7 (en düşük %75) | %95,2 (en düşük %78) |
+| Zor bölümler (6) | %70,8 | %79,0 |
+| Boss bölümleri (5) | %59,0 | %64,4 |
+
+Dikkatli botta ortalama Türkçe %95,3, İngilizce %95,9; boss bölümleri
+Türkçe %80,2, İngilizce %81,8. Yani zorluk dikkati ödüllendiriyor.
+
+Ayardan önce, tasarımdaki sayılarla ilk ölçüm Türkçe %92,5, İngilizce %97,9
+idi: yeni harf dağıtımı tasarımın varsaydığından kolay çıktı, en çok da zor ve
+boss bölümlerinde. Aşağıdaki değişiklikler bunu tasarımın amaçladığı oranlara
+geri getirdi.
+
+## İlk 60 bölüm
+
+"Hedef" sütunu tasarımın o bölüm için istediği Türkçe geçme oranıdır.
+"Gündelik" ve "Dikkatli" ölçülen oranlardır.
+
+| No | Tür | Yardım | Hedef | TR gündelik | TR dikkatli | TR 3★ / 2★ | TR medyan hamle | EN gündelik | EN dikkatli | EN 3★ / 2★ | EN medyan hamle |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | Öğretici | 1,00 | %100 | %100 | %100 | 2 / 4 | 2 | %100 | %100 | 2 / 4 | 2 |
+| 2 | Öğretici | 0,80 | %100 | %100 | %100 | 6 / 9 | 6 | %100 | %100 | 6 / 9 | 6 |
+| 3 | Öğretici | 0,60 | %100 | %100 | %100 | 6 / 10 | 8 | %100 | %100 | 5 / 8 | 6 |
+| 4 | Öğretici | 0,60 | %100 | %100 | %100 | 6 / 8 | 6 | %100 | %100 | 8 / 10 | 9 |
+| 5 | Normal | 0,50 | %100 | %100 | %100 | 9 / 13 | 11 | %100 | %100 | 13 / 16 | 14 |
+| 6 | Öğretici | 0,60 | %100 | %100 | %100 | 5 / 7 | 5 | %100 | %100 | 7 / 10 | 7 |
+| 7 | Öğretici | 0,50 | %100 | %100 | %100 | 13 / 27 | 16 | %99 | %100 | 12 / 29 | 17 |
+| 8 | Öğretici | 0,45 | %100 | %100 | %100 | 12 / 16 | 13 | %100 | %100 | 14 / 18 | 15 |
+| 9 | Normal | 0,40 | %100 | %100 | %100 | 13 / 18 | 14 | %100 | %100 | 18 / 24 | 20 |
+| 10 | Zor | 0,35 | %94 | %96 | %100 | 27 / 49 | 34 | %98 | %100 | 16 / 28 | 20 |
+| 11 | Normal | 0,40 | %100 | %100 | %100 | 19 / 24 | 21 | %100 | %100 | 18 / 21 | 19 |
+| 12 | Öğretici | 0,40 | %100 | %100 | %100 | 3 / 8 | 5 | %100 | %100 | 3 / 6 | 4 |
+| 13 | Öğretici | 0,40 | %99 | %100 | %100 | 8 / 14 | 10 | %100 | %100 | 5 / 9 | 6 |
+| 14 | Öğretici | 0,35 | %100 | %100 | %100 | 15 / 21 | 17 | %100 | %100 | 10 / 14 | 11 |
+| 15 | Zor | 0,25 | %80 | %76 | %80 | 30 / 45 | 36 | %82 | %83 | 32 / 47 | 37 |
+| 16 | Normal | 0,35 | %92 | %98 | %100 | 33 / 59 | 40 | %100 | %100 | 18 / 42 | 24 |
+| 17 | Öğretici | 0,35 | %100 | %100 | %100 | 18 / 23 | 20 | %100 | %100 | 15 / 19 | 16 |
+| 18 | Normal | 0,30 | %98 | %99 | %100 | 28 / 36 | 31 | %100 | %100 | 22 / 32 | 26 |
+| 19 | Normal | 0,35 | %97 | %100 | %100 | 13 / 23 | 16 | %100 | %100 | 7 / 26 | 14 |
+| 20 | Boss | 0,10 | %72 | %68 | %88 | 49 / 102 | 65 | %76 | %98 | 40 / 96 | 50 |
+| 21 | Normal | 0,35 | %100 | %100 | %100 | 15 / 19 | 16 | %100 | %100 | 16 / 20 | 17 |
+| 22 | Öğretici | 0,40 | %100 | %100 | %100 | 2 / 5 | 3 | %99 | %100 | 6 / 14 | 8 |
+| 23 | Normal | 0,30 | %93 | %100 | %99 | 10 / 21 | 14 | %96 | %98 | 18 / 30 | 22 |
+| 24 | Normal | 0,30 | %93 | %90 | %99 | 30 / 77 | 45 | %100 | %100 | 21 / 39 | 27 |
+| 25 | Zor | 0,10 | %72 | %71 | %89 | 43 / 52 | 46 | %77 | %91 | 45 / 57 | 48 |
+| 26 | Normal | 0,30 | %100 | %100 | %100 | 21 / 27 | 23 | %100 | %100 | 24 / 29 | 26 |
+| 27 | Normal | 0,30 | %94 | %100 | %100 | 24 / 40 | 30 | %100 | %100 | 12 / 39 | 19 |
+| 28 | Normal | 0,30 | %96 | %100 | %99 | 20 / 32 | 24 | %98 | %97 | 25 / 36 | 29 |
+| 29 | Normal | 0,25 | %99 | %100 | %100 | 51 / 58 | 53 | %100 | %100 | 44 / 52 | 47 |
+| 30 | Boss | 0,25 | %65 | %66 | %92 | 60 / 108 | 78 | %68 | %89 | 53 / 101 | 65 |
+| 31 | Normal | 0,30 | %100 | %100 | %100 | 25 / 30 | 27 | %100 | %100 | 16 / 21 | 18 |
+| 32 | Normal | 0,30 | %94 | %95 | %100 | 35 / 43 | 38 | %98 | %100 | 32 / 41 | 35 |
+| 33 | Öğretici | 0,35 | %100 | %100 | %100 | 15 / 29 | 19 | %100 | %100 | 23 / 40 | 28 |
+| 34 | Normal | 0,30 | %92 | %98 | %97 | 31 / 45 | 37 | %99 | %99 | 27 / 40 | 32 |
+| 35 | Zor | 0,20 | %70 | %73 | %96 | 36 / 98 | 49 | %74 | %96 | 54 / 95 | 63 |
+| 36 | Normal | 0,30 | %100 | %100 | %100 | 23 / 26 | 24 | %100 | %100 | 23 / 29 | 25 |
+| 37 | Normal | 0,25 | %92 | %100 | %100 | 17 / 41 | 20 | %95 | %94 | 45 / 82 | 57 |
+| 38 | Öğretici | 0,45 | %97 | %100 | %100 | 30 / 38 | 33 | %100 | %100 | 31 / 37 | 33 |
+| 39 | Normal | 0,10 | %85 | %84 | %99 | 41 / 53 | 46 | %89 | %97 | 44 / 52 | 47 |
+| 40 | Boss | 0,15 | %56 | %58 | %76 | 62 / 106 | 77 | %60 | %73 | 58 / 101 | 66 |
+| 41 | Normal | 0,30 | %100 | %100 | %100 | 26 / 30 | 27 | %100 | %100 | 24 / 28 | 26 |
+| 42 | Normal | 0,35 | %92 | %98 | %99 | 31 / 70 | 41 | %97 | %99 | 30 / 67 | 43 |
+| 43 | Normal | 0,30 | %82 | %87 | %91 | 36 / 50 | 41 | %85 | %89 | 34 / 48 | 39 |
+| 44 | Normal | 0,20 | %94 | %97 | %100 | 51 / 62 | 54 | %99 | %100 | 42 / 54 | 47 |
+| 45 | Zor | 0,20 | %62 | %60 | %73 | 43 / 49 | 45 | %70 | %81 | 41 / 50 | 45 |
+| 46 | Normal | 0,30 | %100 | %100 | %100 | 23 / 28 | 25 | %100 | %100 | 23 / 28 | 25 |
+| 47 | Normal | 0,25 | %78 | %75 | %89 | 55 / 116 | 70 | %84 | %90 | 24 / 60 | 35 |
+| 48 | Normal | 0,40 | %94 | %94 | %92 | 35 / 65 | 44 | %96 | %96 | 32 / 54 | 38 |
+| 49 | Normal | 0,20 | %78 | %79 | %89 | 31 / 88 | 46 | %79 | %91 | 42 / 102 | 60 |
+| 50 | Boss | 0,05 | %51 | %53 | %81 | 72 / 109 | 86 | %61 | %79 | 62 / 124 | 81 |
+| 51 | Normal | 0,30 | %100 | %100 | %100 | 22 / 28 | 24 | %100 | %100 | 19 / 23 | 21 |
+| 52 | Normal | 0,25 | %80 | %83 | %95 | 59 / 71 | 63 | %78 | %94 | 50 / 62 | 54 |
+| 53 | Normal | 0,25 | %94 | %100 | %99 | 22 / 52 | 29 | %100 | %100 | 10 / 25 | 15 |
+| 54 | Normal | 0,25 | %78 | %81 | %90 | 34 / 44 | 37 | %82 | %86 | 33 / 47 | 39 |
+| 55 | Zor | 0,00 | %52 | %49 | %70 | 37 / 41 | 39 | %73 | %89 | 40 / 46 | 42 |
+| 56 | Normal | 0,35 | %90 | %93 | %97 | 39 / 47 | 42 | %94 | %97 | 36 / 44 | 38 |
+| 57 | Normal | 0,20 | %87 | %90 | %99 | 39 / 84 | 52 | %85 | %96 | 45 / 111 | 62 |
+| 58 | Normal | 0,15 | %86 | %83 | %98 | 64 / 75 | 69 | %90 | %98 | 70 / 82 | 74 |
+| 59 | Normal | 0,20 | %88 | %89 | %89 | 45 / 62 | 51 | %89 | %87 | 45 / 61 | 51 |
+| 60 | Boss | 0,25 | %48 | %50 | %64 | 58 / 108 | 73 | %57 | %70 | 57 / 86 | 65 |
+
+Hedeften 5 puandan çok sapanlar:
+
+- **Türkçe:** zor ve boss bölümlerinin hepsi hedefin ±4 puan içinde. Yedi
+  normal bölüm hedeften 6–8 puan kolay: 16 (%98), 23 (%100), 27 (%100),
+  34 (%98), 37 (%100), 42 (%98), 53 (%100). Bunlar zaten %92–94 hedefli kolay
+  bölümlerdi; zorlaştırmak için ayar yapılmadı.
+- **İngilizce:** aynı normal bölümlerin yanında (16, 24, 27, 34, 53: 6–8 puan
+  kolay) zor ve boss bölümlerinin bir kısmı hedeften kolay kaldı: 55. bölüm
+  21, 50. bölüm 10, 60. bölüm 9, 45. bölüm 8, 47. bölüm 6 puan. Bölüm sayıları
+  iki dilde ortak olduğu için fark yalnızca tahta seçimiyle kapatılabildiği
+  kadar kapatıldı.
+
+## Tasarıma göre değişen sayılar
+
+Tasarım belgesindeki 60 bölüm tablosuna göre (eski → yeni). Hedef ve yardım
+ayarla değişti; yıldız eşikleri ve bot oranı yeniden ölçüldü. Yalnızca en az
+bir sayısı değişen bölümler yazılıdır.
+
+| No | Hedef | Yardım | TR 3★ / 2★ | TR gündelik bot |
+| --- | --- | --- | --- | --- |
+| 1 | — | — | 6 / 8 → 2 / 4 | — |
+| 2 | — | — | 9 / 11 → 6 / 9 | — |
+| 3 | — | — | 8 / 12 → 6 / 10 | — |
+| 4 | — | — | 6 / 10 → 6 / 8 | — |
+| 5 | — | — | 11 / 15 → 9 / 13 | — |
+| 6 | — | — | 6 / 10 → 5 / 7 | — |
+| 7 | — | — | 13 / 25 → 13 / 27 | — |
+| 8 | — | — | 11 / 15 → 12 / 16 | — |
+| 9 | — | — | 17 / 24 → 13 / 18 | — |
+| 10 | — | — | 21 / 39 → 27 / 49 | %94 → %96 |
+| 11 | — | — | 17 / 21 → 19 / 24 | — |
+| 12 | — | — | 6 / 15 → 3 / 8 | — |
+| 13 | — | — | 10 / 21 → 8 / 14 | %99 → %100 |
+| 14 | — | — | 13 / 20 → 15 / 21 | — |
+| 15 | — | — | 26 / 43 → 30 / 45 | %80 → %76 |
+| 16 | — | — | 23 / 67 → 33 / 59 | %92 → %98 |
+| 17 | — | — | 16 / 22 → 18 / 23 | — |
+| 18 | — | — | 29 / 37 → 28 / 36 | %98 → %99 |
+| 19 | — | — | 18 / 53 → 13 / 23 | %97 → %100 |
+| 20 | — | 0,25 → 0,10 | 31 / 82 → 49 / 102 | %72 → %68 |
+| 21 | — | — | 18 / 24 → 15 / 19 | — |
+| 22 | — | — | 5 / 20 → 2 / 5 | — |
+| 23 | — | — | 17 / 27 → 10 / 21 | %93 → %100 |
+| 24 | — | — | 29 / 59 → 30 / 77 | %93 → %90 |
+| 25 | — | 0,15 → 0,10 | 43 / 54 → 43 / 52 | %72 → %71 |
+| 26 | — | — | 23 / 30 → 21 / 27 | — |
+| 27 | — | — | 26 / 61 → 24 / 40 | %94 → %100 |
+| 28 | — | — | 27 / 44 → 20 / 32 | %96 → %100 |
+| 29 | — | — | 46 / 57 → 51 / 58 | %99 → %100 |
+| 30 | tüm engeller + 60 puan → tüm engeller + 50 puan | 0,20 → 0,25 | 47 / 91 → 60 / 108 | %65 → %66 |
+| 31 | — | — | 20 / 26 → 25 / 30 | — |
+| 32 | — | — | 35 / 47 → 35 / 43 | %94 → %95 |
+| 33 | — | — | 18 / 33 → 15 / 29 | — |
+| 34 | — | — | 35 / 51 → 31 / 45 | %92 → %98 |
+| 35 | — | — | 30 / 83 → 36 / 98 | %70 → %73 |
+| 36 | — | — | 24 / 32 → 23 / 26 | — |
+| 37 | — | — | 35 / 86 → 17 / 41 | %92 → %100 |
+| 38 | — | — | 32 / 40 → 30 / 38 | %97 → %100 |
+| 39 | — | 0,25 → 0,10 | 45 / 57 → 41 / 53 | %85 → %84 |
+| 40 | — | 0,20 → 0,15 | 43 / 86 → 62 / 106 | %56 → %58 |
+| 41 | — | — | 22 / 28 → 26 / 30 | — |
+| 42 | — | — | 25 / 72 → 31 / 70 | %92 → %98 |
+| 43 | — | — | 34 / 48 → 36 / 50 | %82 → %87 |
+| 44 | — | — | 53 / 65 → 51 / 62 | %94 → %97 |
+| 45 | — | 0,25 → 0,20 | 41 / 50 → 43 / 49 | %62 → %60 |
+| 46 | — | — | 28 / 35 → 23 / 28 | — |
+| 47 | — | — | 35 / 90 → 55 / 116 | %78 → %75 |
+| 48 | — | — | 36 / 68 → 35 / 65 | — |
+| 49 | — | 0,25 → 0,20 | 40 / 93 → 31 / 88 | %78 → %79 |
+| 50 | — | 0,15 → 0,05 | 49 / 94 → 72 / 109 | %51 → %53 |
+| 52 | — | 0,20 → 0,25 | 57 / 68 → 59 / 71 | %80 → %83 |
+| 53 | — | — | 21 / 52 → 22 / 52 | %94 → %100 |
+| 54 | — | — | 33 / 50 → 34 / 44 | %78 → %81 |
+| 55 | — | — | 36 / 43 → 37 / 41 | %52 → %49 |
+| 56 | — | — | 39 / 48 → 39 / 47 | %90 → %93 |
+| 57 | — | 0,30 → 0,20 | 32 / 82 → 39 / 84 | %87 → %90 |
+| 58 | — | — | 66 / 78 → 64 / 75 | %86 → %83 |
+| 59 | — | 0,30 → 0,20 | 45 / 64 → 45 / 62 | %88 → %89 |
+| 60 | — | — | 62 / 114 → 58 / 108 | %48 → %50 |
+
+Bonus kademe eşikleri (ham puan; bronz / gümüş / altın):
+
+| | Eski | Yeni | Ölçüm |
+| --- | --- | --- | --- |
+| Türkçe | 50 / 90 / 140 | 55 / 100 / 155 | rastgele seçen oyuncu medyan 84, hep en uzunu seçen medyan 191 |
+| İngilizce | 50 / 95 / 150 | 55 / 100 / 170 | rastgele 83, en uzun 212 |
+
+Kural tasarımdaki gibi: bronz = rastgele oyuncunun medyanının 0,65 katı,
+gümüş = 1,2 katı, altın = en uzunu seçenin medyanının 0,8 katı.
+
+## 61–300: üretilen bölümler
+
+Her bölüm bir şablondan gelir, zorluk basamağına göre ölçeklenir, sonra iki
+dilde botla oynatılıp türünün aralığına girene kadar ayarlanır (harf yardımı,
+başlangıç tahtası, gerekirse hedef büyüklüğü, engel sayısı ve ön dolgu).
+
+| Tür | Aralık | Türkçe | İngilizce |
+| --- | --- | --- | --- |
+| Normal (192 bölüm; nefes bölümleri %95 ve üstü) | %78–95 | ort. %90,9 (en düşük %78) | ort. %92,5 (en düşük %79) |
+| Zor (24) | %55–72 | ort. %65,3 (%55–72) | ort. %66,6 (%48–82) |
+| Boss (24) | %45–60 | ort. %52,1 (%45–60) | ort. %55,6 (%45–67) |
+
+Türkçe'de 240 bölümün hepsi aralığında. İngilizce'de 13 bölüm aralığın
+dışında kaldı: 75 (%53) ve 265 (%48) zor bölümleri fazla zor; 95, 115, 165,
+275 zor bölümleri (%76–82) ve 90, 100, 190, 210, 270 boss bölümleri (%62–67)
+fazla kolay; 93 ve 113 normal bölümleri (%97–98) fazla kolay. Hepsinde Türkçe
+aralıkta olduğu için ortak sayılar daha fazla oynatılmadı.
+
+## Bilinen sınırlar
+
+- Bot bir insan değil: ileriye dönük plan yapmaz, engel bölümlerinde gezinir.
+  Engel bölümlerinde hamle sayısının yayılımı bu yüzden geniştir ve 2 yıldız
+  eşikleri yüksektir (örnek: 24. bölüm 30 / 77). Gerçek oyuncu verisi gelince
+  (Adım 5) eşikler ona göre düzeltilmeli.
+- Ölçümler jokersiz ve Mixer'sız. O adımlar geldiğinde bölümler kolaylaşır;
+  ölçüm yeniden yapılmalı.
+- Harf yardımı ayarı 0,05'lik adımlarla yapıldı.
