@@ -1,0 +1,66 @@
+import 'sound_silent.dart' if (dart.library.js_interop) 'sound_web.dart';
+
+/// The kinds of sound the game makes.
+enum SoundKind {
+  /// A letter was picked (tray) or added to the selection (bonus mode).
+  select,
+
+  /// A letter came to rest on the board.
+  land,
+
+  /// A word was recognised; plays one note per letter.
+  word,
+
+  /// The tiles of a word burst.
+  burst,
+
+  /// A second or later step of a chain reaction.
+  chain,
+
+  /// Words in consecutive moves.
+  streak,
+
+  /// The submitted letters are not a word.
+  reject,
+
+  /// The endless mode sped up.
+  speedUp,
+
+  gameOver,
+}
+
+/// One sound to play. [step] raises the pitch: the chain step, the streak
+/// length or the position in the selection. [letters] is the word length
+/// for [SoundKind.word].
+class SoundCue {
+  const SoundCue(this.kind, {this.step = 0, this.letters = 0});
+
+  final SoundKind kind;
+  final int step;
+  final int letters;
+
+  @override
+  String toString() => '${kind.name}($step,$letters)';
+}
+
+/// Plays [SoundCue]s. Implementations must never throw: sound is optional.
+abstract class SoundPlayer {
+  /// Called on user input. Browsers only allow sound to start from there.
+  void unlock();
+
+  void play(SoundCue cue);
+}
+
+class SilentSoundPlayer implements SoundPlayer {
+  const SilentSoundPlayer();
+
+  @override
+  void unlock() {}
+
+  @override
+  void play(SoundCue cue) {}
+}
+
+/// The sound player for the platform the app runs on: synthesised Web Audio
+/// in the browser, silence elsewhere for now.
+SoundPlayer createSoundPlayer() => createPlatformSoundPlayer();

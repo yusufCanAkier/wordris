@@ -1,5 +1,6 @@
 import 'dart:collection';
 import 'dart:math' as math;
+import 'dart:ui' show Rect;
 
 import 'package:flame/game.dart';
 import 'package:flutter/animation.dart' show Curves;
@@ -8,25 +9,45 @@ import 'package:flutter/painting.dart' show Color;
 import 'package:flutter/scheduler.dart';
 import 'package:wordris_core/wordris_core.dart';
 
+import '../feedback/game_feedback.dart';
+import '../feedback/haptics.dart';
+import '../feedback/sound.dart';
 import '../theme.dart';
 import 'board_component.dart';
-import 'popup_text.dart';
+import 'effects.dart';
 import 'tile_component.dart';
 
 /// One queued piece of animation. [start] kicks it off and returns how long
 /// to wait before the next step.
 typedef AnimationStep = double Function();
 
-/// What the three mechanic prototypes share on screen: the board, the tile
-/// components, and playing back the rule events as animation.
+/// How long the shared animations take, in seconds. Short on purpose: the
+/// player should never wait for the board.
+abstract final class Pace {
+  static double fall(double rows) => (0.04 + 0.022 * rows).clamp(0.05, 0.2);
+  static const land = 0.03;
+
+  /// The word stands framed for this long before it bursts: the moment that
+  /// shows what counted.
+  static const wordShown = 0.3;
+  static const letterStagger = 0.04;
+  static const burst = 0.14;
+  static double gravity(int rows) => 0.05 + 0.025 * rows;
+  static const gameOverPause = 0.35;
+}
+
+/// What the three game modes share on screen: the board, the tile
+/// components, and playing back the rule events as animation, sound and
+/// vibration.
 ///
 /// The rules ([session]) change state at once; this class shows the change
 /// step by step. Pointer input arrives from the surrounding widget through
 /// the `pointer*` methods, in canvas coordinates.
 abstract class PrototypeGame extends FlameGame {
-  PrototypeGame(this.session);
+  PrototypeGame(this.session, {required this.feedback});
 
   final GameSession session;
+  final GameFeedback feedback;
 
   /// Bumped whenever something the Flutter widgets show has changed.
   final ValueNotifier<int> revision = ValueNotifier(0);
@@ -50,9 +71,14 @@ abstract class PrototypeGame extends FlameGame {
   final Queue<AnimationStep> _steps = Queue();
   double _wait = 0;
 
+  final Vector2 _boardOrigin = Vector2.zero();
+  double _shakeTime = 0;
+  double _shakeStrength = 0;
+  WordBanner? _banner;
+
   /// Room above and below the grid, in cells, for tiles that are not on the
   /// grid yet.
-  double get topCells => 1.1;
+  double get topCells => 0.35;
   double get bottomCells => 0.2;
 
   /// True while queued animation is still playing.
@@ -79,7 +105,7 @@ abstract class PrototypeGame extends FlameGame {
   }
 
   void _layout() {
-    const margin = 10.0;
+    const margin = 6.0;
     final columns = session.board.width;
     final rows = session.board.height;
     final cellsHigh = rows + topCells + bottomCells;
@@ -90,13 +116,11 @@ abstract class PrototypeGame extends FlameGame {
         )
         .clamp(12.0, 96.0);
     final spareHeight = math.max(0.0, size.y - 2 * margin - cellsHigh * cell);
-    board.layout(
-      Vector2(
-        (size.x - columns * cell) / 2,
-        margin + topCells * cell + spareHeight / 2,
-      ),
-      cell,
+    _boardOrigin.setValues(
+      (size.x - columns * cell) / 2,
+      margin + topCells * cell + spareHeight / 2,
     );
+    board.layout(_boardOrigin, cell);
     _finishAnimations();
     arrange();
   }
@@ -118,7 +142,7 @@ abstract class PrototypeGame extends FlameGame {
   /// rules again.
   void onSettled() {}
 
-  /// Called for a rejected word; only tap-select produces these.
+  /// Called for a rejected word; only the bonus mode produces these.
   void onWordRejected(WordRejected event) {}
 
   /// Where a tile that enters the grid starts its fall when it has no
@@ -132,7 +156,7 @@ abstract class PrototypeGame extends FlameGame {
   void pointerCancel() {}
 
   /// Board coordinates of a canvas point.
-  Vector2 toBoard(Vector2 canvasPoint) => canvasPoint - board.position;
+  Vector2 toBoard(Vector2 canvasPoint) => canvasPoint - _boardOrigin;
 
   /// Tells the surrounding widgets to rebuild.
   void notify() {
@@ -152,8 +176,10 @@ abstract class PrototypeGame extends FlameGame {
     notify();
   }
 
-  /// Queues the animation for [events], in order.
+  /// Queues the animation for the [events] of one move, in order.
   void play(List<GameEvent> events) {
+    // The rules have already booked the move, so the streak is current.
+    var streak = session.streak;
     for (final event in events) {
       switch (event) {
         case TilePlaced():
@@ -161,15 +187,19 @@ abstract class PrototypeGame extends FlameGame {
         case TilesRained():
           _queueFall(event.tiles);
         case WordsCleared():
-          _queueClear(event);
+          _queueClear(event, streak: event.chain == 1 ? streak : 0);
+          streak = 0;
         case TilesFell():
           _queueGravity(event);
         case WordRejected():
           onWordRejected(event);
         case GameEnded():
-          enqueue(() => 0.5);
+          enqueue(() => Pace.gameOverPause);
           enqueue(() {
             finished = true;
+            feedback
+              ..play(SoundKind.gameOver)
+              ..buzz(HapticStrength.heavy);
             notify();
             return 0;
           });
@@ -189,7 +219,7 @@ abstract class PrototypeGame extends FlameGame {
           ..look = TileLook.normal
           ..baseScale = 1;
         final rowsToFall = (target.y - tile.position.y).abs() / board.cell;
-        final duration = (0.06 + 0.035 * rowsToFall).clamp(0.06, 0.32);
+        final duration = Pace.fall(rowsToFall);
         tile.moveTo(target, duration: duration);
         longest = math.max(longest, duration);
       }
@@ -198,55 +228,125 @@ abstract class PrototypeGame extends FlameGame {
     enqueue(() {
       for (final placement in placements) {
         board.tileFor(placement.tile)?.bump();
+        board.add(
+          Burst(
+            center:
+                board.centerOf(placement.cell) + Vector2(0, board.cell * 0.42),
+            color: WordrisColors.tileEdge,
+            reach: board.cell * 0.45,
+            count: 5,
+            lifetime: 0.28,
+            particleSize: board.cell * 0.09,
+            upwardOnly: true,
+          ),
+        );
       }
+      feedback
+        ..play(SoundKind.land)
+        ..buzz(HapticStrength.light);
       _updateDanger();
-      return 0.05;
+      return Pace.land;
     });
   }
 
-  void _queueClear(WordsCleared event) {
+  void _queueClear(WordsCleared event, {required int streak}) {
+    final frames = <WordFrame>[];
     enqueue(() {
-      for (final tile in event.removed) {
-        board.tileFor(tile)?.look = TileLook.matched;
-      }
+      var longest = 0;
       for (final word in event.words) {
-        final center =
-            word.cells.map(board.centerOf).reduce((a, b) => a + b) /
-            word.cells.length.toDouble();
-        board.add(
-          PopupText(
-            '${word.word}  +${word.score}',
-            center: center,
-            fontSize: board.cell * 0.42,
-            rise: board.cell * 0.9,
-          ),
-        );
+        longest = math.max(longest, word.cells.length);
+        if (word.axis != WordAxis.path) {
+          final first = board.centerOf(word.cells.first);
+          final last = board.centerOf(word.cells.last);
+          final frame = WordFrame(
+            bounds: Rect.fromPoints(
+              first.toOffset(),
+              last.toOffset(),
+            ).inflate(board.cell / 2),
+            cell: board.cell,
+            lifetime: Pace.wordShown + Pace.burst,
+          );
+          frames.add(frame);
+          board.add(frame);
+        }
         lastWord = word.word;
         lastWordScore = word.score;
       }
-      if (event.chain > 1) {
-        board.add(
-          PopupText(
-            'Zincir x${event.chain}!',
-            center: Vector2(board.size.x / 2, board.size.y * 0.3),
-            fontSize: board.cell * 0.6,
-            color: WordrisColors.accent,
-            lifetime: 1.2,
-            rise: board.cell * 0.6,
-          ),
-        );
+      // Light the letters up in reading order, word by word.
+      final tiles = event.removedByCell;
+      final lit = <Cell>{};
+      for (final word in event.words) {
+        for (var i = 0; i < word.cells.length; i++) {
+          if (!lit.add(word.cells[i])) continue;
+          board.tileFor(tiles[word.cells[i]]!)
+            ?..look = TileLook.matched
+            ..pulse(delay: i * Pace.letterStagger);
+        }
       }
+
+      final String? headline;
+      if (event.chain > 1) {
+        headline = 'ZİNCİR x${event.chain}';
+        _shake(0.25 + 0.1 * event.chain);
+        feedback
+          ..play(SoundKind.chain, step: event.chain - 1)
+          ..buzz(HapticStrength.heavy);
+      } else if (streak > 1) {
+        headline = 'SERİ x$streak';
+        feedback
+          ..play(SoundKind.streak, step: streak - 2)
+          ..buzz(HapticStrength.heavy);
+      } else {
+        headline = null;
+        feedback.buzz(HapticStrength.medium);
+      }
+      feedback.play(SoundKind.word, step: event.chain - 1, letters: longest);
+      _showBanner(
+        event.words.map((word) => word.word).join(' + '),
+        event.score,
+        headline,
+      );
       notify();
-      return 0.32;
+      return Pace.wordShown;
     });
     enqueue(() {
       for (final tile in event.removed) {
-        board.release(tile)?.pop(0.2);
+        final component = board.release(tile);
+        if (component == null) continue;
+        component.pop(Pace.burst);
+        board.add(
+          Burst(
+            center: component.position,
+            color: WordrisColors.matched,
+            reach: board.cell * 1.1,
+            particleSize: board.cell * 0.13,
+          ),
+        );
       }
+      feedback.play(SoundKind.burst, step: event.chain - 1);
       displayedScore += event.score;
       notify();
-      return 0.2;
+      return Pace.burst;
     });
+  }
+
+  void _showBanner(String word, int points, String? headline) {
+    _banner?.dismiss();
+    final banner = WordBanner(
+      word: word,
+      points: points,
+      headline: headline,
+      center: Vector2(board.size.x / 2, board.size.y * 0.3),
+      cell: board.cell,
+      maxWidth: board.size.x,
+    );
+    _banner = banner;
+    board.add(banner);
+  }
+
+  void _shake(double strength) {
+    _shakeTime = 0.3;
+    _shakeStrength = strength;
   }
 
   void _queueGravity(TilesFell event) {
@@ -254,7 +354,7 @@ abstract class PrototypeGame extends FlameGame {
       var longest = 0.0;
       for (final move in event.moves) {
         final rows = (move.to.row - move.from.row).abs();
-        final duration = 0.08 + 0.035 * rows;
+        final duration = Pace.gravity(rows);
         board
             .tileFor(move.tile)
             ?.moveTo(
@@ -270,13 +370,15 @@ abstract class PrototypeGame extends FlameGame {
       for (final move in event.moves) {
         board.tileFor(move.tile)?.bump();
       }
-      return 0.05;
+      feedback.play(SoundKind.land);
+      return Pace.land;
     });
   }
 
   @override
   void update(double dt) {
     super.update(dt);
+    _updateShake(dt);
     if (!busy) return;
     _wait -= dt;
     while (_wait <= 0 && _steps.isNotEmpty) {
@@ -286,6 +388,20 @@ abstract class PrototypeGame extends FlameGame {
       _wait = 0;
       _settle();
     }
+  }
+
+  void _updateShake(double dt) {
+    if (_shakeTime <= 0) return;
+    _shakeTime -= dt;
+    if (_shakeTime <= 0) {
+      board.position.setFrom(_boardOrigin);
+      return;
+    }
+    final swing = board.cell * 0.08 * _shakeStrength * (_shakeTime / 0.3);
+    board.position.setValues(
+      _boardOrigin.x + math.sin(_shakeTime * 90) * swing,
+      _boardOrigin.y + math.cos(_shakeTime * 70) * swing,
+    );
   }
 
   /// Runs every queued step at once, e.g. before a resize re-lays the board.

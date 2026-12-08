@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flame/components.dart';
@@ -32,6 +33,16 @@ class BoardComponent extends PositionComponent {
 
   /// True when the stack is close to the top.
   bool danger = false;
+
+  /// Column the tutorial points at: it glows and an arrow bobs above it.
+  int? beckonColumn;
+  double _clock = 0;
+
+  @override
+  void update(double dt) {
+    super.update(dt);
+    _clock += dt;
+  }
 
   final Map<int, TileComponent> _tiles = {};
 
@@ -136,6 +147,27 @@ class BoardComponent extends PositionComponent {
           col == highlightColumn ? lit : slot,
         );
       }
+    }
+
+    final beckon = beckonColumn;
+    if (beckon != null) {
+      final wave = 0.5 + 0.5 * math.sin(_clock * 7);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(beckon * cell + inset, inset, cell - 2 * inset, size.y - 2 * inset),
+          radius,
+        ),
+        Paint()..color = WordrisColors.accent.withValues(alpha: 0.12 + 0.2 * wave),
+      );
+      final tip = Offset((beckon + 0.5) * cell, -cell * (0.2 + 0.12 * wave));
+      canvas.drawPath(
+        Path()
+          ..moveTo(tip.dx, tip.dy)
+          ..lineTo(tip.dx - cell * 0.22, tip.dy - cell * 0.3)
+          ..lineTo(tip.dx + cell * 0.22, tip.dy - cell * 0.3)
+          ..close(),
+        Paint()..color = WordrisColors.accent,
+      );
     }
 
     final ghost = ghostCell;

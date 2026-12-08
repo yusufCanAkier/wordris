@@ -1,16 +1,59 @@
+import 'dart:math' as math;
+
 import 'package:flame/components.dart';
 import 'package:flutter/animation.dart' show Curves;
 import 'package:wordris_core/wordris_core.dart';
 
+import '../feedback/haptics.dart';
+import '../feedback/sound.dart';
+import '../tutorial.dart';
 import 'prototype_game.dart';
 import 'tile_component.dart';
 
-/// Mechanic A: pick a tray letter, drop it into a column. Tap a letter and
-/// then a column, or drag the letter onto the column.
+/// Where the player is within one guided tutorial move.
+enum GuidePhase {
+  /// Waiting for the pointed-out tray letter to be picked.
+  pickLetter,
+
+  /// Waiting for the pointed-out column to be chosen.
+  pickColumn,
+
+  /// The move is playing out.
+  watching,
+
+  /// The lesson of the move is on screen, waiting for "continue".
+  lesson,
+}
+
+/// The main mode: pick a tray letter, drop it into a column. Tap a letter
+/// and then a column, or drag the letter onto the column.
+///
+/// With a [tutorial] only the pointed-out letter and column respond.
 class TurnBasedView extends PrototypeGame {
-  TurnBasedView(TurnBasedGame super.session);
+  TurnBasedView(
+    TurnBasedGame super.session, {
+    required super.feedback,
+    this.tutorial,
+  }) : guidePhase = tutorial == null ? null : GuidePhase.pickLetter;
 
   TurnBasedGame get game => session as TurnBasedGame;
+
+  final Tutorial? tutorial;
+
+  /// Index into [Tutorial.steps] of the move being taught.
+  int guideIndex = 0;
+
+  /// Null when no tutorial is running (or it has been completed).
+  GuidePhase? guidePhase;
+
+  TutorialStep? get guideStep {
+    final steps = tutorial?.steps;
+    if (steps == null || guidePhase == null) return null;
+    return steps[guideIndex];
+  }
+
+  /// True once the last lesson has been read.
+  bool get tutorialDone => tutorial != null && guidePhase == null;
 
   /// Tray slot whose letter the next column tap drops.
   int selectedSlot = 0;
@@ -32,6 +75,13 @@ class TurnBasedView extends PrototypeGame {
     );
   }
 
+  int? get _guideSlot {
+    final step = guideStep;
+    if (step == null) return null;
+    final slot = game.tray.indexWhere((tile) => tile.letter == step.letter);
+    return slot < 0 ? null : slot;
+  }
+
   @override
   void arrange() {
     super.arrange();
@@ -43,13 +93,19 @@ class TurnBasedView extends PrototypeGame {
   }
 
   void _styleTray() {
+    final guideSlot = _guideSlot;
     for (var slot = 0; slot < game.tray.length; slot++) {
       final tile = board.tileFor(game.tray[slot]);
       if (tile == null) continue;
       final isSelected = slot == selectedSlot;
-      tile.look = isSelected ? TileLook.selected : TileLook.normal;
-      tile.baseScale = isSelected ? 1.15 : 1.0;
+      tile
+        ..look = isSelected ? TileLook.selected : TileLook.normal
+        ..baseScale = isSelected ? 1.15 : 1.0
+        ..beckon = guidePhase == GuidePhase.pickLetter && slot == guideSlot;
     }
+    board.beckonColumn = guidePhase == GuidePhase.pickColumn
+        ? guideStep!.column
+        : null;
   }
 
   int? _slotAt(Vector2 point) {
@@ -59,11 +115,51 @@ class TurnBasedView extends PrototypeGame {
     return null;
   }
 
-  /// The column a letter released at [point] goes into: any point above the
-  /// tray counts, including the strip above the grid.
-  int? _dropColumnAt(Vector2 point) {
+  /// The column under a tap at [point]: anywhere from above the grid down to
+  /// its bottom edge.
+  int? _columnAt(Vector2 point) {
     if (point.y > board.size.y + board.cell * 0.2) return null;
     return board.columnAt(point.x);
+  }
+
+  /// Where the dragged letter is drawn for a finger at [finger]: lifted
+  /// above the finger so it stays visible, the more the further it has been
+  /// dragged.
+  Vector2 _heldTileCenter(Vector2 finger) {
+    final dragged = finger.distanceTo(_pressPoint!);
+    return finger - Vector2(0, math.min(board.cell * 0.9, dragged));
+  }
+
+  /// The column the dragged letter would fall into: the one its drawn
+  /// centre is over, once that centre is on or above the grid.
+  int? _dragColumnAt(Vector2 finger) {
+    final center = _heldTileCenter(finger);
+    if (center.y > board.size.y) return null;
+    final column = board.columnAt(center.x);
+    return column != null && _mayDrop(column) ? column : null;
+  }
+
+  bool _mayPick(int slot) =>
+      guidePhase == null ||
+      (slot == _guideSlot &&
+          (guidePhase == GuidePhase.pickLetter ||
+              guidePhase == GuidePhase.pickColumn));
+
+  bool _mayDrop(int column) {
+    if (!game.canDrop(column)) return false;
+    final step = guideStep;
+    if (step == null) return guidePhase == null;
+    return guidePhase != GuidePhase.watching &&
+        guidePhase != GuidePhase.lesson &&
+        column == step.column;
+  }
+
+  void _showLanding(int? column) {
+    board
+      ..highlightColumn = column
+      ..ghostCell = column == null
+          ? null
+          : Cell(column, session.board.landingRow(column)!);
   }
 
   @override
@@ -72,13 +168,33 @@ class TurnBasedView extends PrototypeGame {
     final point = toBoard(canvasPoint);
     _pressPoint = point;
     _dragging = false;
-    _heldSlot = _slotAt(point);
-    if (_heldSlot != null) {
-      selectedSlot = _heldSlot!;
-      _styleTray();
+    final slot = _slotAt(point);
+    if (slot != null) {
+      if (!_mayPick(slot)) {
+        _pressPoint = null;
+        return;
+      }
+      _heldSlot = slot;
+      if (selectedSlot != slot) feedback.play(SoundKind.select);
+      _select(slot);
     } else {
-      board.highlightColumn = _dropColumnAt(point);
+      final column = _columnAt(point);
+      _showLanding(column != null && _mayTap(column) ? column : null);
     }
+  }
+
+  /// A column tap drops the selected letter; in the tutorial that has to be
+  /// the pointed-out letter.
+  bool _mayTap(int column) =>
+      _mayDrop(column) && (guidePhase == null || selectedSlot == _guideSlot);
+
+  void _select(int slot) {
+    selectedSlot = slot;
+    if (guidePhase == GuidePhase.pickLetter && slot == _guideSlot) {
+      guidePhase = GuidePhase.pickColumn;
+      notify();
+    }
+    _styleTray();
   }
 
   @override
@@ -88,19 +204,16 @@ class TurnBasedView extends PrototypeGame {
     final point = toBoard(canvasPoint);
     final slot = _heldSlot;
     if (slot == null) {
-      board.highlightColumn = _dropColumnAt(point);
+      final column = _columnAt(point);
+      _showLanding(column != null && _mayTap(column) ? column : null);
       return;
     }
     if (!_dragging && point.distanceTo(press) < board.cell * 0.2) return;
     _dragging = true;
-    // Hold the letter a little above the finger so it stays visible.
     board.tileFor(game.tray[slot])
-      ?..snapTo(point - Vector2(0, board.cell * 0.7))
+      ?..snapTo(_heldTileCenter(point))
       ..priority = 5;
-    final column = _dropColumnAt(point);
-    board.highlightColumn = column != null && game.canDrop(column)
-        ? column
-        : null;
+    _showLanding(_dragColumnAt(point));
   }
 
   @override
@@ -109,17 +222,17 @@ class TurnBasedView extends PrototypeGame {
     final point = toBoard(canvasPoint);
     final slot = _heldSlot;
     final wasDragging = _dragging;
-    final column = _dropColumnAt(point);
+    final dragColumn = slot != null && wasDragging ? _dragColumnAt(point) : null;
+    final tapColumn = slot == null ? _columnAt(point) : null;
     _reset();
     if (session.isOver) return;
 
-    if (slot == null) {
-      // A tap on the grid drops the selected letter.
-      if (column != null) dropSelected(column);
-    } else if (wasDragging && column != null && game.canDrop(column)) {
-      _drop(slot, column, released: true);
+    if (tapColumn != null) {
+      if (_mayTap(tapColumn)) dropSelected(tapColumn);
+    } else if (dragColumn != null) {
+      _drop(slot!, dragColumn, released: true);
     } else if (wasDragging) {
-      board.tileFor(game.tray[slot])
+      board.tileFor(game.tray[slot!])
         ?..moveTo(slotCenter(slot), duration: 0.12, curve: Curves.easeOut)
         ..priority = 0;
     }
@@ -140,7 +253,7 @@ class TurnBasedView extends PrototypeGame {
     _pressPoint = null;
     _heldSlot = null;
     _dragging = false;
-    board.highlightColumn = null;
+    _showLanding(null);
   }
 
   /// Drops the selected tray letter into [column], if there is room.
@@ -166,12 +279,40 @@ class TurnBasedView extends PrototypeGame {
         ..snapTo(board.centerAt(column.toDouble(), startRow))
         ..look = TileLook.normal
         ..baseScale = 1
+        ..beckon = false
         ..priority = 0;
     }
 
     markInteracted();
+    if (guidePhase != null) guidePhase = GuidePhase.watching;
     play(events);
     board.addTile(game.tray[slot], slotCenter(slot)).appear();
     _styleTray();
+    notify();
+  }
+
+  @override
+  void onSettled() {
+    if (guidePhase == GuidePhase.watching) {
+      guidePhase = GuidePhase.lesson;
+      _styleTray();
+    }
+  }
+
+  /// Moves on from the lesson on screen to the next guided move, or ends
+  /// the tutorial after the last one.
+  void continueTutorial() {
+    if (guidePhase != GuidePhase.lesson) return;
+    feedback.buzz(HapticStrength.light);
+    if (guideIndex + 1 < tutorial!.steps.length) {
+      guideIndex++;
+      guidePhase = selectedSlot == _guideSlot
+          ? GuidePhase.pickColumn
+          : GuidePhase.pickLetter;
+    } else {
+      guidePhase = null;
+    }
+    _styleTray();
+    notify();
   }
 }
