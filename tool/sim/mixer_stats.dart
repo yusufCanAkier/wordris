@@ -16,6 +16,8 @@ import '../levels/level_files.dart';
 //   dart run tool/sim/mixer_stats.dart                 hard and boss levels
 //   dart run tool/sim/mixer_stats.dart --levels 20-60  a range (or 5,10,15)
 //   dart run tool/sim/mixer_stats.dart --games 100     games per level
+//   dart run tool/sim/mixer_stats.dart --candidates 4  another setting of
+//                                                      GameConfig.mixCandidates
 
 /// The numbers of one batch of games, as plain data that crosses isolates.
 typedef Batch = ({
@@ -48,7 +50,13 @@ Batch _add(Batch a, Batch b) => (
   openings: a.openings + b.openings,
 );
 
-Batch _play(Player player, LevelSpec level, int games, int mixes) {
+Batch _play(
+  Player player,
+  LevelSpec level,
+  int games,
+  int mixes,
+  int? candidates,
+) {
   final script = player.scripts[level.script];
   final board = buildLevelBoard(
     level,
@@ -76,6 +84,7 @@ Batch _play(Player player, LevelSpec level, int games, int mixes) {
       game,
       SeededRng((game.seed ^ 0x5F3759DF) & 0xFFFFFFFF),
       mixes: mixes,
+      mixCandidates: candidates,
       onMix: (plan) {
         tried++;
         if (plan == null) {
@@ -109,6 +118,7 @@ Future<void> main(List<String> arguments) async {
   }
 
   final games = int.parse(option('games') ?? '200');
+  final candidates = int.tryParse(option('candidates') ?? '');
   final codes = (option('lang') ?? 'tr,en').split(',');
   final chosen = option('levels');
   final levels = [
@@ -142,7 +152,7 @@ Future<void> main(List<String> arguments) async {
           for (final mixes in conditions) {
             totals[(code, mixes)] = _add(
               totals[(code, mixes)] ?? _none,
-              _play(player, level, games, mixes),
+              _play(player, level, games, mixes, candidates),
             );
           }
         }
@@ -153,7 +163,10 @@ Future<void> main(List<String> arguments) async {
   String percent(int part, int whole) =>
       whole == 0 ? '-' : '${(100 * part / whole).toStringAsFixed(1)}%';
 
-  print('${levels.length} levels, $games games each, casual bot');
+  print(
+    '${levels.length} levels, $games games each, casual bot'
+    '${candidates == null ? '' : ', $candidates candidates a mix'}',
+  );
   for (final code in codes) {
     for (final mixes in conditions) {
       var total = _none;

@@ -107,7 +107,7 @@ class MixPlanner {
     required this.countOpenings,
     this.finder,
     this.tries = GameConfig.mixTries,
-    this.candidates = GameConfig.mixCandidates,
+    this.candidates = GameConfig.defaultMixCandidates,
   }) : cells = freeCells(board) {
     _letters = [for (final cell in cells) board.tileAt(cell)!.letter];
   }

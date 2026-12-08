@@ -59,11 +59,13 @@ class LevelBot {
 
   /// Plays [game] to its end. With [mixes] the bot may mix the board that
   /// many times; [onMix] hears of every try, with null for a mix that
-  /// would not have helped.
+  /// would not have helped. [mixCandidates] is for trying another setting
+  /// of [GameConfig.mixCandidates].
   BotOutcome play(
     LevelGame game,
     SeededRng rng, {
     int mixes = 0,
+    int? mixCandidates,
     void Function(MixPlan? plan)? onMix,
   }) {
     var mixesLeft = mixes;
@@ -120,7 +122,7 @@ class LevelBot {
           board.emptyCount <= 2 * board.width &&
           game.canMix) {
         triedMixAt = game.moves;
-        final plan = game.planMix();
+        final plan = game.planMix(candidates: mixCandidates);
         onMix?.call(plan);
         if (plan != null) {
           game.applyMix(plan);

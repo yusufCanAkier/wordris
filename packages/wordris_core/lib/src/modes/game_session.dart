@@ -255,12 +255,16 @@ abstract class GameSession {
   /// Works out what a mix would do now, without doing it: the same state
   /// always gives the same plan, so an ad can be shown in between. Null
   /// when the board cannot be mixed or no mix would leave a word to make.
-  MixPlan? planMix() {
+  ///
+  /// [candidates] overrides how many shuffles are compared
+  /// ([GameConfig.mixCandidates]); the measuring tools use it.
+  MixPlan? planMix({int? candidates}) {
     if (!canMix || mixCost == MixCost.none) return null;
     final planner = MixPlanner(
       board,
       finder: mixKeepsWordsOut ? finder : null,
       countOpenings: countMixOpenings,
+      candidates: candidates ?? GameConfig.mixCandidatesFor(language.code),
     );
     final rng = SeededRng(mixSeed(seed, _mixes, moves));
     final scripted = scriptedMix(planner.cells);

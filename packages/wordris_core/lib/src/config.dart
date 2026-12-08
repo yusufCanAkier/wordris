@@ -119,9 +119,18 @@ abstract final class GameConfig {
   /// A board with fewer free letters than this is not mixed.
   static const mixMinTiles = 4;
 
-  /// Shuffles tried, and how many acceptable ones are compared.
+  /// Shuffles tried at most.
   static const mixTries = 200;
-  static const mixCandidates = 30;
+
+  /// How many acceptable shuffles are compared; the mix takes the one that
+  /// leaves most words to make, so fewer of them make a weaker Mixer. Per
+  /// language: a shuffled English board opens words far more readily than
+  /// a Turkish one.
+  static const mixCandidates = {'tr': 8, 'en': 2};
+  static const defaultMixCandidates = 8;
+
+  static int mixCandidatesFor(String languageCode) =>
+      mixCandidates[languageCode] ?? defaultMixCandidates;
 
   /// A shuffle counts only if at least one free letter in this many has
   /// changed.
