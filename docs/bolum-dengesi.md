@@ -32,6 +32,7 @@ dart run tool/sim/sim.dart --bonus                  # bonus kademe eşikleri
 dart run tool/sim/tune.dart                         # ilk 60 bölümü tasarımdaki orana getir
 dart run tool/sim/try.dart 55 assist=0,0.1 goal=14,18   # tek bölümde "ya şöyle olsaydı"
 dart run tool/levels/generate.dart                  # 61-300 arası bölümleri üret
+dart run tool/sim/mixer_stats.dart                  # Mixer'in etkisi (zor ve boss bölümler)
 ```
 
 Kelime listesi, harf dağıtımı ya da bir kural değişirse `tune.dart`, sonra
@@ -69,7 +70,7 @@ geri getirdi.
 | 1 | Öğretici | 1,00 | %100 | %100 | %100 | 2 / 4 | 2 | %100 | %100 | 2 / 4 | 2 |
 | 2 | Öğretici | 0,80 | %100 | %100 | %100 | 6 / 9 | 6 | %100 | %100 | 6 / 9 | 6 |
 | 3 | Öğretici | 0,60 | %100 | %100 | %100 | 6 / 10 | 8 | %100 | %100 | 5 / 8 | 6 |
-| 4 | Öğretici | 0,60 | %100 | %100 | %100 | 6 / 8 | 6 | %100 | %100 | 8 / 10 | 9 |
+| 4 | Öğretici | 0,60 | %100 | %100 | %100 | 7 / 9 | 7 | %100 | %100 | 5 / 8 | 6 |
 | 5 | Normal | 0,50 | %100 | %100 | %100 | 9 / 13 | 11 | %100 | %100 | 13 / 16 | 14 |
 | 6 | Öğretici | 0,60 | %100 | %100 | %100 | 5 / 7 | 5 | %100 | %100 | 7 / 10 | 7 |
 | 7 | Öğretici | 0,50 | %100 | %100 | %100 | 13 / 27 | 16 | %99 | %100 | 12 / 29 | 17 |
@@ -150,7 +151,7 @@ bir sayısı değişen bölümler yazılıdır.
 | 1 | — | — | 6 / 8 → 2 / 4 | — |
 | 2 | — | — | 9 / 11 → 6 / 9 | — |
 | 3 | — | — | 8 / 12 → 6 / 10 | — |
-| 4 | — | — | 6 / 10 → 6 / 8 | — |
+| 4 | — | — | 6 / 10 → 7 / 9 | — |
 | 5 | — | — | 11 / 15 → 9 / 13 | — |
 | 6 | — | — | 6 / 10 → 5 / 7 | — |
 | 7 | — | — | 13 / 25 → 13 / 27 | — |
@@ -235,12 +236,45 @@ dışında kaldı: 75 (%53) ve 265 (%48) zor bölümleri fazla zor; 95, 115, 165
 fazla kolay; 93 ve 113 normal bölümleri (%97–98) fazla kolay. Hepsinde Türkçe
 aralıkta olduğu için ortak sayılar daha fazla oynatılmadı.
 
+## Mixer'in etkisi (8 Aralık 2026)
+
+Yukarıdaki bütün oranlar Mixer'sız ölçülmüştür; yıldız eşikleri de öyle. Tek
+ayrıcalık 4. bölümdür: oyuncu orada önce karıştırmak zorunda olduğu için bot da
+önce karıştırır (eşikler bu yüzden değişti: Türkçe 7 / 9, İngilizce 5 / 8).
+
+Mixer'in ne kadar kolaylaştırdığı ayrıca ölçüldü (`tool/sim/mixer_stats.dart`):
+30 zor ve 29 boss bölümü, her biri her dilde 200 oyun, gündelik bot. Bot,
+puan getiren bir hamle görmediğinde ve tahtada iki satır ya da daha az yer
+kaldığında karıştırır.
+
+| | Türkçe | İngilizce |
+| --- | --- | --- |
+| Mixer'sız geçme oranı | %59,7 | %62,9 |
+| En çok 1 Mixer (ücretsiz hak) | %67,0 (+7,3 puan) | %77,0 (+14,1 puan) |
+| En çok 3 Mixer (ücretsiz + 2 reklamlı) | %76,6 (+16,9 puan) | %85,6 (+22,7 puan) |
+| Denenen karışım (3 Mixer koşulunda) | 22.762 | 19.355 |
+| "İşe yaramaz" çıkan | %0,3 | %0,3 |
+| 200 denemede kelimesiz düzen bulunamayıp onarılan | %0,0 | %0,0 |
+| Hamle çıkmadığı için tepsi harfi değişen | %1,1 | %0,5 |
+| Karışım başına ortalama açıklık | 2,59 | 2,88 |
+
+Tasarımın ön simülasyonu 1 Mixer için +6, 3 Mixer için +12 puan öngörmüştü ve
+ortalama açıklığı 1,8, tepsi değişimini %8 bulmuştu. Gerçek çekirdekte karışım
+daha güçlü: 30 aday arasından en çok açıklığı olanı seçmek neredeyse her zaman
+iki üç hamle bırakıyor. Türkçe'de tek Mixer öngörüye yakın; İngilizce'de ve
+üç Mixer'de etki öngörünün üstünde. Bot karışımı en iyi anda (hamle
+göremediğinde) kullandığı için bu sayılar üst sınıra yakındır. Etki
+azaltılmak istenirse ayar yeri `GameConfig.mixCandidates` (seçilecek aday
+sayısı) ve `adMixes` (reklamlı hak sayısı).
+
 ## Bilinen sınırlar
 
 - Bot bir insan değil: ileriye dönük plan yapmaz, engel bölümlerinde gezinir.
   Engel bölümlerinde hamle sayısının yayılımı bu yüzden geniştir ve 2 yıldız
   eşikleri yüksektir (örnek: 24. bölüm 30 / 77). Gerçek oyuncu verisi gelince
   (Adım 5) eşikler ona göre düzeltilmeli.
-- Ölçümler jokersiz ve Mixer'sız. O adımlar geldiğinde bölümler kolaylaşır;
+- Geçme oranları ve yıldız eşikleri jokersiz ve Mixer'sız ölçülür (Mixer'in
+  etkisi yukarıda ayrıca ölçüldü). Jokerler geldiğinde bölümler kolaylaşır;
   ölçüm yeniden yapılmalı.
+- Bonus kademe eşikleri Mixer'sız ölçüldü; ücretsiz karışım bir turu uzatır.
 - Harf yardımı ayarı 0,05'lik adımlarla yapıldı.

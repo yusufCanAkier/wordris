@@ -69,6 +69,43 @@ tahtanın üst satırı silinir). Kayıp kartında iki seçenek var:
 - **Baştan başla:** aynı tahta, yeni bir harf sırasıyla. Aynı bölümde art arda
   kaybedildikçe harf yardımı biraz artar.
 
+## Karıştır (Mixer)
+
+Tepsinin sağındaki **Karıştır** düğmesi tahtadaki serbest harfleri kendi
+aralarında yeniden dağıtır. Yığının şekli aynı kalır; taş, buzlu ve kilitli
+kareler yerinden oynamaz; tepsi ve düşmekte olan harf karışmaz.
+
+- **Hamle sayılmaz**, hedefi ilerletmez, yıldızı etkilemez. Karışım kendiliğinden
+  kelime patlatmaz: içinde hazır kelime olan düzen seçilmez.
+- Aday düzenlerden, eldeki harflerle en çok kelime tamamlanabilen seçilir.
+  Hiçbirinde hamle çıkmıyorsa tepsideki en yüksek puanlı harf (sonsuz modda
+  sıradaki harf) kelime tamamlayan bir harfle değiştirilir.
+- Karıştırmak işe yaramayacaksa hak harcanmaz, reklam da gösterilmez; "Bu
+  tahtada karıştırmak işe yaramıyor." bildirimi çıkar.
+- **Hak:** deneme başına 1 ücretsiz, sonra ödüllü reklamla 2 tane daha.
+  "Baştan başla" hakları yeniler, "Devam et" yenilemez. Sonsuz modda ve bonus
+  bölümde sayılar oyun başına aynıdır.
+
+Düğmenin üstünde durumu yazar:
+
+| Görünüm | Anlamı |
+| --- | --- |
+| Köşede **1** | Ücretsiz hak duruyor. |
+| Köşede reklam simgesi | Sıradaki karışım reklam ister ve reklam hazır. |
+| **reklam yok** | Reklam hazır değil; dokununca yüklemeyi dener, olmazsa "Reklam yüklenemedi" der. |
+| **bugünlük bitti** | Günlük 10 ödüllü reklam sınırı doldu. |
+| **hak bitti** | Bu denemedeki üç hak da kullanıldı, ya da sıradaki reklam ister ve reklamlar henüz açılmadı (5. bölüm bitmeden reklam önerilmez). |
+| Soluk | Karıştırılacak bir şey yok (4'ten az serbest harf ya da hepsi aynı harf) ya da bir animasyon sürüyor. |
+
+Reklam yarıda kapatılırsa tahta değişmez ve hak düşmez. Karışımın sonucu
+reklamdan önce hesaplanır; reklam bitince aynı sonuç uygulanır. **Reklam henüz
+gerçek değil:** "Devam et"teki deneme kartının aynısı çıkar.
+
+**4. bölüm Mixer'i öğretir.** Tepsideki hiçbir harfin kelime tamamlamadığı,
+elle çizilmiş bir tahtayla açılır; düğme parlar ve tahta ilk karışıma kadar
+harf kabul etmez. Bu ilk karışımın sonucu önceden bellidir ve tepsideki iki
+harfe birer kelime bırakır.
+
 ## Harita
 
 Aşağıdan yukarı kıvrılan bir yol. Bitmiş bölümlerin altında yıldızları,
@@ -86,7 +123,11 @@ açmaz.
 Her 5 bölümde bir (5., 10., 15. …) haritada bir hediye durağı açılır.
 İsteğe bağlıdır ve bir kez oynanır. Tahta tamamen doludur; birbirine değen
 harfleri (çapraz dahil) seçip **Gönder** ile patlatırsın. Yeni harf gelmez,
-süre yok. Kurulacak kelime kalmayınca ya da **Bitir** deyince biter. Toplanan
+süre yok. Kurulacak kelime kalmayınca ya da **Bitir** deyince biter. Kelime
+kalmadığında, Karıştır hakkı duruyorsa bölüm bitmeden önce **Karıştır ve
+sürdür** önerilir (ücretsiz hak varsa ücretsiz, yoksa reklamla); istemezsen
+"Bonusu bitir" dersin. Bonusta karışım, kurulabilecek kelimesi en çok olan
+düzeni seçer. Toplanan
 puana göre bronz, gümüş ya da altın kademe kazanılır; bu sürüm yalnızca
 kademeyi kaydeder (ödül olan jokerler sonraki adımda).
 
@@ -97,7 +138,9 @@ kendiliğinden düşer, sütununu sen seçersin. Her 5 kelimede kademe artar:
 düşüş 650 ms'den 25'er ms hızlanır (alt sınır 350 ms), kelime puanı kademe
 başına %10 artar (en çok 2 kat), harf yardımı azalır. **Yığın tepeye iki
 satır kala düşüş %25 yavaşlar.** Harfin çıktığı sütun tepeye kadar dolunca
-oyun biter; oyun başına bir kez "Devam et" önerilir.
+oyun biter; oyun başına bir kez "Devam et" önerilir. Karıştır düğmesi alttaki
+düğmelerin sağındadır: basınca düşen harf yerinde bekler (reklam sürerken de),
+karışımdan 1 saniye sonra oyun sürer.
 
 ## Bağlantıyla doğrudan açma
 
@@ -113,7 +156,7 @@ sonuna eklenir:
 | `mod=bonus&bonus=2` | 2. bonus bölümü açar. |
 | `mod=sonsuz` | Sonsuz modu açar (kilitliyken de); `tohum=123` aynı harf sırasını verir. |
 | `mod=ana` | Sıradaki bölümü açar. |
-| `reklam=yok` | Deneme reklamı "yüklenemedi" durumuna düşer. |
+| `reklam=yok` | Deneme reklamı "yüklenemedi" durumuna düşer; Karıştır düğmesi "reklam yok" görünür. |
 
 Örnek: `…/wordris/?mod=harita&ilerleme=23`, `…/wordris/?bolum=60&dil=en`.
 
@@ -121,10 +164,11 @@ sonuna eklenir:
 
 - **Kayıt yok.** İlerleme, yıldızlar ve rekor sayfa yenilenince sıfırlanır
   (Adım 5).
-- **Mixer ve jokerler yok** (Adım 3 ve 4). 4., 8., 14. ve 17. bölümlerin
-  öğreteceği Mixer, ipucu, silgi ve joker harf dersleri bu yüzden gösterilmez;
-  o bölümler sıradan bölüm olarak oynanır. Bonus kademesinin ödülü verilmez.
-- **Gerçek reklam yok.** "Devam et" bir deneme kartı gösterir.
+- **Jokerler yok** (Adım 4). 8., 14. ve 17. bölümlerin öğreteceği ipucu, silgi
+  ve joker harf dersleri bu yüzden gösterilmez; o bölümler sıradan bölüm
+  olarak oynanır. Bonus kademesinin ödülü verilmez.
+- **Gerçek reklam yok.** "Devam et" ve reklamlı Karıştır bir deneme kartı
+  gösterir.
 - Yalnızca tarayıcıda çalışır; mağaza uygulaması yok.
 
 ## Açık konular

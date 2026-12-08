@@ -29,8 +29,8 @@ bitmelidir.
 | `assets/dict/` | Üretilmiş kelime listeleri. Elle düzenlenmez. |
 | `assets/levels/` | Bölüm verisi: `001.json` … `300.json`, `index.json`, `scripts.<dil>.json`. |
 | `tool/dict/` | Kelime listelerini üreten betik ve sabitlenmiş kaynaklar. |
-| `tool/sim/` | Bölümleri botla oynatan ölçüm ve ayar araçları. |
-| `tool/levels/` | 61–300 arası bölümleri üreten araç; bölüm dosyalarını okuyup yazan kod. |
+| `tool/sim/` | Bölümleri botla oynatan ölçüm ve ayar araçları; `mixer_stats.dart` Mixer'i ölçer. |
+| `tool/levels/` | 61–300 arası bölümleri üreten araç; bölüm dosyalarını okuyup yazan kod; 4. bölümün Mixer senaryosunu çizen `mixer_script.dart`. |
 | `docs/` | Türkçe dokümanlar. |
 
 Kurallar:
@@ -52,6 +52,14 @@ Kurallar:
   arayüzlerinin arkasındadır. Şu an bellekte tutulan ve sahte uygulamaları
   var; kalıcı kayıt ve gerçek reklam sonraki adımlarda aynı arayüzlere
   takılacak.
+- Mixer'in kuralı çekirdektedir (`src/mixer.dart`, `GameSession.planMix` /
+  `applyMix`): plan önce hesaplanır, reklam varsa ondan sonra uygulanır; aynı
+  durum aynı planı verir. Ekranlar `MixerHost` karışımını kullanır ve
+  `MixerButton` gösterir (`lib/app/screens/mixer_button.dart`); hak, reklam
+  ve bildirim akışı orada tek yerdedir.
+- `RewardedAds.show` üç sonuçtan birini döndürür (`AdResult`: ödül, yarıda
+  kapatma, yüklenememe). Ödül yalnızca `rewarded` ile verilir; bildirim
+  yalnızca `failed` ile çıkar.
 - Ses ve titreşim yalnızca `GameFeedback` üzerinden çalınır. Tarayıcıya özgü
   kod (`package:web`) koşullu içe aktarmayla ayrı dosyada durur
   (`*_web.dart`); testler ve ileride gelecek mağaza uygulamaları öbür
@@ -109,6 +117,10 @@ boyutunda açılıp denenmeli.
   25 dakika), `dart run tool/sim/sim.dart --write` (yıldız eşikleri), sonra
   `docs/bolum-dengesi.md` güncellenir. `dart run tool/sim/sim.dart --bonus`
   bonus kademe eşiklerini verir (`GameConfig.bonusThresholds`).
+- 4. bölümün senaryosu (`scripts.<dil>.json` içindeki `mixer`: sıkışmış tahta
+  `layout`, karışımın sonucu `mixed`, tepsi `tray`) elle yazılmaz;
+  `dart run tool/levels/mixer_script.dart` çizer ve dosyaya yazar (`--dry`
+  yalnızca gösterir). Kelime listesi değişirse yeniden çalıştırılır.
 - `test/levels_test.dart` her bölüm dosyasını iki dilde de kurar; yeni bir
   hedef, engel ya da alan eklenince orası da güncellenir.
 - Kayıt henüz yok; ileri bir bölüm bağlantıyla açılır
@@ -122,6 +134,10 @@ boyutunda açılıp denenmeli.
   tuşlarını yutar.
 - Flame bileşenleri `notify()` ile ekranı yeniler. Yerleşim sırasında doğrudan
   `setState` ya da `ValueNotifier` tetiklenmez.
+- `GameWidget` her yeniden kurulduğunda (yani her `notify()` sonrası)
+  `onGameResize` çağırır. `PrototypeGame` tahtayı yalnızca boyut gerçekten
+  değiştiyse yeniden yerleştirir; yoksa süren animasyon yarıda kesilir. Bu
+  denetimi kaldırma.
 
 ## Kelime listeleri
 
