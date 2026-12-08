@@ -13,7 +13,7 @@ class IncomingTile {
   final int col;
 }
 
-/// Mechanic "dokun-seç": the board starts partly filled. The player spells a
+/// The bonus mode: the board starts partly filled. The player spells a
 /// word by selecting touching tiles (diagonals count) and submits it; nothing
 /// clears on its own. After every turn the announced letters fall in. The
 /// game ends when a letter falls into a column that is already full.
@@ -117,6 +117,7 @@ class TapSelectGame extends GameSession {
     final score = Scoring.wordScore(word, language);
     final removed = <Tile>[for (final cell in cells) board.removeTile(cell)!];
     addScore(score, words: [word]);
+    trackStreak(scored: true);
 
     final events = <GameEvent>[
       WordsCleared(
@@ -142,6 +143,7 @@ class TapSelectGame extends GameSession {
   List<GameEvent> pass() {
     if (isOver) return const [];
     _selection.clear();
+    trackStreak(scored: false);
     return _endTurn();
   }
 

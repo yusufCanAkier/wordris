@@ -16,7 +16,7 @@ class FallingPiece {
   Cell get cell => Cell(col, row);
 }
 
-/// Mechanic "gerçek zamanlı": one letter at a time falls from the top; the
+/// The endless mode: one letter at a time falls from the top; the
 /// player steers it sideways and may drop it at once. When it lands, words
 /// clear on their own and chains continue. The fall speeds up as words are
 /// cleared.
@@ -122,6 +122,14 @@ class RealtimeGame extends GameSession {
   }
 
   Tile _dealTile() => newTile(
-    generator.nextFor(board, finder, assistChance: rules.assistChance),
+    generator.nextFor(
+      board,
+      finder,
+      assistChance: rules.assistChance,
+      hand: [
+        if (_piece != null) _piece!.tile.letter,
+        for (final tile in _upcoming) tile.letter,
+      ],
+    ),
   );
 }

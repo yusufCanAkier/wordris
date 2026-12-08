@@ -1,26 +1,57 @@
 import 'board.dart';
 import 'cell.dart';
+import 'dictionary.dart';
 import 'language.dart';
 import 'rng.dart';
 import 'tile.dart';
 import 'word_finder.dart';
 
+/// How the letters a player gets are chosen.
+enum LetterDealing {
+  /// The first prototype's dealer: a shuffled bag with the language's fixed
+  /// tile counts, plus a flat chance of a letter that completes a word. Kept
+  /// as the baseline the newer dealer is measured against.
+  bag,
+
+  /// Bag counts follow the letter frequencies of the game's own word list,
+  /// and each letter is chosen with the board and the player's other letters
+  /// in view, so that there is usually a move worth making.
+  boardAware,
+}
+
 /// Deals letters: the same seed always deals the same letters for the same
 /// sequence of calls.
 ///
-/// Letters come from a shuffled bag (so droughts and gluts are bounded), a
-/// sliding window keeps the vowel share within a band, and optionally a
-/// letter is chosen because it completes a word on the board.
+/// Letters come from a shuffled bag (so droughts and gluts are bounded) and a
+/// sliding window keeps the vowel share within a band. See [LetterDealing]
+/// for what else is taken into account.
 class LetterGenerator {
   LetterGenerator({
     required this.language,
     required int seed,
+    this.dealing = LetterDealing.bag,
+    Dictionary? dictionary,
     this.windowSize = 8,
     this.minVowels = 2,
     this.maxVowels = 5,
-  }) : _rng = SeededRng(seed);
+  }) : _rng = SeededRng(seed),
+       _bagCounts = dealing == LetterDealing.boardAware && dictionary != null
+           ? countsFromDictionary(language, dictionary)
+           : language.letterCounts;
+
+  /// Word lists smaller than this (hand-written lists in tests) say too
+  /// little about letter frequency; the language's fixed counts are used.
+  static const minWordsForFrequencies = 1000;
+
+  /// Tiles in one bag when the counts come from the word list. Large enough
+  /// that the rarest letters still get one tile.
+  static const derivedBagSize = 200;
+
+  /// Bag letters the board-aware dealer looks at before choosing one.
+  static const candidateCount = 4;
 
   final Language language;
+  final LetterDealing dealing;
 
   /// The vowel band: among any [windowSize] consecutive letters there are at
   /// least [minVowels] and at most [maxVowels] vowels.
@@ -29,6 +60,7 @@ class LetterGenerator {
   final int maxVowels;
 
   final SeededRng _rng;
+  final Map<String, int> _bagCounts;
   final List<String> _bag = [];
   final List<String> _recent = [];
 
@@ -36,31 +68,93 @@ class LetterGenerator {
   /// session (e.g. which columns the rain falls into).
   SeededRng get rng => _rng;
 
+  /// How many of each letter one bag holds.
+  Map<String, int> get bagCounts => Map.unmodifiable(_bagCounts);
+
+  /// Bag counts in proportion to how often each letter occurs in the short
+  /// words of [dictionary]; every letter of the alphabet keeps one tile.
+  static Map<String, int> countsFromDictionary(
+    Language language,
+    Dictionary dictionary,
+  ) {
+    if (dictionary.length < minWordsForFrequencies) {
+      return language.letterCounts;
+    }
+    final occurrences = dictionary.letterOccurrences();
+    var total = 0;
+    for (final letter in language.alphabet) {
+      total += occurrences[letter] ?? 0;
+    }
+    if (total == 0) return language.letterCounts;
+    return {
+      for (final letter in language.alphabet)
+        letter: _atLeastOne(
+          ((occurrences[letter] ?? 0) * derivedBagSize / total).round(),
+        ),
+    };
+  }
+
+  static int _atLeastOne(int count) => count < 1 ? 1 : count;
+
   /// Next letter from the bag, respecting the vowel band.
   String next() => _remember(_draw(_bandConstraint()));
 
-  /// Next letter for a tile that will be dropped onto [board]. With
-  /// probability [assistChance] it is a letter that completes a word in at
-  /// least one column; otherwise (or if no such letter fits the vowel band)
-  /// it comes from the bag as usual.
+  /// Next letter for a tile that will be dropped onto [board].
+  ///
+  /// [hand] holds the letters the player already has (the rest of the tray,
+  /// or the falling and upcoming letters). With [LetterDealing.bag] it is
+  /// ignored and a word-completing letter comes with probability
+  /// [assistChance]. With [LetterDealing.boardAware]:
+  ///
+  /// - a hand of only consonants gets a vowel and the other way round;
+  /// - when no letter in the hand completes a word, one that does is dealt
+  ///   with probability [assistChance], rising to certain as the board fills;
+  /// - otherwise, of a few letters from the bag, the one that best continues
+  ///   the letters already on the board is dealt.
   String nextFor(
     Board board,
     WordFinder finder, {
     required double assistChance,
+    List<String> hand = const [],
   }) {
-    if (assistChance > 0 && _rng.nextDouble() < assistChance) {
-      final wantVowel = _bandConstraint();
-      final helpful = [
-        for (final letter in helpfulLetters(board, finder))
-          if (wantVowel == null || language.isVowel(letter) == wantVowel)
-            letter,
-      ];
-      if (helpful.isNotEmpty) {
-        return _remember(_pickWeighted(helpful));
+    if (dealing == LetterDealing.bag) {
+      return _nextWithFlatAssist(board, finder, assistChance);
+    }
+
+    final wantVowel = _bandConstraint() ?? _handConstraint(hand);
+    final handCanScore = hand.any(
+      (letter) => _completesWord(board, finder, letter),
+    );
+    if (!handCanScore && assistChance > 0) {
+      final fill = board.tileCount / (board.width * board.height);
+      final chance = assistChance + (1 - assistChance) * fill;
+      if (_rng.nextDouble() < chance) {
+        final helpful = _matching(helpfulLetters(board, finder), wantVowel);
+        if (helpful.isNotEmpty) return _remember(_pickWeighted(helpful));
       }
+    }
+    return _remember(_drawBestFit(board, finder.dictionary, wantVowel, hand));
+  }
+
+  String _nextWithFlatAssist(
+    Board board,
+    WordFinder finder,
+    double assistChance,
+  ) {
+    if (assistChance > 0 && _rng.nextDouble() < assistChance) {
+      final helpful = _matching(
+        helpfulLetters(board, finder),
+        _bandConstraint(),
+      );
+      if (helpful.isNotEmpty) return _remember(_pickWeighted(helpful));
     }
     return next();
   }
+
+  List<String> _matching(List<String> letters, bool? wantVowel) => [
+    for (final letter in letters)
+      if (wantVowel == null || language.isVowel(letter) == wantVowel) letter,
+  ];
 
   /// Whether the next letter has to be a vowel (true), has to be a consonant
   /// (false) or may be either (null) to keep the window within the band.
@@ -69,6 +163,15 @@ class LetterGenerator {
     if (vowels >= maxVowels) return false;
     final openSlots = windowSize - _recent.length;
     if (minVowels - vowels >= openSlots) return true;
+    return null;
+  }
+
+  /// A hand of two or more letters of one kind asks for the other kind.
+  bool? _handConstraint(List<String> hand) {
+    if (hand.length < 2) return null;
+    final vowels = hand.where(language.isVowel).length;
+    if (vowels == 0) return true;
+    if (vowels == hand.length) return false;
     return null;
   }
 
@@ -96,13 +199,117 @@ class LetterGenerator {
   }
 
   String _pickWeighted(List<String> letters) {
-    final total = letters.fold(0, (sum, l) => sum + language.letterCounts[l]!);
+    final total = letters.fold(0, (sum, l) => sum + _bagCounts[l]!);
     var pick = _rng.nextInt(total);
     for (final letter in letters) {
-      pick -= language.letterCounts[letter]!;
+      pick -= _bagCounts[letter]!;
       if (pick < 0) return letter;
     }
     return letters.last;
+  }
+
+  /// Takes the bag letter, out of the next few, that fits the board best.
+  /// Letters the hand already holds are passed over while there is a choice.
+  String _drawBestFit(
+    Board board,
+    Dictionary dictionary,
+    bool? wantVowel,
+    List<String> hand,
+  ) {
+    if (_bag.length < candidateCount * 4) _refill();
+    int? bestIndex;
+    var bestFit = -1;
+    var seen = 0;
+    for (var i = _bag.length - 1; i >= 0 && seen < candidateCount; i--) {
+      final letter = _bag[i];
+      if (wantVowel != null && language.isVowel(letter) != wantVowel) continue;
+      if (hand.contains(letter)) continue;
+      seen++;
+      final fit = fitOf(letter, board, dictionary);
+      if (fit > bestFit) {
+        bestFit = fit;
+        bestIndex = i;
+      }
+    }
+    if (bestIndex == null) return _draw(wantVowel);
+    return _bag.removeAt(bestIndex);
+  }
+
+  /// How well [letter] continues the letters on [board]: the best over all
+  /// columns of how close the row and the column through the landing cell
+  /// come to a word (3 = one letter short, 1 = start or end of a word).
+  static int fitOf(String letter, Board board, Dictionary dictionary) {
+    var best = 0;
+    for (var col = 0; col < board.width; col++) {
+      final row = board.landingRow(col);
+      if (row == null) continue;
+      final fit = fitAt(letter, Cell(col, row), board, dictionary);
+      if (fit > best) best = fit;
+    }
+    return best;
+  }
+
+  /// [fitOf] for one landing cell.
+  static int fitAt(
+    String letter,
+    Cell cell,
+    Board board,
+    Dictionary dictionary,
+  ) {
+    var fit = 0;
+
+    // The row: the letters touching the cell on either side.
+    var from = cell.col;
+    while (from > 0 && board.at(from - 1, cell.row) != null) {
+      from--;
+    }
+    var to = cell.col;
+    while (to + 1 < board.width && board.at(to + 1, cell.row) != null) {
+      to++;
+    }
+    if (to > from) {
+      final run = StringBuffer();
+      for (var col = from; col <= to; col++) {
+        run.write(col == cell.col ? letter : board.at(col, cell.row)!.letter);
+      }
+      final letters = run.toString();
+      final roomRight = _canBeFilledNext(board, to + 1, cell.row);
+      final roomLeft = _canBeFilledNext(board, from - 1, cell.row);
+      if ((roomRight && dictionary.isOneShortAtEnd(letters)) ||
+          (roomLeft && dictionary.isOneShortAtStart(letters))) {
+        fit += 3;
+      } else if ((roomRight && dictionary.isWordStart(letters)) ||
+          (roomLeft && dictionary.isWordEnd(letters))) {
+        fit += 1;
+      }
+    }
+
+    // The column: a word reads downwards, so the letters under the cell are
+    // its end and the next letter dropped here would be its start.
+    if (cell.row > 0) {
+      final stack = StringBuffer(letter);
+      for (
+        var row = cell.row + 1;
+        row < board.height && stack.length < 4;
+        row++
+      ) {
+        stack.write(board.at(cell.col, row)!.letter);
+        final letters = stack.toString();
+        if (dictionary.isOneShortAtStart(letters)) {
+          fit += 3;
+          break;
+        }
+        if (stack.length == 2 && dictionary.isWordEnd(letters)) fit += 1;
+      }
+    }
+    return fit;
+  }
+
+  /// True when ([col], [row]) is empty and a letter dropped into the column
+  /// would come to rest there.
+  static bool _canBeFilledNext(Board board, int col, int row) {
+    if (col < 0 || col >= board.width) return false;
+    return board.landingRow(col) == row;
   }
 
   String _draw(bool? wantVowel) {
@@ -120,7 +327,7 @@ class LetterGenerator {
   void _refill() {
     final fresh = <String>[
       for (final letter in language.alphabet)
-        for (var i = 0; i < language.letterCounts[letter]!; i++) letter,
+        for (var i = 0; i < _bagCounts[letter]!; i++) letter,
     ];
     _rng.shuffle(fresh);
     _bag.insertAll(0, fresh);

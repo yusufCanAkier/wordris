@@ -1,5 +1,5 @@
 /// Wordris game core: board, gravity, word detection, chains, scoring,
-/// deterministic letter generation and the three prototype mechanics.
+/// deterministic letter dealing and the three game modes.
 ///
 /// Pure Dart on purpose: no Flutter imports, so the rules can be unit tested,
 /// simulated in bulk and ported independently of the presentation layer.
@@ -15,6 +15,7 @@ export 'src/modes/game_session.dart';
 export 'src/modes/realtime_game.dart';
 export 'src/modes/tap_select_game.dart';
 export 'src/modes/turn_based_game.dart';
+export 'src/path_word_finder.dart';
 export 'src/resolver.dart';
 export 'src/rng.dart';
 export 'src/rules.dart';

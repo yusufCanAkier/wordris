@@ -244,7 +244,7 @@ void main() {
 
     test('falls faster as words are cleared, down to a floor', () {
       final probe = newGame();
-      expect(probe.fallIntervalMs, 800);
+      expect(probe.fallIntervalMs, 1000);
       expect(probe.level, 0);
 
       // A dictionary that accepts any three letters makes every third drop
@@ -263,7 +263,7 @@ void main() {
         previous = game.fallIntervalMs;
       }
       expect(game.words.length, 100);
-      expect(game.fallIntervalMs, 280);
+      expect(game.fallIntervalMs, 320);
     });
   });
 
