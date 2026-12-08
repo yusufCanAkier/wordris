@@ -66,14 +66,9 @@ abstract final class LevelLessons {
   /// level is named in front of it the first time.
   static const beforeJoker = <JokerKind, String>{
     JokerKind.hint:
-        'Joker düğmesinden İpucu\'nu seç: kurulabilecek bir '
-        'kelimeyi gösterir.',
-    JokerKind.eraser:
-        'Tahta dolu. Joker düğmesinden Silgi\'yi seç, sonra bir '
-        'harfe dokun.',
-    JokerKind.wild:
-        'Joker düğmesinden Joker harfi seç: her harfin yerine '
-        'geçer.',
+        'Joker düğmesinden İpucu\'nu seç: kurulabilecek bir kelimeyi gösterir.',
+    JokerKind.eraser: 'Joker düğmesinden Silgi\'yi seç, sonra bir harfe dokun.',
+    JokerKind.wild: 'Joker düğmesinden seç: her harfin yerine geçer.',
   };
 
   /// Said once the joker has been used.
