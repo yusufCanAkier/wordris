@@ -9,7 +9,7 @@ import 'game_mode.dart';
 /// `?mod=ana|sonsuz|bonus|harita` what to open,
 /// `&dil=tr|en` the word language,
 /// `&bolum=12` opens that level (and everything before it),
-/// `&ilerleme=23` counts the first 23 levels as done,
+/// `&ilerleme=23` counts the first 23 levels as done, with sample stars,
 /// `&bonus=2` which bonus round `mod=bonus` opens,
 /// `&tohum=123` the letter sequence of the endless mode,
 /// `&reklam=yok` makes the trial ads fail to load.

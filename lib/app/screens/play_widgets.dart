@@ -266,52 +266,69 @@ class NoteCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // A lone button sits beside the words, which keeps the card off the
+    // board; a row of buttons goes under them.
+    final beside = progress == null && actions.length == 1;
+    final words = Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: Text(
+        text,
+        key: const ValueKey('note-text'),
+        style: const TextStyle(
+          fontSize: 15.5,
+          fontWeight: FontWeight.w600,
+          height: 1.3,
+          color: WordrisColors.textPrimary,
+        ),
+      ),
+    );
     return Align(
       alignment: Alignment.topCenter,
       child: Container(
         margin: const EdgeInsets.fromLTRB(12, 10, 12, 0),
-        padding: EdgeInsets.fromLTRB(14, 10, 6, actions.isEmpty ? 10 : 6),
+        padding: EdgeInsets.fromLTRB(
+          14,
+          10,
+          6,
+          actions.isEmpty || beside ? 10 : 6,
+        ),
         decoration: BoxDecoration(
           color: WordrisColors.panel,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(color: WordrisColors.accent, width: 1.5),
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: Text(
-                text,
-                key: const ValueKey('note-text'),
-                style: const TextStyle(
-                  fontSize: 15.5,
-                  fontWeight: FontWeight.w600,
-                  height: 1.3,
-                  color: WordrisColors.textPrimary,
-                ),
-              ),
-            ),
-            if (actions.isNotEmpty)
-              Row(
+        child: beside
+            ? Row(
                 children: [
-                  if (progress != null)
-                    Text(
-                      progress!,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: WordrisColors.textMuted,
-                      ),
-                    ),
-                  const Spacer(),
+                  Expanded(child: words),
                   ...actions,
                   const SizedBox(width: 6),
                 ],
+              )
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  words,
+                  if (actions.isNotEmpty)
+                    Row(
+                      children: [
+                        if (progress != null)
+                          Text(
+                            progress!,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: WordrisColors.textMuted,
+                            ),
+                          ),
+                        const Spacer(),
+                        ...actions,
+                        const SizedBox(width: 6),
+                      ],
+                    ),
+                ],
               ),
-          ],
-        ),
       ),
     );
   }
@@ -343,7 +360,7 @@ class FirstMoveHint extends StatelessWidget {
           alignment: Alignment(0, height),
           child: Container(
             key: const ValueKey('first-move-hint'),
-            margin: const EdgeInsets.symmetric(horizontal: 28),
+            margin: const EdgeInsets.symmetric(horizontal: 28, vertical: 8),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             decoration: BoxDecoration(
               color: const Color(0xE622264A),

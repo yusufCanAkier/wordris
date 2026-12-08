@@ -492,9 +492,12 @@ class _StarStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final thresholds = game.starThresholds;
-    final reach = game.starsInReach;
+    final earned = game.stars;
+    final reach = earned ?? game.starsInReach;
     final String text;
-    if (thresholds == null || reach <= 1) {
+    if (earned != null) {
+      text = '${game.moves} hamlede bitti';
+    } else if (thresholds == null || reach <= 1) {
       text = 'hamle sınırı yok';
     } else {
       final limit = reach == 3 ? thresholds.three : thresholds.two;

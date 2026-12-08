@@ -43,7 +43,18 @@ class _HomeScreenState extends State<HomeScreen> {
     _services.feedback.settings.addListener(_onSettingsChanged);
     final options = widget.launchOptions;
     final completed = options.completed;
-    if (completed != null) _progress.unlockThrough(completed + 1);
+    if (completed != null) {
+      // A link has no results to show, so the levels get sample stars.
+      const sample = [3, 2, 3, 3, 1, 2];
+      for (var id = 1; id <= completed; id++) {
+        _progress.completeLevel(
+          id,
+          stars: sample[id % sample.length],
+          moves: 0,
+          score: 0,
+        );
+      }
+    }
     final level = options.level;
     if (level != null) _progress.unlockThrough(level);
     if (level == null && options.mode == null) return;

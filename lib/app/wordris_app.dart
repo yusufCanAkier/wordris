@@ -1,3 +1,5 @@
+import 'dart:ui' show PointerDeviceKind;
+
 import 'package:material_ui/material_ui.dart';
 
 import 'feedback/game_feedback.dart';
@@ -38,6 +40,11 @@ class _WordrisAppState extends State<WordrisApp> {
       title: 'wordris',
       debugShowCheckedModeBanner: false,
       theme: buildWordrisTheme(),
+      // The map and the sheets scroll by dragging with a mouse too, for
+      // trying the web build on a desktop.
+      scrollBehavior: const MaterialScrollBehavior().copyWith(
+        dragDevices: PointerDeviceKind.values.toSet(),
+      ),
       builder: (context, child) =>
           SafeAreaInsetsScope(insets: _safeArea, child: child!),
       home: HomeScreen(services: _services, launchOptions: _options),

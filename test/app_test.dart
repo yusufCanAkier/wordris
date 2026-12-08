@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:ui' show PointerDeviceKind;
 
 import 'package:flame/components.dart' show Vector2;
 import 'package:flutter/services.dart';
@@ -637,6 +638,21 @@ void main() {
       expect(find.byType(MapScreen), findsOneWidget);
       expect(services.progress.nextLevel, 24);
       expect(_key('map-level-24'), findsOneWidget);
+      // The levels behind carry sample stars, so the map looks played.
+      for (var id = 1; id <= 23; id++) {
+        expect(
+          services.progress.level(id)!.stars,
+          inInclusiveRange(1, 3),
+          reason: 'level $id',
+        );
+      }
+      expect(_textOf(tester, 'total-stars'), '${services.progress.totalStars}');
+      expect(services.progress.totalStars, greaterThan(23));
+
+      await tester.tap(_key('map-level-23'));
+      await _pumpFor(tester, 600);
+      expect(find.text('Tekrar oyna'), findsOneWidget);
+      expect(find.textContaining('en iyin'), findsNothing);
     });
 
     testWidgets('a link can open the endless mode with a letter sequence', (
@@ -1143,6 +1159,46 @@ void main() {
       await tester.pump();
       expect(_key('lesson-card'), findsNothing);
     });
+
+    testWidgets('the card that explains a level leaves its letters in view on '
+        'a phone held upright', (tester) async {
+      for (final id in [3, 7, 12, 13, 22, 33, 38]) {
+        await _pumpApp(
+          tester,
+          launchOptions: LaunchOptions(level: id),
+          size: const Size(390, 844),
+        );
+        await _pumpFor(tester, 600);
+        final state = _levelScreen(tester);
+        final board = state.game.board;
+        expect(state.game.level.id, id);
+        expect(_key('lesson-card'), findsOneWidget, reason: 'level $id');
+
+        final card = tester.getRect(
+          find
+              .ancestor(of: _key('note-text'), matching: find.byType(Container))
+              .first,
+        );
+        // The highest row that holds anything; the floor on an empty board.
+        var top = board.height - 1;
+        for (var row = 0; row < board.height; row++) {
+          for (var column = 0; column < board.width; column++) {
+            if (board.tileAt(Cell(column, row)) != null && row < top) {
+              top = row;
+            }
+          }
+        }
+        final highest = _cellOnScreen(tester, state.view, Cell(0, top));
+        expect(
+          card.bottom,
+          lessThanOrEqualTo(highest.dy - state.view.board.cell / 2),
+          reason: 'level $id',
+        );
+        _expectTouchTargets(tester, ['lesson-read'], const Size(390, 844));
+
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
   });
 
   group('guidance', () {
@@ -1259,6 +1315,31 @@ void main() {
         'level_start',
         'level_won',
       ]);
+    });
+
+    testWidgets('the strip shows the stars won, not the ones still in reach', (
+      tester,
+    ) async {
+      // The win comes on the last move that earns three stars.
+      final state = await _openLevel(
+        tester,
+        _level(stars: const StarThresholds(three: 1, two: 5)),
+        script: _twoWords,
+      );
+      StarRow strip() => tester.widget<StarRow>(
+        find.descendant(
+          of: _key('rules-strip'),
+          matching: find.byType(StarRow),
+        ),
+      );
+      expect(strip().filled, 3);
+      expect(_textOf(tester, 'star-moves'), '3 yıldız için 1 hamle kaldı');
+
+      await _move(tester, state.view, 0, 2);
+
+      expect(_key('stars-3'), findsOneWidget);
+      expect(strip().filled, 3);
+      expect(_textOf(tester, 'star-moves'), '1 hamlede bitti');
     });
 
     testWidgets('fewer stars for more moves', (tester) async {
@@ -1700,16 +1781,70 @@ void main() {
       await openMapScreen(tester, _services(progress: _progressAfter(17)));
 
       expect(
-        find.descendant(of: _key('map-level-20'), matching: find.text('Boss')),
+        find.descendant(
+          of: _key('map-level-20'),
+          matching: find.text('20 · Boss'),
+        ),
         findsOneWidget,
       );
       // Level 15 is a hard one and done here: it carries stars, no label.
-      expect(_key('map-level-18'), findsOneWidget);
-      await tester.drag(_key('map-path'), const Offset(0, 500));
+      await tester.drag(_key('map-path'), const Offset(0, -200));
       await _pumpFor(tester, 300);
       expect(
-        find.descendant(of: _key('map-level-25'), matching: find.text('Zor')),
+        find.descendant(
+          of: _key('map-level-15'),
+          matching: find.byType(StarRow),
+        ),
         findsOneWidget,
+      );
+      await tester.drag(_key('map-path'), const Offset(0, 700));
+      await _pumpFor(tester, 300);
+      expect(
+        find.descendant(
+          of: _key('map-level-25'),
+          matching: find.text('25 · Zor'),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a level opened by a link, without a result, can be replayed', (
+      tester,
+    ) async {
+      await openMapScreen(tester, _services(progress: _progressAfter(6)));
+
+      final stars = tester.widget<StarRow>(
+        find.descendant(
+          of: _key('map-level-6'),
+          matching: find.byType(StarRow),
+        ),
+      );
+      expect(stars.filled, 0);
+      await tester.tap(_key('map-level-6'));
+      await _pumpFor(tester, 600);
+      expect(find.text('Tekrar oyna'), findsOneWidget);
+    });
+
+    testWidgets('scrolls with a mouse drag and with the wheel', (tester) async {
+      await openMapScreen(tester, _services(progress: _progressAfter(40)));
+      final before = tester.getRect(_key('map-level-41')).top;
+
+      await tester.drag(
+        _key('map-path'),
+        const Offset(0, 150),
+        kind: PointerDeviceKind.mouse,
+      );
+      await _pumpFor(tester, 300);
+      final dragged = tester.getRect(_key('map-level-41')).top;
+      expect(dragged, greaterThan(before + 100));
+
+      final pointer = TestPointer(1, PointerDeviceKind.mouse)
+        ..hover(tester.getCenter(_key('map-path')));
+      await tester.sendEventToBinding(pointer.scroll(const Offset(0, -120)));
+      await _pumpFor(tester, 300);
+      expect(
+        tester.getRect(_key('map-level-41')).top,
+        greaterThan(dragged + 50),
       );
     });
 
@@ -2046,7 +2181,7 @@ void main() {
       expect(rules.fallIntervalMs, 650);
       expect(_textOf(tester, 'stage'), '1');
       expect(_textOf(tester, 'words-to-next-stage'), '5 kelime');
-      expect(_textOf(tester, 'best-score'), 'ilk rekorunu kır');
+      expect(_key('best-score'), findsNothing);
 
       await _pumpFor(tester, rules.fallIntervalMs * 2 + 100);
 

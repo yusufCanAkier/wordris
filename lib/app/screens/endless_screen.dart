@@ -287,17 +287,19 @@ class EndlessScreenState extends State<EndlessScreen> {
       strips: (context) => [
         RulesStrip(
           minWordLength: game.rules.minWordLength,
-          trailing: Text(
-            _beatsRecord
-                ? 'Yeni rekor!'
-                : _bestBefore > 0
-                ? 'en iyi: ${shownPoints(_bestBefore)}'
-                : 'ilk rekorunu kır',
-            key: const ValueKey('best-score'),
-            style: stripStyle.copyWith(
-              color: _beatsRecord ? WordrisColors.matched : null,
-            ),
-          ),
+          // Nothing to beat on the first game: the strip stays short enough
+          // to read at full size.
+          trailing: _beatsRecord || _bestBefore > 0
+              ? Text(
+                  _beatsRecord
+                      ? 'Yeni rekor!'
+                      : 'en iyi: ${shownPoints(_bestBefore)}',
+                  key: const ValueKey('best-score'),
+                  style: stripStyle.copyWith(
+                    color: _beatsRecord ? WordrisColors.matched : null,
+                  ),
+                )
+              : null,
         ),
       ],
       overlays: (context) => [

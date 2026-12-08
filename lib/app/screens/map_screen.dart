@@ -408,14 +408,14 @@ class _LevelStop extends StatelessWidget {
                       ),
               ),
               const SizedBox(height: 2),
-              if (record != null)
-                StarRow(filled: record.stars, size: 14)
+              if (record != null || (open && !current))
+                StarRow(filled: record?.stars ?? 0, size: 14)
               else
                 Text(
-                  special
-                      ? kindLabel(kind)
-                      : current
+                  current
                       ? 'Oyna'
+                      : special
+                      ? '$id · ${kindLabel(kind)}'
                       : '$id',
                   style: TextStyle(
                     fontSize: 11,
@@ -615,7 +615,7 @@ class _LevelSheet extends StatelessWidget {
                     text:
                         '3 yıldız: ${thresholds.three} hamle · '
                         '2 yıldız: ${thresholds.two} hamle'
-                        '${record == null ? '' : ' · en iyin: ${record.bestMoves}'}',
+                        '${record == null || record.bestMoves == 0 ? '' : ' · en iyin: ${record.bestMoves}'}',
                   ),
                 const SizedBox(height: 10),
                 FilledButton(
@@ -623,7 +623,7 @@ class _LevelSheet extends StatelessWidget {
                   style: FilledButton.styleFrom(minimumSize: const Size(0, 52)),
                   onPressed: () => Navigator.of(context).pop(true),
                   child: Text(
-                    record == null ? 'Oyna' : 'Tekrar oyna',
+                    id < services.progress.nextLevel ? 'Tekrar oyna' : 'Oyna',
                     style: const TextStyle(fontSize: 17),
                   ),
                 ),

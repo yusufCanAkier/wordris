@@ -231,7 +231,7 @@ class BonusScreenState extends State<BonusScreen> {
                 'Komşu harflerin üzerinden parmağını kaydır ya da sırayla '
                 'dokun, sonra Gönder.',
             visible: !view.hasInteracted,
-            height: -0.45,
+            height: -1,
           ),
           if (view.finished)
             ResultCard(
