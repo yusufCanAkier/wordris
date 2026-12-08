@@ -1,0 +1,25 @@
+{
+  "id": 42,
+  "kind": "normal",
+  "board": {
+    "w": 6,
+    "h": 8
+  },
+  "prefillRows": 4,
+  "obstacles": [
+    {
+      "type": "lock",
+      "count": 3,
+      "pattern": "buried"
+    }
+  ],
+  "goals": [
+    {
+      "type": "obstacles"
+    }
+  ],
+  "assist": 0.35,
+  "minWordLen": 3,
+  "guide": "none",
+  "stars": {}
+}

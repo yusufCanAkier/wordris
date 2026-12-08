@@ -1,0 +1,26 @@
+{
+  "id": 33,
+  "kind": "tutorial",
+  "board": {
+    "w": 6,
+    "h": 8
+  },
+  "prefillRows": 3,
+  "obstacles": [
+    {
+      "type": "ice2",
+      "count": 3,
+      "pattern": "top"
+    }
+  ],
+  "goals": [
+    {
+      "type": "obstacles"
+    }
+  ],
+  "assist": 0.35,
+  "minWordLen": 3,
+  "guide": "none",
+  "stars": {},
+  "script": "ice2"
+}

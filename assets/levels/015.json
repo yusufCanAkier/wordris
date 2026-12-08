@@ -1,0 +1,21 @@
+{
+  "id": 15,
+  "kind": "hard",
+  "board": {
+    "w": 6,
+    "h": 8
+  },
+  "prefillRows": 5,
+  "obstacles": [],
+  "goals": [
+    {
+      "type": "longWords",
+      "count": 4,
+      "minLen": 4
+    }
+  ],
+  "assist": 0.25,
+  "minWordLen": 3,
+  "guide": "idle",
+  "stars": {}
+}

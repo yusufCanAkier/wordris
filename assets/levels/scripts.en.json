@@ -1,0 +1,57 @@
+{
+  "horizontal": {
+    "layout": [
+      "SU.OP"
+    ],
+    "tray": [
+      "T",
+      "N",
+      "H",
+      "M"
+    ],
+    "moves": [
+      {
+        "letter": "N",
+        "column": 2,
+        "word": "SUN"
+      }
+    ]
+  },
+  "vertical": {
+    "layout": [
+      "....U",
+      "CA..N"
+    ],
+    "tray": [
+      "T",
+      "P",
+      "S"
+    ],
+    "moves": [
+      {
+        "letter": "S",
+        "column": 4,
+        "word": "SUN"
+      }
+    ]
+  },
+  "longWord": {
+    "layout": [
+      "DES...",
+      "???P??",
+      "???R??"
+    ],
+    "tray": [
+      "T",
+      "K",
+      "M"
+    ],
+    "moves": [
+      {
+        "letter": "K",
+        "column": 3,
+        "word": "DESK"
+      }
+    ]
+  }
+}

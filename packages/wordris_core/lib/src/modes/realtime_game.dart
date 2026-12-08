@@ -1,7 +1,9 @@
 import 'dart:math' as math;
 
 import '../cell.dart';
+import '../config.dart';
 import '../events.dart';
+import '../rules.dart';
 import '../tile.dart';
 import 'game_session.dart';
 
@@ -18,8 +20,9 @@ class FallingPiece {
 
 /// The endless mode: one letter at a time falls from the top; the
 /// player steers it sideways and may drop it at once. When it lands, words
-/// clear on their own and chains continue. The fall speeds up as words are
-/// cleared.
+/// clear on their own and chains continue. The fall speeds up stage by
+/// stage as words are cleared, and eases off while the stack is close to
+/// the top.
 ///
 /// Time is not kept here: the caller invokes [tick] every [fallIntervalMs].
 class RealtimeGame extends GameSession {
@@ -27,7 +30,7 @@ class RealtimeGame extends GameSession {
     required super.language,
     required super.dictionary,
     required super.seed,
-    super.rules,
+    super.rules = GameRules.endless,
   }) {
     for (var i = 0; i < rules.previewCount; i++) {
       _upcoming.add(_dealTile());
@@ -46,12 +49,65 @@ class RealtimeGame extends GameSession {
 
   int get spawnCol => board.width ~/ 2;
 
-  /// Speed level, starting at 0.
-  int get level => words.length ~/ rules.wordsPerLevel;
+  bool _continued = false;
 
-  /// Milliseconds the piece takes to fall one row.
-  int get fallIntervalMs =>
+  /// True once the one "continue" of this game has been used.
+  bool get continued => _continued;
+
+  bool get canContinue => isOver && !_continued;
+
+  /// The stage, starting at 1; it rises with every
+  /// [GameRules.wordsPerLevel] cleared words.
+  int get stage => words.length ~/ rules.wordsPerLevel + 1;
+
+  /// Speed level, starting at 0.
+  int get level => stage - 1;
+
+  /// Words still to clear before the next stage.
+  int get wordsToNextStage =>
+      rules.wordsPerLevel - words.length % rules.wordsPerLevel;
+
+  /// Milliseconds per row for the current stage, before any slowdown.
+  int get stageFallIntervalMs =>
       math.max(rules.minFallMs, rules.startFallMs - level * rules.fallStepMs);
+
+  /// True while some column is within [GameRules.dangerRows] cells of the
+  /// top.
+  bool get inDanger {
+    for (var col = 0; col < board.width; col++) {
+      if (board.columnHeight(col) >= board.height - rules.dangerRows) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /// Milliseconds the piece takes to fall one row: the stage's pace, slowed
+  /// down while the stack is close to the top.
+  int get fallIntervalMs => inDanger
+      ? (stageFallIntervalMs * rules.dangerSlowdown).round()
+      : stageFallIntervalMs;
+
+  @override
+  double get scoreMultiplier =>
+      math.min(rules.maxScoreMultiplier, 1 + rules.stageScoreBonus * level);
+
+  /// Chance of a helpful letter at the current stage.
+  double get assistChance => math.max(
+    math.min(rules.assistChance, rules.minAssistChance),
+    rules.assistChance - rules.assistStepPerStage * level,
+  );
+
+  /// Takes a lost game back into play, once: the top letters of every
+  /// column go and a new letter starts to fall.
+  List<GameEvent> continueAfterLoss() {
+    if (!canContinue) return const [];
+    _continued = true;
+    resume();
+    final events = makeRoom(perColumn: GameConfig.continueTilesPerColumn);
+    if (!_spawn()) events.add(end(GameOverReason.columnOverflow));
+    return events;
+  }
 
   /// Moves the piece one column left (-1) or right (+1). Returns false when a
   /// wall or a tile is in the way.
@@ -125,7 +181,7 @@ class RealtimeGame extends GameSession {
     generator.nextFor(
       board,
       finder,
-      assistChance: rules.assistChance,
+      assistChance: assistChance,
       crowdedBoardAssist: rules.crowdedBoardAssist,
       hand: [
         if (_piece != null) _piece!.tile.letter,

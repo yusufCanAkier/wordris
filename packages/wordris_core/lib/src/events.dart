@@ -59,6 +59,49 @@ class WordsCleared extends GameEvent {
   int get score => words.fold(0, (sum, word) => sum + word.score);
 }
 
+/// What a word clearing next to an obstacle did to it.
+class ObstacleHit {
+  const ObstacleHit(this.cell, this.before, this.after);
+
+  final Cell cell;
+  final Tile before;
+
+  /// The tile left in [cell]; null when the obstacle was destroyed.
+  final Tile? after;
+
+  /// True when the hit removed the obstacle for good: a stone destroyed or
+  /// the last layer of ice broken.
+  bool get cleared => after == null || !after!.isObstacle;
+}
+
+/// Obstacles damaged by the words of the chain step just before. Happens at
+/// the same moment as the clear, before anything falls.
+class ObstaclesHit extends GameEvent {
+  const ObstaclesHit(this.hits);
+
+  final List<ObstacleHit> hits;
+}
+
+/// Tiles taken off the board without a word: the room a "continue" makes,
+/// or the top row of a level that cannot be lost.
+class TilesRemoved extends GameEvent {
+  const TilesRemoved(this.removed);
+
+  final Map<Cell, Tile> removed;
+}
+
+/// The tray was dealt afresh (after a "continue").
+class TrayDealt extends GameEvent {
+  const TrayDealt(this.tiles);
+
+  final List<Tile> tiles;
+}
+
+/// Every goal of the level has been met; the level is won.
+class GoalsCompleted extends GameEvent {
+  const GoalsCompleted();
+}
+
 /// Tiles dropped after the tiles below them were cleared.
 class TilesFell extends GameEvent {
   const TilesFell(this.moves);
@@ -86,6 +129,12 @@ enum GameOverReason {
 
   /// A new tile had nowhere to go in its column.
   columnOverflow,
+
+  /// Bonus round: no word is left on the board.
+  noWordsLeft,
+
+  /// Bonus round: the player chose to stop.
+  stopped,
 }
 
 class GameEnded extends GameEvent {

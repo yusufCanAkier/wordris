@@ -1,0 +1,20 @@
+{
+  "id": 44,
+  "kind": "normal",
+  "board": {
+    "w": 6,
+    "h": 8
+  },
+  "prefillRows": 5,
+  "obstacles": [],
+  "goals": [
+    {
+      "type": "score",
+      "points": 130
+    }
+  ],
+  "assist": 0.2,
+  "minWordLen": 3,
+  "guide": "none",
+  "stars": {}
+}

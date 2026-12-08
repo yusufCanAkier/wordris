@@ -1,0 +1,30 @@
+{
+  "id": 49,
+  "kind": "normal",
+  "board": {
+    "w": 6,
+    "h": 8
+  },
+  "prefillRows": 4,
+  "obstacles": [
+    {
+      "type": "ice2",
+      "count": 3,
+      "pattern": "buried"
+    },
+    {
+      "type": "stone",
+      "count": 3,
+      "pattern": "base"
+    }
+  ],
+  "goals": [
+    {
+      "type": "obstacles"
+    }
+  ],
+  "assist": 0.25,
+  "minWordLen": 3,
+  "guide": "none",
+  "stars": {}
+}

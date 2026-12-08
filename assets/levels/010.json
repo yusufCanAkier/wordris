@@ -1,0 +1,25 @@
+{
+  "id": 10,
+  "kind": "hard",
+  "board": {
+    "w": 6,
+    "h": 7
+  },
+  "prefillRows": 3,
+  "obstacles": [
+    {
+      "type": "stone",
+      "count": 6,
+      "pattern": "top"
+    }
+  ],
+  "goals": [
+    {
+      "type": "obstacles"
+    }
+  ],
+  "assist": 0.35,
+  "minWordLen": 3,
+  "guide": "full",
+  "stars": {}
+}

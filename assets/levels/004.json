@@ -1,0 +1,21 @@
+{
+  "id": 4,
+  "kind": "tutorial",
+  "board": {
+    "w": 5,
+    "h": 6
+  },
+  "prefillRows": 3,
+  "obstacles": [],
+  "goals": [
+    {
+      "type": "words",
+      "count": 4
+    }
+  ],
+  "assist": 0.6,
+  "minWordLen": 3,
+  "guide": "full",
+  "stars": {},
+  "script": "mixer"
+}

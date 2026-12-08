@@ -1,0 +1,21 @@
+{
+  "id": 3,
+  "kind": "tutorial",
+  "board": {
+    "w": 5,
+    "h": 6
+  },
+  "prefillRows": 2,
+  "obstacles": [],
+  "goals": [
+    {
+      "type": "score",
+      "points": 20
+    }
+  ],
+  "assist": 0.6,
+  "minWordLen": 3,
+  "guide": "full",
+  "stars": {},
+  "script": "score"
+}

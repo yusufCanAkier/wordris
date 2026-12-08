@@ -1,0 +1,120 @@
+/// The tunable numbers of the game design in one place. They are constants
+/// for now; a remote configuration can replace them later without the rules
+/// having to change.
+abstract final class GameConfig {
+  // ---- Levels ------------------------------------------------------------
+
+  /// Levels with their own data file. Later levels reuse the data of
+  /// [repeatFrom]..[lastAuthoredLevel] with new seeds.
+  static const lastAuthoredLevel = 300;
+  static const repeatFrom = 201;
+
+  /// Levels tuned by hand; the rest come from the generator.
+  static const handTunedLevels = 60;
+
+  /// The first levels cannot be lost: a full board loses its top row.
+  static const unlosableLevels = 3;
+
+  /// Levels are hard because the board is full, so a filling board does not
+  /// raise the chance of a helpful letter there.
+  static const levelCrowdedAssist = 0.0;
+
+  /// Extra assist after repeated losses on one level: nothing for the first
+  /// loss, then [ddaStep] per loss up to [ddaMax].
+  static const ddaStep = 0.05;
+  static const ddaMax = 0.15;
+
+  /// Added to every level's assist, per language, to even out how hard the
+  /// same level is in different languages.
+  static const assistDelta = {'tr': 0.0, 'en': 0.0};
+
+  /// Score goals are multiplied by this per language (points per word
+  /// differ between languages).
+  static const scoreGoalFactor = {'tr': 1.0, 'en': 0.95};
+
+  /// A "continue" removes this many free letters from the top of every
+  /// column.
+  static const continueTilesPerColumn = 2;
+
+  /// The most stars an attempt that used "continue" can earn.
+  static const maxStarsAfterContinue = 2;
+
+  /// Star thresholds are percentiles of the casual bot's move counts in the
+  /// games it won.
+  static const threeStarPercentile = 0.35;
+  static const twoStarPercentile = 0.75;
+  static const minStarGap = 2;
+
+  /// Guidance: seconds without a move before a move is pointed out.
+  static const fullGuideIdleSeconds = 6.0;
+  static const idleGuideSeconds = 15.0;
+  static const idleGuideLimit = 2;
+
+  static double ddaFor(int consecutiveLosses) {
+    if (consecutiveLosses < 2) return 0;
+    final extra = ddaStep * (consecutiveLosses - 1);
+    return extra > ddaMax ? ddaMax : extra;
+  }
+
+  // ---- Map ---------------------------------------------------------------
+
+  /// A bonus round opens after every this many levels.
+  static const bonusEvery = 5;
+
+  /// Completing this level opens the endless mode.
+  static const endlessUnlockLevel = 10;
+
+  // ---- Bonus round -------------------------------------------------------
+
+  /// A bonus board is redrawn until it holds this many different words, and
+  /// this many of at least [bonusLongWordLength] letters.
+  static const bonusMinWords = 25;
+  static const bonusMinLongWords = 3;
+  static const bonusLongWordLength = 5;
+
+  /// Raw score needed for bronze, silver and gold, per language.
+  static const bonusThresholds = {
+    'tr': [50, 90, 140],
+    'en': [50, 95, 150],
+  };
+
+  // ---- Endless mode ------------------------------------------------------
+
+  /// Milliseconds per row at stage 1, the fastest it gets, and the step per
+  /// stage; a stage lasts [endlessWordsPerStage] cleared words.
+  static const endlessStartFallMs = 650;
+  static const endlessMinFallMs = 350;
+  static const endlessFallStepMs = 25;
+  static const endlessWordsPerStage = 5;
+
+  /// While any column is within [endlessDangerRows] cells of the top, the
+  /// fall takes [endlessDangerSlowdown] times as long.
+  static const endlessDangerRows = 2;
+  static const endlessDangerSlowdown = 1.25;
+
+  /// Word scores are multiplied by 1 + [endlessStageBonus] per stage after
+  /// the first, up to [endlessMaxMultiplier].
+  static const endlessStageBonus = 0.1;
+  static const endlessMaxMultiplier = 2.0;
+
+  /// Assist starts here, drops by [endlessAssistStep] per stage and stops
+  /// at [endlessMinAssist].
+  static const endlessStartAssist = 0.30;
+  static const endlessAssistStep = 0.02;
+  static const endlessMinAssist = 0.10;
+
+  /// Seconds counted down before the letters fall again after a
+  /// "continue".
+  static const endlessResumeCountdown = 3;
+
+  // ---- Rewarded ads ------------------------------------------------------
+
+  /// No ad placement shows before this level has been completed.
+  static const adsAfterLevel = 5;
+
+  /// Rewarded ads per calendar day, all placements together.
+  static const dailyRewardedAds = 10;
+
+  /// "Continue" uses per attempt (and per endless game).
+  static const continuesPerAttempt = 1;
+}

@@ -1,0 +1,26 @@
+{
+  "id": 22,
+  "kind": "tutorial",
+  "board": {
+    "w": 6,
+    "h": 8
+  },
+  "prefillRows": 2,
+  "obstacles": [
+    {
+      "type": "lock",
+      "count": 3,
+      "pattern": "top"
+    }
+  ],
+  "goals": [
+    {
+      "type": "obstacles"
+    }
+  ],
+  "assist": 0.4,
+  "minWordLen": 3,
+  "guide": "none",
+  "stars": {},
+  "script": "lock"
+}

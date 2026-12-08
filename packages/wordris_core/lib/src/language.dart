@@ -14,7 +14,13 @@ class Language {
     required this.letterCounts,
     required this.letterScores,
     Map<String, String> folds = const {},
+    String lockPool = '',
   }) : alphabet = List.unmodifiable(upperCase.split('')),
+       lockPool = List.unmodifiable(
+         lockPool.isEmpty
+             ? _mostCommon(upperCase.split(''), letterCounts, 8)
+             : lockPool.split(''),
+       ),
        vowels = Set.unmodifiable(vowels.split('')),
        _charMap = _buildCharMap(lowerCase, upperCase, folds) {
     for (final letter in alphabet) {
@@ -41,6 +47,20 @@ class Language {
 
   /// Points per letter; rarer letters are worth more.
   final Map<String, int> letterScores;
+
+  /// The letters a locked tile may carry: the most common ones, so a lock
+  /// can always be worked into a word.
+  final List<String> lockPool;
+
+  static List<String> _mostCommon(
+    List<String> alphabet,
+    Map<String, int> counts,
+    int count,
+  ) {
+    final sorted = [...alphabet]
+      ..sort((a, b) => (counts[b] ?? 0).compareTo(counts[a] ?? 0));
+    return sorted.take(count).toList();
+  }
 
   final Map<String, String> _charMap;
 
@@ -99,6 +119,7 @@ class Language {
     lowerCase: 'abcdefghijklmnopqrstuvwxyz',
     upperCase: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ',
     vowels: 'AEIOU',
+    lockPool: 'EAIONRTS',
     letterCounts: const {
       'A': 9,
       'B': 2,
@@ -164,6 +185,7 @@ class Language {
     lowerCase: 'abcçdefgğhıijklmnoöprsştuüvyz',
     upperCase: 'ABCÇDEFGĞHIİJKLMNOÖPRSŞTUÜVYZ',
     vowels: 'AEIİOÖUÜ',
+    lockPool: 'AEİKLRNT',
     // Circumflexed vowels are written without the circumflex (KÂR -> KAR).
     folds: const {'â': 'A', 'Â': 'A', 'î': 'İ', 'Î': 'İ', 'û': 'U', 'Û': 'U'},
     letterCounts: const {

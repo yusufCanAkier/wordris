@@ -72,8 +72,33 @@ abstract class GameSession {
     return longest;
   }
 
+  /// The result of the most recent [settle].
+  Resolution? lastResolution;
+
+  /// Scales the score of every word; 1 unless a mode says otherwise.
+  double get scoreMultiplier => 1;
+
   @protected
-  Tile newTile(String letter) => Tile(_nextTileId++, letter);
+  Tile newTile(String letter, [TileKind kind = TileKind.letter]) =>
+      kind == TileKind.stone
+      ? Tile.stone(_nextTileId++)
+      : Tile(_nextTileId++, letter, kind);
+
+  /// Starts from the tiles of [start] (a level's board); they get ids of
+  /// this session.
+  @protected
+  void adoptBoard(Board start) {
+    if (start.width != board.width || start.height != board.height) {
+      throw ArgumentError('the starting board has the wrong size');
+    }
+    if (!start.isSettled) {
+      throw ArgumentError('the starting board leaves tiles in the air');
+    }
+    for (final cell in start.occupiedCells) {
+      final tile = start.tileAt(cell)!;
+      board.setTile(cell, newTile(tile.letter, tile.kind));
+    }
+  }
 
   @protected
   void countMove() => _moves++;
@@ -118,11 +143,18 @@ abstract class GameSession {
     if (chains > _bestChain) _bestChain = chains;
   }
 
-  /// Runs the clear / fall chain reaction and books the result.
+  /// Runs the clear / fall chain reaction and books the result. Pass
+  /// [isMove] false when it is not the player's move that is settling.
   @protected
-  List<GameEvent> settle() {
-    final resolution = resolveBoard(board, finder, language);
-    trackStreak(scored: resolution.chains > 0);
+  List<GameEvent> settle({bool isMove = true}) {
+    final resolution = resolveBoard(
+      board,
+      finder,
+      language,
+      scoreMultiplier: scoreMultiplier,
+    );
+    lastResolution = resolution;
+    if (isMove) trackStreak(scored: resolution.chains > 0);
     if (resolution.chains > 0) {
       addScore(
         resolution.score,
@@ -137,5 +169,49 @@ abstract class GameSession {
   GameEnded end(GameOverReason reason) {
     _isOver = true;
     return GameEnded(reason);
+  }
+
+  /// Ends the session without a [GameEnded] event (a level that was won).
+  @protected
+  void finish() => _isOver = true;
+
+  /// Takes a lost game back into play (after a "continue").
+  @protected
+  void resume() => _isOver = false;
+
+  /// Makes room on a full board: removes the top [perColumn] plain letters
+  /// of every column (obstacles stay), lets the rest fall and clears any
+  /// word that forms.
+  @protected
+  List<GameEvent> makeRoom({required int perColumn}) {
+    final removed = <Cell, Tile>{};
+    for (var col = 0; col < board.width; col++) {
+      var taken = 0;
+      for (var row = 0; row < board.height && taken < perColumn; row++) {
+        final tile = board.at(col, row);
+        if (tile == null || tile.kind != TileKind.letter) continue;
+        removed[Cell(col, row)] = tile;
+        taken++;
+      }
+    }
+    return _removeAndSettle(removed);
+  }
+
+  /// Removes every tile of [row] and lets the rest fall.
+  @protected
+  List<GameEvent> clearRow(int row) => _removeAndSettle({
+    for (var col = 0; col < board.width; col++)
+      if (board.at(col, row) != null) Cell(col, row): board.at(col, row)!,
+  });
+
+  List<GameEvent> _removeAndSettle(Map<Cell, Tile> removed) {
+    if (removed.isEmpty) return [];
+    removed.keys.forEach(board.removeTile);
+    final moves = board.applyGravity();
+    return [
+      TilesRemoved(removed),
+      if (moves.isNotEmpty) TilesFell(moves),
+      ...settle(isMove: false),
+    ];
   }
 }
