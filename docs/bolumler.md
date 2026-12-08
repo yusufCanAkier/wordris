@@ -126,3 +126,14 @@ sonuna eklenir:
   o bölümler sıradan bölüm olarak oynanır. Bonus kademesinin ödülü verilmez.
 - **Gerçek reklam yok.** "Devam et" bir deneme kartı gösterir.
 - Yalnızca tarayıcıda çalışır; mağaza uygulaması yok.
+
+## Açık konular
+
+- **Sonsuz modun kontrolü.** Tasarımın sonsuz mod ayarlarından üçü bilerek
+  eklenmedi: yeni harf düşmeye başlamadan önceki çıkış beklemesi (250 ms),
+  basılı tutarak hızlı indirme (düşüş süresi ÷ 6) ve yerleşme payı (harf yere
+  değdikten sonra 200 ms içinde sütun değiştirebilme). Basılı tutma şu an
+  "parmağı kaydırarak sütun seç" hareketidir ve hızlı indirmeyle çakışır.
+  Kullanıcıya tek dokunuşla düşmenin ani olup olmadığı soruldu; yanıt gelince
+  bu üç ayar hareket çakışmasıyla birlikte ayrı küçük bir değişiklik olarak
+  ele alınacak.
