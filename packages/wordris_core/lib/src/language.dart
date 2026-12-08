@@ -62,6 +62,20 @@ class Language {
     return sorted.take(count).toList();
   }
 
+  /// The alphabet, most common letter first (alphabet order on a tie): the
+  /// order in which a wild letter is tried out.
+  late final List<String> commonFirst = () {
+    final order = {
+      for (final (index, letter) in alphabet.indexed) letter: index,
+    };
+    return List<String>.unmodifiable(
+      [...alphabet]..sort((a, b) {
+        final byCount = letterCounts[b]!.compareTo(letterCounts[a]!);
+        return byCount != 0 ? byCount : order[a]!.compareTo(order[b]!);
+      }),
+    );
+  }();
+
   final Map<String, String> _charMap;
 
   bool isVowel(String letter) => vowels.contains(letter);

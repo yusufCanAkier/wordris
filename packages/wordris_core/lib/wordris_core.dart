@@ -12,6 +12,7 @@ export 'src/cell.dart';
 export 'src/config.dart';
 export 'src/dictionary.dart';
 export 'src/events.dart';
+export 'src/jokers.dart';
 export 'src/language.dart';
 export 'src/letter_generator.dart';
 export 'src/level.dart';

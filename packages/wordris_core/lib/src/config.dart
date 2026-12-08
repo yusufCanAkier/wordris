@@ -154,6 +154,38 @@ abstract final class GameConfig {
   /// Seconds the endless mode waits after a mix before letters fall again.
   static const endlessMixResumeSeconds = 1.0;
 
+  // ---- Jokers ------------------------------------------------------------
+
+  /// The most of one kind of joker a player can hold.
+  static const jokerStockLimit = 3;
+
+  /// Jokers used per level attempt and per endless game, all kinds
+  /// together.
+  static const jokersPerGame = 2;
+
+  /// Wild letters one word may hold.
+  static const maxWildsPerWord = 2;
+
+  /// Seconds a hint stays up, and seconds the endless mode holds the
+  /// falling letter for it.
+  static const hintSeconds = 6.0;
+  static const endlessHintHoldSeconds = 2.0;
+
+  /// Earning: levels finished with three stars for a hint, new levels
+  /// passed at the first attempt in a row for an eraser, long words for a
+  /// wild letter; a long word has [jokerLongWordLength] letters or more.
+  static const threeStarsPerJoker = 5;
+  static const streakPerJoker = 5;
+  static const longWordsPerJoker = 3;
+  static const jokerLongWordLength = 5;
+
+  /// The daily gift comes in a cycle of this many days.
+  static const giftCycleDays = 7;
+
+  /// Jokers an ad can pay for per day, and how many of them wild letters.
+  static const dailyJokerAds = 3;
+  static const dailyWildAds = 1;
+
   // ---- Rewarded ads ------------------------------------------------------
 
   /// No ad placement shows before this level has been completed.

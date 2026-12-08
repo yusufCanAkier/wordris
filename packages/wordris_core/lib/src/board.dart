@@ -20,7 +20,7 @@ class Board {
       _cells = List<Tile?>.filled(width * height, null);
 
   /// Builds a board from text rows (first string is the top row). `.` and
-  /// space are empty cells, `#` is a stone. Tile ids are assigned in reading
+  /// space are empty cells, `#` is a stone, `*` a wild letter. Tile ids are assigned in reading
   /// order starting at [firstId].
   ///
   /// [kinds] marks obstacles: rows of the same shape where `*` is ice, `2`
@@ -47,6 +47,10 @@ class Board {
         if (letter == '.' || letter == ' ') continue;
         if (letter == stoneMark) {
           board.setTile(Cell(col, row), Tile.stone(id++));
+          continue;
+        }
+        if (letter == Tile.wildMark) {
+          board.setTile(Cell(col, row), Tile.wild(id++));
           continue;
         }
         final kind = switch (kinds?[row].split('')[col]) {

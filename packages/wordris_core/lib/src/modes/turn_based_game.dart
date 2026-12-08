@@ -1,5 +1,6 @@
 import 'package:meta/meta.dart';
 
+import '../advisor.dart';
 import '../board.dart';
 import '../cell.dart';
 import '../events.dart';
@@ -37,8 +38,46 @@ class TurnBasedGame extends GameSession {
   final List<String> _scripted;
   final List<Tile> _tray = [];
 
-  /// The letters on offer. A used slot is refilled in place.
+  /// The letters on offer. A used slot is refilled in place. A wild letter
+  /// on offer is an extra tile at the end.
   List<Tile> get tray => List.unmodifiable(_tray);
+
+  Tile? _wild;
+
+  /// The wild letter in the tray, while one is on offer.
+  Tile? get offeredWild => _wild;
+
+  @override
+  int get jokersHeld => _wild == null ? 0 : 1;
+
+  /// The wild letter joker: puts a wild letter in the tray as an extra
+  /// tile. It counts as used once it has been dropped. Empty when no joker
+  /// may be used or one is on offer already.
+  List<GameEvent> offerWild() {
+    if (!canUseJoker || _wild != null) return const [];
+    final tile = _wild = newTile('', TileKind.wild);
+    _tray.add(tile);
+    return [WildOffered(tile, _tray.length - 1)];
+  }
+
+  /// Takes the wild letter on offer back; it was not used.
+  List<GameEvent> withdrawWild() {
+    final tile = _wild;
+    if (tile == null) return const [];
+    _tray.remove(tile);
+    _wild = null;
+    return [WildWithdrawn(tile)];
+  }
+
+  /// The hint joker: the move that makes a word and is most worth making
+  /// ([MoveAdvisor.hint]). Null, and nothing is used, when no joker may be
+  /// used or no move makes a word.
+  SuggestedMove? takeHint() {
+    if (!canUseJoker) return null;
+    final move = MoveAdvisor.hint(this);
+    if (move != null) countJoker();
+    return move;
+  }
 
   bool canDrop(int col) =>
       !isOver && col >= 0 && col < board.width && board.landingRow(col) != null;
@@ -54,8 +93,18 @@ class TurnBasedGame extends GameSession {
     board.setTile(cell, tile);
     countMove();
 
+    final wild = identical(tile, _wild);
+    if (wild) {
+      _wild = null;
+      countJoker();
+    }
     final events = <GameEvent>[TilePlaced(tile, cell), ...settle()];
-    _tray[trayIndex] = _dealTile(slot: trayIndex);
+    if (wild) {
+      // The extra letter leaves the tray as it was.
+      _tray.removeAt(trayIndex);
+    } else {
+      _tray[trayIndex] = _dealTile(slot: trayIndex);
+    }
     events.addAll(afterMove());
     return events;
   }
@@ -68,6 +117,9 @@ class TurnBasedGame extends GameSession {
     }
     return previewDrop(board, col, _tray[trayIndex], finder, language);
   }
+
+  @override
+  List<GameEvent> afterJoker() => afterMove();
 
   /// Decides how the game stands once a move has played out. The free game
   /// ends when the board is full.
@@ -90,6 +142,7 @@ class TurnBasedGame extends GameSession {
   int get mixSwapIndex {
     var index = 0;
     for (var slot = 1; slot < _tray.length; slot++) {
+      if (_tray[slot].isWild) continue;
       if (language.scoreOf(_tray[slot].letter) >
           language.scoreOf(_tray[index].letter)) {
         index = slot;
@@ -109,6 +162,7 @@ class TurnBasedGame extends GameSession {
     // The letters on their way out say nothing about the new hand.
     final dealt = <String>[];
     for (var slot = 0; slot < _tray.length; slot++) {
+      if (_tray[slot].isWild) continue;
       final tile = newTile(chooseLetter(dealt, mustHelp: mustHelp));
       dealt.add(tile.letter);
       _tray[slot] = tile;
@@ -133,7 +187,7 @@ class TurnBasedGame extends GameSession {
     return newTile(
       chooseLetter([
         for (var i = 0; i < _tray.length; i++)
-          if (i != slot) _tray[i].letter,
+          if (i != slot && !_tray[i].isWild) _tray[i].letter,
       ]),
     );
   }

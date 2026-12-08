@@ -14,10 +14,20 @@ class Scoring {
   }
 
   /// [chain] is the 1-based step of the chain reaction the word cleared in.
-  static int wordScore(String word, Language language, {int chain = 1}) {
+  /// The letters at [wilds] (from 0) are wild letters: they are worth
+  /// nothing, though they count for the word's length.
+  static int wordScore(
+    String word,
+    Language language, {
+    int chain = 1,
+    List<int> wilds = const [],
+  }) {
     var letterSum = 0;
+    var index = 0;
     for (final rune in word.runes) {
-      letterSum += language.scoreOf(String.fromCharCode(rune));
+      if (!wilds.contains(index++)) {
+        letterSum += language.scoreOf(String.fromCharCode(rune));
+      }
     }
     final base = (letterSum * lengthMultiplier(word.runes.length)).round();
     return base * chain;

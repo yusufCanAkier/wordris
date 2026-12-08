@@ -1,6 +1,8 @@
 import 'board.dart';
 import 'cell.dart';
+import 'config.dart';
 import 'dictionary.dart';
+import 'tile.dart';
 
 enum WordAxis {
   /// Read left to right along a row.
@@ -15,11 +17,16 @@ enum WordAxis {
 
 /// A dictionary word found on the board.
 class WordMatch {
-  const WordMatch(this.word, this.cells, this.axis);
+  const WordMatch(this.word, this.cells, this.axis, {this.wilds = const []});
 
+  /// The word as it reads; a wild letter is written as the letter it stands
+  /// for.
   final String word;
   final List<Cell> cells;
   final WordAxis axis;
+
+  /// Which letters of [word] (from 0) are wild letters.
+  final List<int> wilds;
 
   int get length => cells.length;
 
@@ -30,11 +37,72 @@ class WordMatch {
 /// Finds words written along rows (left to right) and columns (top to
 /// bottom). Empty cells and tiles that cannot be read (stones, ice) end a
 /// run of letters.
+///
+/// A wild letter stands for any of [wildLetters]. Where several letters
+/// make a word, the first of them in that list does; a word may hold
+/// [GameConfig.maxWildsPerWord] wild letters at most.
 class WordFinder {
-  const WordFinder(this.dictionary, {this.minLength = 3});
+  WordFinder(
+    this.dictionary, {
+    this.minLength = 3,
+    this.wildLetters = const [],
+  });
 
   final Dictionary dictionary;
   final int minLength;
+
+  /// The letters a wild letter may stand for, most wanted first.
+  final List<String> wildLetters;
+
+  /// What a run of letters with wild letters in it reads as; '' for runs
+  /// that make no word.
+  final Map<String, String> _wildWords = {};
+
+  /// The word [letters] make, or null. Wild letters in it are filled in.
+  String? _wordFor(String letters) {
+    final first = letters.indexOf(Tile.wildMark);
+    if (first < 0) return dictionary.contains(letters) ? letters : null;
+    final known = _wildWords[letters];
+    if (known != null) return known.isEmpty ? null : known;
+    final word = _fillWilds(letters, first, 1);
+    _wildWords[letters] = word ?? '';
+    return word;
+  }
+
+  String? _fillWilds(String letters, int at, int count) {
+    if (count > GameConfig.maxWildsPerWord) return null;
+    final before = letters.substring(0, at);
+    final after = letters.substring(at + 1);
+    final next = after.indexOf(Tile.wildMark);
+    if (next >= 0 && count >= GameConfig.maxWildsPerWord) return null;
+    for (final letter in wildLetters) {
+      final filled = '$before$letter$after';
+      if (next < 0) {
+        if (dictionary.contains(filled)) return filled;
+      } else {
+        final word = _fillWilds(filled, at + 1 + next, count + 1);
+        if (word != null) return word;
+      }
+    }
+    return null;
+  }
+
+  static List<int> _wildsIn(String letters) => [
+    for (var i = 0; i < letters.length; i++)
+      if (letters[i] == Tile.wildMark) i,
+  ];
+
+  WordMatch _match(
+    String letters,
+    String word,
+    List<Cell> cells,
+    WordAxis axis,
+  ) => WordMatch(
+    word,
+    cells,
+    axis,
+    wilds: identical(letters, word) ? const [] : _wildsIn(letters),
+  );
 
   /// Every dictionary word on the board, overlaps included.
   List<WordMatch> findAll(Board board) {
@@ -107,10 +175,11 @@ class WordFinder {
           ? from + minLength
           : before + 1;
       for (var to = firstEnd; to <= length; to++) {
-        final word = letters.substring(from, to);
-        if (dictionary.contains(word)) {
+        final part = letters.substring(from, to);
+        final word = _wordFor(part);
+        if (word != null) {
           out.add(
-            WordMatch(word, [
+            _match(part, word, [
               for (var i = from; i < to; i++)
                 Cell(startCol + i * dCol, startRow + i * dRow),
             ], axis),
@@ -173,9 +242,10 @@ class WordFinder {
     final letters = [for (final cell in run) board.tileAt(cell)!.letter].join();
     for (var from = 0; from + minLength <= run.length; from++) {
       for (var to = from + minLength; to <= run.length; to++) {
-        final word = letters.substring(from, to);
-        if (dictionary.contains(word)) {
-          out.add(WordMatch(word, run.sublist(from, to), axis));
+        final part = letters.substring(from, to);
+        final word = _wordFor(part);
+        if (word != null) {
+          out.add(_match(part, word, run.sublist(from, to), axis));
         }
       }
     }

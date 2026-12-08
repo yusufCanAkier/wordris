@@ -68,8 +68,14 @@ Resolution resolveBoard(
           word: match.word,
           cells: match.cells,
           axis: match.axis,
+          wilds: match.wilds.length,
           score:
-              (Scoring.wordScore(match.word, language, chain: chain) *
+              (Scoring.wordScore(
+                        match.word,
+                        language,
+                        chain: chain,
+                        wilds: match.wilds,
+                      ) *
                       scoreMultiplier)
                   .round(),
         ),

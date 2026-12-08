@@ -1,8 +1,11 @@
-/// What a tile is. Everything but [letter] is an obstacle a level puts on
-/// the board.
+/// What a tile is. Everything but [letter] and [wild] is an obstacle a
+/// level puts on the board.
 enum TileKind {
   /// A plain letter.
   letter,
+
+  /// The wild letter (a joker): it stands for whatever letter makes a word.
+  wild,
 
   /// No letter; splits its row and column. Destroyed when a word clears
   /// next to it.
@@ -29,6 +32,12 @@ class Tile {
   /// A stone; it carries no letter.
   const Tile.stone(this.id) : letter = '', kind = TileKind.stone;
 
+  /// A wild letter; its letter is [wildMark].
+  const Tile.wild(this.id) : letter = wildMark, kind = TileKind.wild;
+
+  /// What a wild letter is written as, in tiles and in text rows.
+  static const wildMark = '*';
+
   final int id;
 
   /// One upper-case letter from the session language's alphabet; empty for a
@@ -37,10 +46,17 @@ class Tile {
 
   final TileKind kind;
 
-  bool get isObstacle => kind != TileKind.letter;
+  bool get isObstacle => kind != TileKind.letter && kind != TileKind.wild;
+
+  bool get isWild => kind == TileKind.wild;
+
+  /// True for the tiles the Mixer moves and the eraser removes: plain
+  /// letters and wild letters.
+  bool get isFree => kind == TileKind.letter || kind == TileKind.wild;
 
   /// True when the tile's letter can be part of a word.
-  bool get isReadable => kind == TileKind.letter || kind == TileKind.lock;
+  bool get isReadable =>
+      kind == TileKind.letter || kind == TileKind.lock || kind == TileKind.wild;
 
   /// True for tiles a word clearing next to them damages.
   bool get breaksWhenHit =>
@@ -52,7 +68,7 @@ class Tile {
     TileKind.stone => null,
     TileKind.ice => Tile(id, letter),
     TileKind.ice2 => Tile(id, letter, TileKind.ice),
-    TileKind.letter || TileKind.lock => this,
+    TileKind.letter || TileKind.lock || TileKind.wild => this,
   };
 
   @override

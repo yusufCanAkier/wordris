@@ -48,6 +48,10 @@ class TapSelectGame extends GameSession {
     minLength: rules.minWordLength,
   );
 
+  /// Played without jokers.
+  @override
+  bool get allowsJokers => false;
+
   /// Words here clear only when the player picks them, so a mix may leave
   /// any number standing: the more the better.
   @override
