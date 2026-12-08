@@ -1941,6 +1941,8 @@ void main() {
       expect(_key('tier-bar'), findsOneWidget);
       expect(_textOf(tester, 'bonus-tier'), '-');
       expect(_key('first-move-hint'), findsOneWidget);
+      // A full board is no danger where nothing can be lost.
+      expect(state.view.board.danger, isFalse);
     });
 
     testWidgets('tapping touching letters spells a word; Gönder clears it and '

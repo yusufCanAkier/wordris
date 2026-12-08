@@ -25,6 +25,10 @@ class TapSelectView extends PrototypeGame {
   Cell? _pressCell;
   bool _sliding = false;
 
+  // A bonus round cannot be lost, and its board starts full.
+  @override
+  bool get warnsOfDanger => false;
+
   // Room for the letters waiting above the grid; a bonus round has none.
   @override
   double get topCells => session.rules.rainPerTurn == 0 ? 0.35 : 0.9;

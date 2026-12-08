@@ -602,12 +602,16 @@ abstract class PrototypeGame extends FlameGame {
     notify();
   }
 
+  /// False on a board that cannot be lost: no warning is drawn when the
+  /// stack is high.
+  bool get warnsOfDanger => true;
+
   void _updateDanger() {
     final grid = session.board;
     var tallest = 0;
     for (var col = 0; col < grid.width; col++) {
       tallest = math.max(tallest, grid.columnHeight(col));
     }
-    board.danger = tallest >= grid.height - 1;
+    board.danger = warnsOfDanger && tallest >= grid.height - 1;
   }
 }
