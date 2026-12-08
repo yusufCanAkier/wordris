@@ -7,10 +7,13 @@ import 'package:wordris_core/wordris_core.dart';
 
 import '../feedback/haptics.dart';
 import '../feedback/sound.dart';
+import '../game/prototype_game.dart';
 import '../game/realtime_view.dart';
 import '../score_display.dart';
 import '../services/app_services.dart';
+import '../services/rewarded_ads.dart';
 import '../theme.dart';
+import 'mixer_button.dart';
 import 'play_widgets.dart';
 
 /// Loads the word list and opens the endless mode.
@@ -56,7 +59,8 @@ class EndlessScreen extends StatefulWidget {
   State<EndlessScreen> createState() => EndlessScreenState();
 }
 
-class EndlessScreenState extends State<EndlessScreen> {
+class EndlessScreenState extends State<EndlessScreen>
+    with MixerHost<EndlessScreen> {
   static const _introSteps = [
     'Harf yukarıdan düşer. Bir sütuna dokun ya da parmağını kaydır: harf o '
         'sütuna geçer.',
@@ -82,6 +86,27 @@ class EndlessScreenState extends State<EndlessScreen> {
 
   AppServices get _services => widget.services;
   RealtimeGame get game => view.game;
+
+  @override
+  AppServices get mixerServices => _services;
+
+  @override
+  PrototypeGame get mixerView => view;
+
+  @override
+  String get mixerMode => 'endless';
+
+  @override
+  bool get mixerBlocked =>
+      _watchingAd || _introStep != null || _countdown != null;
+
+  // The falling letter waits from the tap on; after a mix the view lets
+  // it go again by itself.
+  @override
+  void onMixerPressed() => view.onHold = true;
+
+  @override
+  void onMixerAbandoned() => view.onHold = false;
 
   @override
   void initState() {
@@ -175,18 +200,14 @@ class EndlessScreenState extends State<EndlessScreen> {
   Future<void> _continue() async {
     if (_watchingAd || !_canContinue) return;
     setState(() => _watchingAd = true);
-    final rewarded = await _services.ads.show(
+    final result = await _services.ads.show(
       context,
       placement: 'endless_continue',
     );
     if (!mounted) return;
     setState(() => _watchingAd = false);
-    if (!rewarded) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Reklam yüklenemedi. Sonra dene.')),
-      );
-      return;
-    }
+    if (result == AdResult.failed) showAdFailed(context);
+    if (result != AdResult.rewarded) return;
     _services.progress.countRewardedAd();
     if (!view.continueAfterLoss()) return;
     _booked = false;
@@ -273,6 +294,8 @@ class EndlessScreenState extends State<EndlessScreen> {
                     'harfler hızlanır, kelimeler daha çok puan getirir.',
                 'Yığın tepeye yaklaşınca düşüş biraz yavaşlar.',
                 'Harfin çıktığı sütun tepeye kadar dolarsa oyun biter.',
+                'Karıştır düğmesi yığındaki harflerin yerini değiştirir. '
+                    'Her oyunda bir kez ücretsizdir.',
               ],
             ),
             icon: const Icon(Icons.help_outline_rounded),
@@ -423,6 +446,14 @@ class EndlessScreenState extends State<EndlessScreen> {
               tooltip: 'Sağa',
               onPressed: () => view.steer(1),
             ),
+          ),
+          const SizedBox(width: 10),
+          MixerButton(
+            key: const ValueKey('mixer-button'),
+            look: mixerLook,
+            enabled: mixerEnabled,
+            onPressed: useMixer,
+            height: 52,
           ),
         ],
       ),

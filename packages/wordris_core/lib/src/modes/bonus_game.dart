@@ -134,8 +134,11 @@ class BonusGame extends TapSelectGame {
   }
 
   /// Ends a round that has run out of words and is not being mixed.
-  List<GameEvent> endOutOfWords() =>
-      isOver || !_outOfWords ? const [] : [end(GameOverReason.noWordsLeft)];
+  List<GameEvent> endOutOfWords() {
+    if (isOver || !_outOfWords) return const [];
+    _outOfWords = false;
+    return [end(GameOverReason.noWordsLeft)];
+  }
 
   /// A bonus round has no turns to give up.
   @override

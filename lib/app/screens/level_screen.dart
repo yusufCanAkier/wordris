@@ -1,11 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:wordris_core/wordris_core.dart';
 
+import '../game/prototype_game.dart';
 import '../game/turn_based_view.dart';
 import '../score_display.dart';
 import '../services/app_services.dart';
+import '../services/rewarded_ads.dart';
 import '../theme.dart';
 import '../tutorial.dart';
+import 'mixer_button.dart';
 import 'play_widgets.dart';
 
 /// What the player asked for when leaving a level.
@@ -58,7 +61,7 @@ class LevelScreen extends StatefulWidget {
   State<LevelScreen> createState() => LevelScreenState();
 }
 
-class LevelScreenState extends State<LevelScreen> {
+class LevelScreenState extends State<LevelScreen> with MixerHost<LevelScreen> {
   late LevelSpec _level = widget.level;
   late LevelScript? _script = widget.script;
   late TurnBasedView view;
@@ -73,6 +76,36 @@ class LevelScreenState extends State<LevelScreen> {
   AppServices get _services => widget.services;
   ProgressStore get _progress => _services.progress;
   LevelGame get game => view.game as LevelGame;
+
+  @override
+  AppServices get mixerServices => _services;
+
+  @override
+  PrototypeGame get mixerView => view;
+
+  @override
+  String get mixerMode => 'level';
+
+  @override
+  Map<String, Object?> get mixerDetails => {'level': _level.id};
+
+  // A guided move comes before anything else.
+  @override
+  bool get mixerBlocked => _watchingAd || view.guidePhase != null;
+
+  /// The level that teaches the Mixer opens on a board with no move in
+  /// it and waits for the first mix.
+  bool get _teachesMixer =>
+      _level.script == 'mixer' && (_script?.mixed.isNotEmpty ?? false);
+
+  @override
+  void onMixed() => view.inputLocked = false;
+
+  // A mix that cannot help must not leave the level waiting for one.
+  @override
+  void onMixerAbandoned() {
+    if (view.inputLocked) setState(() => view.inputLocked = false);
+  }
 
   @override
   void initState() {
@@ -108,6 +141,7 @@ class LevelScreenState extends State<LevelScreen> {
           : null,
       guide: level.guide,
     )..revision.addListener(_onGameChanged);
+    view.inputLocked = _teachesMixer;
     _outcome = null;
     _lossBooked = false;
     _services.analytics.log('level_start', {
@@ -161,18 +195,14 @@ class LevelScreenState extends State<LevelScreen> {
     if (_watchingAd || !_canContinue) return;
     if (_progress.freeContinueUsed) {
       setState(() => _watchingAd = true);
-      final rewarded = await _services.ads.show(
+      final result = await _services.ads.show(
         context,
         placement: 'level_continue',
       );
       if (!mounted) return;
       setState(() => _watchingAd = false);
-      if (!rewarded) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Reklam yüklenemedi. Sonra dene.')),
-        );
-        return;
-      }
+      if (result == AdResult.failed) showAdFailed(context);
+      if (result != AdResult.rewarded) return;
       _progress.countRewardedAd();
     } else {
       _progress.freeContinueUsed = true;
@@ -203,6 +233,7 @@ class LevelScreenState extends State<LevelScreen> {
     if (_lessonRead || view.hasInteracted || view.guidePhase != null) {
       return null;
     }
+    if (_teachesMixer) return game.mixesUsed > 0 ? LevelLessons.afterMix : null;
     return LevelLessons.intro[_level.script];
   }
 
@@ -227,8 +258,27 @@ class LevelScreenState extends State<LevelScreen> {
         _StarStrip(game: game),
       ],
       overlays: (context) => [
+        if (view.mixerSpot case final spot? when !view.finished)
+          Positioned(
+            left: spot.x - view.mixerSize / 2,
+            top: spot.y - view.mixerSize / 2,
+            child: MixerButton(
+              key: const ValueKey('mixer-button'),
+              look: mixerLook,
+              enabled: mixerEnabled,
+              onPressed: useMixer,
+              width: view.mixerSize,
+              height: view.mixerSize,
+              beckon: view.inputLocked && mixerEnabled,
+            ),
+          ),
         if (view.guidePhase != null)
           _GuidedMoveCard(view: view, onContinue: _continueTutorial)
+        else if (view.inputLocked)
+          const NoteCard(
+            key: ValueKey('mixer-lesson'),
+            text: LevelLessons.beforeMix,
+          )
         else if (_lesson case final lesson?)
           NoteCard(
             key: const ValueKey('lesson-card'),
@@ -280,6 +330,8 @@ class LevelScreenState extends State<LevelScreen> {
     'Hedefe ulaşınca bölüm biter. Hamle sınırı yok; az hamle daha çok '
         'yıldız getirir.',
     'Tahta tamamen dolarsa bölüm kaybedilir.',
+    'Karıştır düğmesi tahtadaki harflerin yerini değiştirir; hamle saymaz. '
+        'Her denemede bir kez ücretsizdir.',
     if (level.obstacleCount > 0)
       'Taş ve buz, yanındaki bir harf patlayınca kırılır. Kilitli harf, '
           'içinde olduğu kelimeyle birlikte gider.',

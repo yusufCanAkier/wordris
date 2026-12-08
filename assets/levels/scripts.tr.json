@@ -53,5 +53,23 @@
         "word": "MASA"
       }
     ]
+  },
+  "mixer": {
+    "layout": [
+      "ESUYŞ",
+      "ITİOI",
+      "AZRMB"
+    ],
+    "tray": [
+      "K",
+      "T",
+      "N"
+    ],
+    "moves": [],
+    "mixed": [
+      "USZAB",
+      "ŞOETY",
+      "IİRMI"
+    ]
   }
 }

@@ -54,6 +54,14 @@ abstract final class LevelLessons {
     ],
   };
 
+  /// The level that teaches the Mixer: said while its stuck board waits
+  /// to be mixed, and once it has been.
+  static const beforeMix =
+      'Bu harflerle kelime çıkmıyor. Parlayan Karıştır düğmesine dokun.';
+  static const afterMix =
+      'Harfler yer değiştirdi. Karıştırmak hamle saymaz; her bölümde bir kez '
+      'ücretsiz.';
+
   /// Shown on a card when the level opens.
   static const intro = <String, String>{
     'score':

@@ -109,6 +109,18 @@ class WebSoundPlayer implements SoundPlayer {
       case SoundKind.speedUp:
         _tone(_note(7), 0.1, gain: 0.25, type: 'triangle');
         _tone(_note(9), 0.14, delay: 0.08, gain: 0.25, type: 'triangle');
+      case SoundKind.mix:
+        // A quick run up and down, like tiles being stirred.
+        const steps = [5, 9, 7, 11, 9, 12];
+        for (var i = 0; i < steps.length; i++) {
+          _tone(
+            _note(steps[i]),
+            0.09,
+            delay: i * 0.07,
+            gain: 0.22,
+            type: 'triangle',
+          );
+        }
       case SoundKind.gameOver:
         for (var i = 0; i < 4; i++) {
           _tone(

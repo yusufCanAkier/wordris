@@ -544,6 +544,16 @@ class CardLink extends StatelessWidget {
   );
 }
 
+/// A line at the bottom of the screen that goes away by itself.
+void showNotice(BuildContext context, String text) {
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(text)));
+}
+
+void showAdFailed(BuildContext context) =>
+    showNotice(context, 'Reklam yüklenemedi. Sonra dene.');
+
 /// The rules in full, behind the "?" button.
 Future<void> showRulesSheet(
   BuildContext context, {

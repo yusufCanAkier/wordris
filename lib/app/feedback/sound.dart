@@ -26,6 +26,9 @@ enum SoundKind {
   /// The endless mode sped up.
   speedUp,
 
+  /// The letters on the board changed places (the Mixer).
+  mix,
+
   gameOver,
 }
 

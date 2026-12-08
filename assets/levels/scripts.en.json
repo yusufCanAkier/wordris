@@ -53,5 +53,23 @@
         "word": "DESK"
       }
     ]
+  },
+  "mixer": {
+    "layout": [
+      "ATLLI",
+      "ABTMA",
+      "UOYPH"
+    ],
+    "tray": [
+      "C",
+      "S",
+      "D"
+    ],
+    "moves": [],
+    "mixed": [
+      "AYOAT",
+      "TUHPB",
+      "LMILA"
+    ]
   }
 }

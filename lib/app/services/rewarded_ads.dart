@@ -4,16 +4,32 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme.dart';
 
+/// How showing a rewarded ad ended.
+enum AdResult {
+  /// Watched to the end: the reward is due.
+  rewarded,
+
+  /// Closed before the end: no reward, and nothing is used up.
+  dismissed,
+
+  /// No ad could be loaded.
+  failed,
+}
+
 /// Ads the player chooses to watch for a reward.
 abstract class RewardedAds {
-  /// Shows an ad for [placement]; true when it was watched to the end and
-  /// the reward is due.
-  Future<bool> show(BuildContext context, {required String placement});
+  /// False while no ad is loaded. [show] may still be called: it tries to
+  /// load one first.
+  bool get isReady;
+
+  /// Shows an ad for [placement] and tells how that ended.
+  Future<AdResult> show(BuildContext context, {required String placement});
 }
 
 /// Stands in for the ad network until there is one: a card that says it is
-/// a trial ad, stays for [duration] and then always rewards. With [fails]
-/// it behaves like an ad that could not be loaded.
+/// a trial ad, stays for [duration] and then rewards; it can be closed
+/// before that. With [fails] it behaves like an ad that could not be
+/// loaded.
 class FakeRewardedAds implements RewardedAds {
   FakeRewardedAds({
     this.fails = false,
@@ -24,13 +40,19 @@ class FakeRewardedAds implements RewardedAds {
   final Duration duration;
 
   @override
-  Future<bool> show(BuildContext context, {required String placement}) async {
-    final watched = await showDialog<bool>(
+  bool get isReady => !fails;
+
+  @override
+  Future<AdResult> show(
+    BuildContext context, {
+    required String placement,
+  }) async {
+    final result = await showDialog<AdResult>(
       context: context,
       barrierDismissible: false,
       builder: (_) => _FakeAd(duration: duration, fails: fails),
     );
-    return watched ?? false;
+    return result ?? AdResult.dismissed;
   }
 }
 
@@ -46,7 +68,10 @@ class _FakeAd extends StatefulWidget {
 
 class _FakeAdState extends State<_FakeAd> {
   late final Timer _timer = Timer(widget.duration, () {
-    if (mounted) Navigator.of(context).pop(!widget.fails);
+    if (mounted) {
+      Navigator.of(context)
+          .pop(widget.fails ? AdResult.failed : AdResult.rewarded);
+    }
   });
 
   @override
@@ -69,24 +94,27 @@ class _FakeAdState extends State<_FakeAd> {
         key: const ValueKey('fake-ad'),
         backgroundColor: WordrisColors.panel,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 22, 24, 22),
+          padding: const EdgeInsets.fromLTRB(24, 22, 24, 12),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text(
-                'Reklam (deneme)',
-                style: TextStyle(
+              Text(
+                widget.fails ? 'Reklam yükleniyor…' : 'Reklam (deneme)',
+                style: const TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.w700,
                   color: WordrisColors.textPrimary,
                 ),
               ),
               const SizedBox(height: 8),
-              const Text(
-                'Burada gerçek bir reklam oynayacak. Şimdilik birkaç saniye '
-                'bekle; ödülün kendiliğinden gelir.',
+              Text(
+                widget.fails
+                    ? 'Deneme: bu reklam yüklenemeyecek.'
+                    : 'Burada gerçek bir reklam oynayacak. Şimdilik birkaç '
+                          'saniye bekle; ödülün kendiliğinden gelir. Erken '
+                          'kapatırsan ödül verilmez.',
                 textAlign: TextAlign.center,
-                style: TextStyle(
+                style: const TextStyle(
                   fontSize: 14,
                   height: 1.35,
                   color: WordrisColors.textMuted,
@@ -102,6 +130,19 @@ class _FakeAdState extends State<_FakeAd> {
                   borderRadius: BorderRadius.circular(3),
                 ),
               ),
+              if (!widget.fails)
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: TextButton(
+                    key: const ValueKey('close-ad'),
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(96, 48),
+                    ),
+                    onPressed: () =>
+                        Navigator.of(context).pop(AdResult.dismissed),
+                    child: const Text('Reklamı kapat'),
+                  ),
+                ),
             ],
           ),
         ),

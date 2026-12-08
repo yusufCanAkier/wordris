@@ -64,7 +64,18 @@ class TileComponent extends PositionComponent {
   double _bumpTime = -1;
   double? _pulseTime;
 
+  double _whirlTime = -1;
+  double _whirlDuration = 0;
+
   bool get isMoving => _moveTo != null;
+
+  /// Lifts off, turns once round and settles, over [duration] seconds: a
+  /// letter changing places in a mix.
+  void whirl(double duration) {
+    _whirlTime = 0;
+    _whirlDuration = duration;
+    priority = 3;
+  }
 
   void resize(double cell) {
     _cell = cell;
@@ -177,6 +188,19 @@ class TileComponent extends PositionComponent {
       if (t >= 1) _bumpTime = -1;
     } else if (beckon) {
       scaleX = scaleY = baseScale * (1 + 0.07 * math.sin(_clock * 7));
+    }
+    if (_whirlTime >= 0) {
+      _whirlTime += dt;
+      final t = (_whirlTime / _whirlDuration).clamp(0.0, 1.0);
+      final lift = 1 + 0.18 * math.sin(t * math.pi);
+      scaleX *= lift;
+      scaleY *= lift;
+      angle = 2 * math.pi * Curves.easeInOut.transform(t);
+      if (t >= 1) {
+        _whirlTime = -1;
+        angle = 0;
+        priority = 0;
+      }
     }
     var pulseTime = _pulseTime;
     if (pulseTime != null) {

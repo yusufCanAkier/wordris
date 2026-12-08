@@ -72,6 +72,9 @@ abstract class PrototypeGame extends FlameGame {
 
   late final BoardComponent board;
 
+  /// True once [board] exists and has its place on the canvas.
+  bool laidOut = false;
+
   final Queue<AnimationStep> _steps = Queue();
   double _wait = 0;
 
@@ -106,13 +109,19 @@ abstract class PrototypeGame extends FlameGame {
     _layout();
   }
 
+  final Vector2 _laidOutSize = Vector2.zero();
+
+  // The game widget reports its size every time it is rebuilt, which is
+  // whenever [notify] is called; the board is only laid out again when the
+  // size has changed, or an animation in progress would be cut short.
   @override
   void onGameResize(Vector2 size) {
     super.onGameResize(size);
-    if (isLoaded) _layout();
+    if (isLoaded && size != _laidOutSize) _layout();
   }
 
   void _layout() {
+    _laidOutSize.setFrom(size);
     const margin = 6.0;
     final columns = session.board.width;
     final rows = session.board.height;
@@ -129,8 +138,11 @@ abstract class PrototypeGame extends FlameGame {
       margin + topCells * cell + spareHeight / 2,
     );
     board.layout(_boardOrigin, cell);
+    laidOut = true;
     _finishAnimations();
     arrange();
+    // Widgets laid over the canvas follow the board.
+    notify();
   }
 
   /// Puts every tile where the rules say it is, without animation.
@@ -171,6 +183,9 @@ abstract class PrototypeGame extends FlameGame {
 
   /// Board coordinates of a canvas point.
   Vector2 toBoard(Vector2 canvasPoint) => canvasPoint - _boardOrigin;
+
+  /// Canvas coordinates of a board point.
+  Vector2 toCanvas(Vector2 boardPoint) => boardPoint + _boardOrigin;
 
   /// Tells the surrounding widgets to rebuild.
   void notify() {
@@ -213,6 +228,16 @@ abstract class PrototypeGame extends FlameGame {
           _queueRemoval(event);
         case TrayDealt():
           onTrayDealt(event);
+        case TilesMixed():
+          _queueMix(event);
+        case HandLetterSwapped():
+          onHandLetterSwapped(event);
+        case WordsRanOut():
+          // The screen offers a mix once the word has played out.
+          enqueue(() {
+            notify();
+            return 0;
+          });
         case GoalsCompleted():
           enqueue(() => Pace.gameOverPause);
           enqueue(() {
@@ -413,6 +438,63 @@ abstract class PrototypeGame extends FlameGame {
       }
       feedback.play(SoundKind.burst);
       return Pace.burst;
+    });
+  }
+
+  /// True from the moment a mix is carried out until its animation has
+  /// played; the board takes no input meanwhile.
+  bool get mixing => _mixing;
+  bool _mixing = false;
+
+  /// Carries out a mix that was worked out earlier ([GameSession.planMix]).
+  /// False when the plan no longer fits the game.
+  bool mix(MixPlan plan) {
+    final events = session.applyMix(plan);
+    if (events.isEmpty) return false;
+    _mixing = true;
+    pointerCancel();
+    onMixStarted();
+    play(events);
+    enqueue(() {
+      _mixing = false;
+      return 0;
+    });
+    notify();
+    return true;
+  }
+
+  /// Called when a mix starts, before its animation is queued.
+  void onMixStarted() {}
+
+  /// Called for a letter of the player's hand that a mix exchanged.
+  void onHandLetterSwapped(HandLetterSwapped event) {}
+
+  /// The letters lift off, turn and settle in their new cells.
+  void _queueMix(TilesMixed event) {
+    enqueue(() {
+      for (final move in event.moves) {
+        board.tileFor(move.tile)
+          ?..look = TileLook.normal
+          ..moveTo(
+            board.centerOf(move.to),
+            duration: GameConfig.mixSeconds * 0.9,
+            curve: Curves.easeInOut,
+          )
+          ..whirl(GameConfig.mixSeconds);
+      }
+      feedback
+        ..play(SoundKind.mix)
+        ..buzz(HapticStrength.medium);
+      return GameConfig.mixSeconds;
+    });
+    enqueue(() {
+      for (final move in event.moves) {
+        board.tileFor(move.tile)
+          ?..snapTo(board.centerOf(move.to))
+          ..bump();
+      }
+      feedback.play(SoundKind.land);
+      return Pace.land;
     });
   }
 

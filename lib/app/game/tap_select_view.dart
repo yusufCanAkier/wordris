@@ -206,6 +206,18 @@ class TapSelectView extends PrototypeGame {
     _playTurn(round.stop());
   }
 
+  /// Ends a bonus round that ran out of words and is not being mixed.
+  void endOutOfWords() {
+    final round = game;
+    if (round is! BonusGame || busy) return;
+    final events = round.endOutOfWords();
+    if (events.isNotEmpty) _playTurn(events);
+  }
+
+  // The rules drop the selection when the letters change places.
+  @override
+  void onMixStarted() => _showSelection();
+
   void clearSelection() {
     game.clearSelection();
     _showSelection();
