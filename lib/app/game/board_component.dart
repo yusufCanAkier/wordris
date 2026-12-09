@@ -35,6 +35,9 @@ class BoardComponent extends PositionComponent {
   /// True when the stack is close to the top.
   bool danger = false;
 
+  /// True while the eraser waits for a letter to be tapped.
+  bool picking = false;
+
   /// Where the tutorial wants the next letter: the column glows and an
   /// arrow bobs above this cell, where the letter will land.
   Cell? beckonCell;
@@ -136,7 +139,17 @@ class BoardComponent extends PositionComponent {
       Radius.circular(cell * 0.3),
     );
     canvas.drawRRect(panel, Paint()..color = WordrisColors.panel);
-    if (danger) {
+    if (picking) {
+      canvas.drawRRect(
+        panel,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = cell * 0.08
+          ..color = WordrisColors.wild.withValues(
+            alpha: 0.6 + 0.4 * math.sin(_clock * 6),
+          ),
+      );
+    } else if (danger) {
       canvas.drawRRect(
         panel,
         Paint()

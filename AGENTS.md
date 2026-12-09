@@ -30,7 +30,7 @@ bitmelidir.
 | `assets/levels/` | Bölüm verisi: `001.json` … `300.json`, `index.json`, `scripts.<dil>.json`. |
 | `tool/dict/` | Kelime listelerini üreten betik ve sabitlenmiş kaynaklar. |
 | `tool/sim/` | Bölümleri botla oynatan ölçüm ve ayar araçları; `mixer_stats.dart` Mixer'i ölçer. |
-| `tool/levels/` | 61–300 arası bölümleri üreten araç; bölüm dosyalarını okuyup yazan kod; 4. bölümün Mixer senaryosunu çizen `mixer_script.dart`. |
+| `tool/levels/` | 61–300 arası bölümleri üreten araç; bölüm dosyalarını okuyup yazan kod; 4. bölümün Mixer senaryosunu çizen `mixer_script.dart` ve 17. bölümün joker harf senaryosunu çizen `wild_script.dart`. |
 | `docs/` | Türkçe dokümanlar. |
 
 Kurallar:
@@ -57,6 +57,14 @@ Kurallar:
   durum aynı planı verir. Ekranlar `MixerHost` karışımını kullanır ve
   `MixerButton` gösterir (`lib/app/screens/mixer_button.dart`); hak, reklam
   ve bildirim akışı orada tek yerdedir.
+- Jokerlerin kuralı çekirdektedir: joker harf `TileKind.wild`
+  (`WordFinder` yerine geçeceği harfi seçer), silgi `GameSession.erase`, ipucu
+  `TurnBasedGame.takeHint` / `RealtimeGame.takeHint`; oyun başına sınır
+  `GameSession.canUseJoker`. Stok, kazanım sayaçları, günlük hediye ve
+  reklamlı joker sınırları `JokerInventory` içindedir (`src/jokers.dart`;
+  şimdilik bellekte, `AppServices.jokers`). Ekranlar `JokerHost` karışımını
+  kullanır (`lib/app/screens/joker_bar.dart`): çekmece, düğmeler, reklam ve
+  `joker_used` / `joker_earned` ölçümleri orada tek yerdedir.
 - `RewardedAds.show` üç sonuçtan birini döndürür (`AdResult`: ödül, yarıda
   kapatma, yüklenememe). Ödül yalnızca `rewarded` ile verilir; bildirim
   yalnızca `failed` ile çıkar.

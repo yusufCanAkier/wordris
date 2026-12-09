@@ -24,7 +24,11 @@ abstract class GameSession {
     required this.seed,
     this.rules = const GameRules(),
   }) : board = Board(rules.width, rules.height),
-       finder = WordFinder(dictionary, minLength: rules.minWordLength),
+       finder = WordFinder(
+         dictionary,
+         minLength: rules.minWordLength,
+         wildLetters: language.commonFirst,
+       ),
        generator = LetterGenerator(
          language: language,
          seed: seed,
@@ -83,9 +87,11 @@ abstract class GameSession {
 
   @protected
   Tile newTile(String letter, [TileKind kind = TileKind.letter]) =>
-      kind == TileKind.stone
-      ? Tile.stone(_nextTileId++)
-      : Tile(_nextTileId++, letter, kind);
+      switch (kind) {
+        TileKind.stone => Tile.stone(_nextTileId++),
+        TileKind.wild => Tile.wild(_nextTileId++),
+        _ => Tile(_nextTileId++, letter, kind),
+      };
 
   /// Starts from the tiles of [start] (a level's board); they get ids of
   /// this session.
@@ -131,7 +137,10 @@ abstract class GameSession {
       }
       for (var col = 0; col < letters.length; col++) {
         if (letters[col] == '.' || letters[col] == ' ') continue;
-        board.setTile(Cell(col, offset + index), newTile(letters[col]));
+        final kind = letters[col] == Tile.wildMark
+            ? TileKind.wild
+            : TileKind.letter;
+        board.setTile(Cell(col, offset + index), newTile(letters[col], kind));
       }
     }
     if (!board.isSettled) {
@@ -157,6 +166,15 @@ abstract class GameSession {
       scoreMultiplier: scoreMultiplier,
     );
     lastResolution = resolution;
+    for (final event in resolution.events) {
+      if (event is! WordsCleared) continue;
+      for (final word in event.words) {
+        if (!word.usesWild &&
+            word.cells.length >= GameConfig.jokerLongWordLength) {
+          _madeLongWord = true;
+        }
+      }
+    }
     if (isMove) trackStreak(scored: resolution.chains > 0);
     if (resolution.chains > 0) {
       addScore(
@@ -181,6 +199,79 @@ abstract class GameSession {
   /// Takes a lost game back into play (after a "continue").
   @protected
   void resume() => _isOver = false;
+
+  // ---- Jokers ------------------------------------------------------------
+
+  int _jokers = 0;
+  bool _madeLongWord = false;
+
+  /// Jokers used in this game. A joker counts once it has done something;
+  /// a "continue" does not give any back.
+  int get jokersUsed => _jokers;
+
+  /// False in a mode that is played without jokers.
+  bool get allowsJokers => true;
+
+  /// Jokers that are in the player's hand and not yet used (a wild letter
+  /// in the tray); they hold a place among the jokers of this game.
+  @protected
+  int get jokersHeld => 0;
+
+  /// True while another joker may be used in this game.
+  bool get canUseJoker =>
+      allowsJokers &&
+      !isOver &&
+      _jokers + jokersHeld < GameConfig.jokersPerGame;
+
+  @protected
+  void countJoker() => _jokers++;
+
+  int _wilds = 0;
+
+  /// True while a wild letter may still be brought into this game: another
+  /// joker may be used and [GameConfig.wildsPerGame] are not used up.
+  bool get canUseWild => canUseJoker && _wilds < GameConfig.wildsPerGame;
+
+  /// Counts a wild letter that was used; it counts as a joker as well.
+  @protected
+  void countWild() {
+    _wilds++;
+    countJoker();
+  }
+
+  /// True when this game counts towards earning a wild letter: a word of
+  /// [GameConfig.jokerLongWordLength] letters or more has cleared without
+  /// a wild letter in it, and no joker has been used.
+  bool get earnedLongWord => _madeLongWord && _jokers == 0;
+
+  /// True when the eraser can take the tile in [cell]: a plain letter or a
+  /// wild letter on top of its column, never an obstacle. Only the top
+  /// letter, so that nothing falls and no word comes about: an eraser that
+  /// set off words made a level far too easy (docs/bolum-dengesi.md).
+  bool canErase(Cell cell) =>
+      canUseJoker &&
+      board.contains(cell) &&
+      (board.tileAt(cell)?.isFree ?? false) &&
+      (cell.row == 0 || board.isEmptyAt(Cell(cell.col, cell.row - 1)));
+
+  /// The eraser: takes the top tile of a column ([canErase]) off the board
+  /// for no points. Not a move. Empty when the eraser cannot be used there.
+  List<GameEvent> erase(Cell cell) {
+    if (!canErase(cell)) return const [];
+    final tile = board.removeTile(cell)!;
+    countJoker();
+    final moves = board.applyGravity();
+    return [
+      TileErased(cell, tile),
+      if (moves.isNotEmpty) TilesFell(moves),
+      ...settle(isMove: false),
+      ...afterJoker(),
+    ];
+  }
+
+  /// Decides how the game stands once a joker has changed the board.
+  @protected
+  List<GameEvent> afterJoker() => const [];
 
   // ---- Mixer -------------------------------------------------------------
 
@@ -246,7 +337,10 @@ abstract class GameSession {
         final row = arranged.landingRow(col);
         if (row == null) continue;
         final cell = Cell(col, row);
-        arranged.setTile(cell, Tile(-1, tile.letter));
+        arranged.setTile(
+          cell,
+          tile.isWild ? const Tile.wild(-1) : Tile(-1, tile.letter),
+        );
         if (finder.findThrough(arranged, cell).isNotEmpty) columns.add(col);
         arranged.setTile(cell, null);
       }
@@ -338,7 +432,7 @@ abstract class GameSession {
       var taken = 0;
       for (var row = 0; row < board.height && taken < perColumn; row++) {
         final tile = board.at(col, row);
-        if (tile == null || tile.kind != TileKind.letter) continue;
+        if (tile == null || !tile.isFree) continue;
         removed[Cell(col, row)] = tile;
         taken++;
       }

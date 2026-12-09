@@ -24,12 +24,18 @@ class ClearedWord {
     required this.cells,
     required this.axis,
     required this.score,
+    this.wilds = 0,
   });
 
   final String word;
   final List<Cell> cells;
   final WordAxis axis;
   final int score;
+
+  /// How many of the word's letters were wild letters.
+  final int wilds;
+
+  bool get usesWild => wilds > 0;
 }
 
 /// One step of a chain reaction: all words that cleared together.
@@ -118,6 +124,38 @@ class HandLetterSwapped extends GameEvent {
 /// some. The round waits for the player to mix or to end it.
 class WordsRanOut extends GameEvent {
   const WordsRanOut();
+}
+
+/// The eraser took [tile] off the board. What falls and clears because of
+/// it follows.
+class TileErased extends GameEvent {
+  const TileErased(this.cell, this.tile);
+
+  final Cell cell;
+  final Tile tile;
+}
+
+/// A wild letter was put in the tray as an extra letter, at [slot].
+class WildOffered extends GameEvent {
+  const WildOffered(this.tile, this.slot);
+
+  final Tile tile;
+  final int slot;
+}
+
+/// The wild letter on offer was taken back unused.
+class WildWithdrawn extends GameEvent {
+  const WildWithdrawn(this.tile);
+
+  final Tile tile;
+}
+
+/// The falling letter was exchanged for a wild letter.
+class PieceTurnedWild extends GameEvent {
+  const PieceTurnedWild(this.before, this.after);
+
+  final Tile before;
+  final Tile after;
 }
 
 /// Every goal of the level has been met; the level is won.

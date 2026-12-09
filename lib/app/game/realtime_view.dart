@@ -41,6 +41,66 @@ class RealtimeView extends PrototypeGame {
     _pressed = false;
   }
 
+  /// Seconds the fall still waits for a hint to be read, and seconds the
+  /// hinted column stays lit.
+  double _pauseLeft = 0;
+  double _hintLeft = 0;
+
+  /// The column a hint is pointing out, while it is on screen.
+  int? get hintColumn => _hintColumn;
+  int? _hintColumn;
+
+  /// The hint joker: lights the column where the falling letter makes a
+  /// word, and the fall waits [GameConfig.endlessHintHoldSeconds]. False,
+  /// and nothing is used, when no column does.
+  bool showHint() {
+    if (busy || session.isOver) return false;
+    final column = game.takeHint();
+    if (column == null) return false;
+    _hintColumn = column;
+    _hintLeft = GameConfig.hintSeconds;
+    _pauseLeft = GameConfig.endlessHintHoldSeconds;
+    _fallClock = 0;
+    board.beckonCell = Cell(column, session.board.landingRow(column) ?? 0);
+    feedback.play(SoundKind.select);
+    onJokerUsed?.call(JokerKind.hint);
+    notify();
+    return true;
+  }
+
+  void _clearHint() {
+    if (_hintColumn == null) return;
+    _hintColumn = null;
+    _hintLeft = 0;
+    _pauseLeft = 0;
+    board.beckonCell = null;
+    notify();
+  }
+
+  /// The wild letter joker: the falling letter turns into a wild letter.
+  /// False when it cannot.
+  bool turnWild() {
+    if (busy || session.isOver) return false;
+    final events = game.turnPieceWild();
+    if (events.isEmpty) return false;
+    final turned = events.single as PieceTurnedWild;
+    board.release(turned.before)?.pop(Pace.burst);
+    board.addTile(turned.after, board.centerOf(game.piece!.cell))
+      ..look = TileLook.falling
+      ..appear();
+    _clearHint();
+    feedback
+      ..play(SoundKind.select)
+      ..buzz(HapticStrength.medium);
+    onJokerUsed?.call(JokerKind.wild);
+    notify();
+    return true;
+  }
+
+  // The letter waits in the air while one on the board is chosen.
+  @override
+  void onErasingChanged() => onHold = erasing;
+
   late final TextComponent _nextLabel;
 
   @override
@@ -127,7 +187,16 @@ class RealtimeView extends PrototypeGame {
   void update(double dt) {
     super.update(dt);
     if (busy || session.isOver || _onHold) return;
-    _fallClock += math.min(dt, PrototypeGame.maxFrameSeconds) * 1000;
+    final step = math.min(dt, PrototypeGame.maxFrameSeconds);
+    if (_hintLeft > 0) {
+      _hintLeft -= step;
+      if (_hintLeft <= 0) _clearHint();
+    }
+    if (_pauseLeft > 0) {
+      _pauseLeft -= step;
+      return;
+    }
+    _fallClock += step * 1000;
     if (_fallClock >= game.fallIntervalMs) {
       _fallClock = 0;
       _advance(game.tick());
@@ -231,6 +300,7 @@ class RealtimeView extends PrototypeGame {
       return;
     }
     board.ghostCell = null;
+    _clearHint();
     play(events);
     enqueue(() {
       _showPieceAndPreview(animate: true);
@@ -259,6 +329,10 @@ class RealtimeView extends PrototypeGame {
 
   @override
   void pointerDown(Vector2 canvasPoint) {
+    if (erasing) {
+      eraseAt(canvasPoint);
+      return;
+    }
     if (session.isOver || _onHold) return;
     _pressed = true;
     final column = _columnAt(toBoard(canvasPoint));

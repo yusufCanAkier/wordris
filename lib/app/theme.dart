@@ -26,6 +26,8 @@ abstract final class WordrisColors {
   static const frost = Color(0xFF6FC3FF);
   static const lock = Color(0xFFE9D5FF);
   static const lockEdge = Color(0xFF7E4BC4);
+  static const wild = Color(0xFFFF9EC4);
+  static const wildEdge = Color(0xFFC95C8C);
 
   static const bronze = Color(0xFFCD8B52);
   static const silver = Color(0xFFC9CEDB);

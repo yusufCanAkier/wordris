@@ -1,8 +1,10 @@
 import '../board.dart';
+import '../cell.dart';
 import '../dictionary.dart';
 import '../level.dart';
 import '../mixer.dart';
 import '../modes/level_game.dart';
+import '../resolver.dart';
 import '../rng.dart';
 
 /// Every run of two or more letters that occurs inside a word: what the bot
@@ -46,8 +48,12 @@ class BotOutcome {
 /// letter where it extends the longest run that occurs inside some word,
 /// preferring low columns. It never uses "continue".
 ///
-/// Told to, it also uses the Mixer: when it notices no scoring move and
-/// the board has two rows or less of room left.
+/// Told to, it also uses the Mixer and the jokers: when it notices no
+/// scoring move and the board has two rows or less of room left. It takes
+/// the free mix first, then a hint, a wild letter and an eraser, and the
+/// mixes that cost an ad last. It looks at a joker with care: the wild
+/// letter goes where it scores most, and the eraser takes the letter whose
+/// going clears most or opens most words.
 class LevelBot {
   LevelBot(this.fragments, {this.notice = 0.4, this.moveCap = 250});
 
@@ -60,16 +66,37 @@ class LevelBot {
   /// Plays [game] to its end. With [mixes] the bot may mix the board that
   /// many times; [onMix] hears of every try, with null for a mix that
   /// would not have helped. [mixCandidates] is for trying another setting
-  /// of [GameConfig.mixCandidates].
+  /// of [GameConfig.mixCandidates]. [hints], [wilds] and [erasers] are the
+  /// jokers it holds; the game lets it use two.
   BotOutcome play(
     LevelGame game,
     SeededRng rng, {
     int mixes = 0,
     int? mixCandidates,
+    int hints = 0,
+    int wilds = 0,
+    int erasers = 0,
     void Function(MixPlan? plan)? onMix,
   }) {
     var mixesLeft = mixes;
+    var hintsLeft = hints;
+    var wildsLeft = wilds;
+    var erasersLeft = erasers;
     int? triedMixAt;
+
+    bool mix() {
+      if (mixesLeft == 0 || triedMixAt == game.moves || !game.canMix) {
+        return false;
+      }
+      triedMixAt = game.moves;
+      final plan = game.planMix(candidates: mixCandidates);
+      onMix?.call(plan);
+      if (plan == null) return false;
+      game.applyMix(plan);
+      mixesLeft--;
+      return true;
+    }
+
     final level = game.level;
     final wantsObstacles = level.hasObstacleGoal;
     LongWordsGoal? longGoal;
@@ -117,18 +144,43 @@ class LevelBot {
         continue;
       }
 
-      if (mixesLeft > 0 &&
-          triedMixAt != game.moves &&
-          board.emptyCount <= 2 * board.width &&
-          game.canMix) {
-        triedMixAt = game.moves;
-        final plan = game.planMix(candidates: mixCandidates);
-        onMix?.call(plan);
-        if (plan != null) {
-          game.applyMix(plan);
-          mixesLeft--;
-          continue;
+      if (board.emptyCount <= 2 * board.width) {
+        if (game.mixCost == MixCost.free && mix()) continue;
+        if (hintsLeft > 0) {
+          final move = game.takeHint();
+          if (move != null) {
+            hintsLeft--;
+            game.drop(move.slot, move.col);
+            continue;
+          }
         }
+        if (wildsLeft > 0 && game.offerWild().isNotEmpty) {
+          final slot = game.tray.length - 1;
+          int? column;
+          var most = 0;
+          for (var col = 0; col < board.width; col++) {
+            final score = game.preview(slot, col)?.score ?? 0;
+            if (score > most) {
+              column = col;
+              most = score;
+            }
+          }
+          if (column != null) {
+            wildsLeft--;
+            game.drop(slot, column);
+            continue;
+          }
+          game.withdrawWild();
+        }
+        if (erasersLeft > 0 && game.canUseJoker) {
+          final cell = _eraserTarget(game);
+          if (cell != null) {
+            erasersLeft--;
+            game.erase(cell);
+            continue;
+          }
+        }
+        if (mix()) continue;
       }
 
       final unnoticed = [
@@ -155,6 +207,41 @@ class LevelBot {
       score: game.score,
       words: game.words.length,
     );
+  }
+
+  /// The letter the eraser should take: the one whose going clears most,
+  /// or else opens most words for the tray; on a board with a row or less
+  /// of room, failing both, the top of the tallest column.
+  Cell? _eraserTarget(LevelGame game) {
+    final board = game.board;
+    Cell? best;
+    var bestValue = 0;
+    Cell? highest;
+    for (final cell in board.occupiedCells) {
+      if (!game.canErase(cell)) continue;
+      if (highest == null || cell.row < highest.row) highest = cell;
+      final after = board.copy()..removeTile(cell);
+      after.applyGravity();
+      var value = 1000 * resolveBoard(after, game.finder, game.language).score;
+      for (final tile in game.tray) {
+        for (var col = 0; col < after.width; col++) {
+          final outcome = previewDrop(
+            after,
+            col,
+            tile,
+            game.finder,
+            game.language,
+          );
+          if (outcome != null && outcome.score > 0) value++;
+        }
+      }
+      if (value > bestValue) {
+        best = cell;
+        bestValue = value;
+      }
+    }
+    if (best != null) return best;
+    return board.emptyCount <= board.width ? highest : null;
   }
 
   double _setupValue(LevelGame game, int slot, int col, bool wantsObstacles) {

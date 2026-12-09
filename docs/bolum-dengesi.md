@@ -314,6 +314,52 @@ olarak kaldı; o hedefin hâlâ üstünde.
   değiştiği durum artar (Türkçe %1 → %7, İngilizce %0,5 → %23): oyuncu yine
   bir hamleyle kalır, ama tepsiden bir harf değişmiş olur.
 
+## Jokerlerin etkisi (9 Aralık 2026)
+
+Aynı 59 zor ve boss bölüm, her dilde 100 oyun, gündelik bot
+(`tool/sim/mixer_stats.dart --jokers`). Bot yardımı yalnızca puan getiren bir
+hamle görmediğinde ve tahtada iki satır ya da daha az yer kaldığında
+kullanır: önce ücretsiz karışım, sonra ipucu, joker harf, silgi, en son
+reklamlı karışım. Joker harfi ve silgiyi en iyi yere koyduğu için sayılar üst
+sınıra yakındır. Kazanç yardımsız geçme oranına göre puandır.
+
+| Yardım | Türkçe | İngilizce | Tasarımın hedefi |
+| --- | --- | --- | --- |
+| Yardımsız | %59,6 | %62,8 | %63 |
+| 2 ipucu | +6,4 | +7,9 | — |
+| 2 silgi | +25,1 | +27,0 | +2 |
+| 2 joker harf | +12,4 | +14,7 | +4 |
+| Ücretsiz Mixer + 2 ipucu | +10,6 | +14,9 | +9 |
+| Ücretsiz Mixer + 2 silgi | +23,9 | +26,9 | +9 |
+| Ücretsiz Mixer + 2 joker harf | +13,6 | +17,6 | +9 |
+| 3 Mixer + 2 silgi | +26,9 | +28,9 | +15 |
+| 3 Mixer + 2 joker harf | +21,4 | +23,7 | +15 |
+
+Silgi ve joker harf hedefin çok üstündeydi. Silgi en güçlüsüydü: harf
+silinince üstündekiler düşüyor ve yeni kelimeler zincirlenebiliyordu.
+
+**Ayar (9 Aralık 2026).** Silgi artık yalnızca bir sütunun en üstteki harfini
+siler (hiçbir harf düşmez, kelime patlamaz, yalnızca yer açılır) ve bir oyunda
+en çok 1 joker harf kullanılır (`GameConfig.wildsPerGame`). İngilizce'de
+reklamlı Mixer hakkı 1'e indi. Aynı ölçüm, yeniden (önceki sayı → yeni sayı):
+
+| Yardım | Türkçe | İngilizce | Tasarımın hedefi |
+| --- | --- | --- | --- |
+| 2 ipucu | +6,4 → +6,4 | +7,9 → +7,9 | — |
+| 2 silgi | +25,1 → +12,2 | +27,0 → +14,9 | +2 |
+| Joker harf (artık en çok 1) | +12,4 → +9,1 | +14,7 → +10,0 | +4 (2 joker harf) |
+| Ücretsiz Mixer + 2 ipucu | +10,6 → +10,6 | +14,9 → +14,9 | +9 |
+| Ücretsiz Mixer + 2 silgi | +23,9 → +14,0 | +26,9 → +18,1 | +9 |
+| Ücretsiz Mixer + joker harf | +13,6 → +10,2 | +17,6 → +14,6 | +9 |
+| Bütün Mixer hakları + 2 silgi | +26,9 → +20,1 | +28,9 → +21,7 | +15 |
+| Bütün Mixer hakları + joker harf | +21,4 → +18,5 | +23,7 → +18,9 | +15 |
+
+Etki yarı yarıya düştü ama hâlâ hedefin üstünde, en çok silgide. Bot silgiyi
+tahta neredeyse dolduğunda yer açmak için kullanıyor; hedefe inmek için kalan
+ayarlar: silginin yalnızca bir kez kullanılabilmesi ya da oyun başına toplam
+joker sınırının 2'den 1'e inmesi. Bot yardımı en iyi anda kullandığı için
+sayılar üst sınıra yakındır; gerçek oyuncu verisiyle yeniden bakılmalı.
+
 ## Bilinen sınırlar
 
 - Bot bir insan değil: ileriye dönük plan yapmaz, engel bölümlerinde gezinir.

@@ -71,5 +71,26 @@
       "TUHPB",
       "LMILA"
     ]
+  },
+  "wild": {
+    "layout": [
+      "CA....",
+      "IUSYOI",
+      "AGBMMU",
+      "REIPLB",
+      "RUABRS"
+    ],
+    "tray": [
+      "E",
+      "S",
+      "L"
+    ],
+    "moves": [
+      {
+        "letter": "*",
+        "column": 2,
+        "word": "CAN"
+      }
+    ]
   }
 }

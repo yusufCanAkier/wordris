@@ -7,6 +7,7 @@ import '../services/app_services.dart';
 import '../services/level_repository.dart';
 import '../theme.dart';
 import 'bonus_screen.dart';
+import 'joker_bar.dart';
 import 'level_screen.dart';
 import 'play_widgets.dart';
 
@@ -188,6 +189,17 @@ class _MapScreenState extends State<MapScreen> {
                         ),
                       ),
                       const SizedBox(width: 16),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      JokerStockRow(jokers: widget.services.jokers),
+                      const SizedBox(height: 2),
+                      JokerCounters(jokers: widget.services.jokers),
                     ],
                   ),
                 ),
@@ -527,7 +539,7 @@ class _LevelSheet extends StatelessWidget {
     TileKind.ice => 'buzlu harf',
     TileKind.ice2 => 'çift katlı buz',
     TileKind.lock => 'kilitli harf',
-    TileKind.letter => 'harf',
+    TileKind.letter || TileKind.wild => 'harf',
   };
 
   @override
@@ -617,7 +629,9 @@ class _LevelSheet extends StatelessWidget {
                         '2 yıldız: ${thresholds.two} hamle'
                         '${record == null || record.bestMoves == 0 ? '' : ' · en iyin: ${record.bestMoves}'}',
                   ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 4),
+                JokerShelf(services: services),
+                const SizedBox(height: 12),
                 FilledButton(
                   key: const ValueKey('start-level'),
                   style: FilledButton.styleFrom(minimumSize: const Size(0, 52)),

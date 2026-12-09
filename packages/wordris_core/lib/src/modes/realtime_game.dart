@@ -4,6 +4,7 @@ import '../board.dart';
 import '../cell.dart';
 import '../config.dart';
 import '../events.dart';
+import '../resolver.dart';
 import '../rules.dart';
 import '../tile.dart';
 import 'game_session.dart';
@@ -128,6 +129,62 @@ class RealtimeGame extends GameSession {
 
   @override
   void replaceInHand(int index, Tile tile) => _upcoming[index] = tile;
+
+  /// The wild letter joker: the falling letter becomes a wild letter; the
+  /// letter it was is gone. Empty when no joker may be used or the falling
+  /// letter is wild already.
+  List<GameEvent> turnPieceWild() {
+    final piece = _piece;
+    if (piece == null || !canUseWild || piece.tile.isWild) return const [];
+    final wild = newTile('', TileKind.wild);
+    _piece = FallingPiece(wild, piece.col, piece.row);
+    countWild();
+    return [PieceTurnedWild(piece.tile, wild)];
+  }
+
+  /// The columns the falling letter can still be steered into.
+  List<int> get reachableColumns {
+    final piece = _piece;
+    if (piece == null) return const [];
+    var from = piece.col;
+    while (from > 0 && board.isEmptyAt(Cell(from - 1, piece.row))) {
+      from--;
+    }
+    var to = piece.col;
+    while (to < board.width - 1 && board.isEmptyAt(Cell(to + 1, piece.row))) {
+      to++;
+    }
+    return [for (var col = from; col <= to; col++) col];
+  }
+
+  /// The hint joker: the column, of those the falling letter can reach,
+  /// where it makes the longest word (the one that scores most on a tie).
+  /// Null, and nothing is used, when no joker may be used or the letter
+  /// makes no word anywhere.
+  int? takeHint() {
+    final piece = _piece;
+    if (piece == null || !canUseJoker) return null;
+    int? best;
+    var bestLength = 0;
+    var bestScore = 0;
+    for (final col in reachableColumns) {
+      final outcome = previewDrop(board, col, piece.tile, finder, language);
+      if (outcome == null || outcome.chains == 0) continue;
+      var longest = 0;
+      for (final word in outcome.words) {
+        if (word.length > longest) longest = word.length;
+      }
+      if (best == null ||
+          longest > bestLength ||
+          (longest == bestLength && outcome.score > bestScore)) {
+        best = col;
+        bestLength = longest;
+        bestScore = outcome.score;
+      }
+    }
+    if (best != null) countJoker();
+    return best;
+  }
 
   /// Moves the piece one column left (-1) or right (+1). Returns false when a
   /// wall or a tile is in the way.

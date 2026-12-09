@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:wordris_core/wordris_core.dart';
 
@@ -8,6 +10,7 @@ import '../services/app_services.dart';
 import '../services/rewarded_ads.dart';
 import '../theme.dart';
 import '../tutorial.dart';
+import 'joker_bar.dart';
 import 'mixer_button.dart';
 import 'play_widgets.dart';
 
@@ -61,7 +64,8 @@ class LevelScreen extends StatefulWidget {
   State<LevelScreen> createState() => LevelScreenState();
 }
 
-class LevelScreenState extends State<LevelScreen> with MixerHost<LevelScreen> {
+class LevelScreenState extends State<LevelScreen>
+    with MixerHost<LevelScreen>, JokerHost<LevelScreen> {
   late LevelSpec _level = widget.level;
   late LevelScript? _script = widget.script;
   late TurnBasedView view;
@@ -72,6 +76,33 @@ class LevelScreenState extends State<LevelScreen> with MixerHost<LevelScreen> {
   bool _lessonRead = false;
   bool _loadingNext = false;
   bool _watchingAd = false;
+
+  /// Which attempt at the level this is, from 1.
+  int _attempt = 1;
+
+  /// The jokers this attempt earned, for the card of the win.
+  List<JokerGrant> _earned = const [];
+  bool _longWordBooked = false;
+
+  /// True when this visit brought the gift of the level's joker lesson.
+  bool _gifted = false;
+
+  /// True while the level waits for its joker to be used: the board takes
+  /// no letters until then.
+  bool _jokerLessonWaits = false;
+
+  /// True once the joker lesson has had its turn in this attempt.
+  bool _jokerLessonTried = false;
+
+  /// The joker whose "that is how it works" card is on screen, and the
+  /// move count it came up at.
+  JokerKind? _afterJoker;
+  int _afterJokerMoves = 0;
+
+  /// True for a moment after a hint found no word: the Mixer is the way
+  /// out, so its button draws the eye.
+  bool _mixerBeckons = false;
+  Timer? _mixerBeckonTimer;
 
   AppServices get _services => widget.services;
   ProgressStore get _progress => _services.progress;
@@ -91,7 +122,99 @@ class LevelScreenState extends State<LevelScreen> with MixerHost<LevelScreen> {
 
   // A guided move comes before anything else.
   @override
-  bool get mixerBlocked => _watchingAd || view.guidePhase != null;
+  bool get mixerBlocked =>
+      _watchingAd ||
+      jokerBusy ||
+      jokersOpen ||
+      view.erasing ||
+      _jokerLessonWaits ||
+      view.guidePhase != null;
+
+  @override
+  AppServices get jokerServices => _services;
+
+  @override
+  PrototypeGame get jokerView => view;
+
+  @override
+  String get jokerMode => 'level';
+
+  @override
+  Map<String, Object?> get jokerDetails => {'level': _level.id};
+
+  // A lesson that waits for a joker lets the jokers through; any other
+  // lesson comes first.
+  @override
+  bool get jokerBlocked =>
+      _watchingAd ||
+      mixerBusy ||
+      view.mixing ||
+      (!_jokerLessonWaits && (view.inputLocked || view.guidePhase != null));
+
+  @override
+  bool get wildOnOffer => game.offeredWild != null;
+
+  @override
+  bool useHint() => view.showHint();
+
+  @override
+  bool toggleWild() {
+    if (!view.toggleWild()) return false;
+    // The lesson of the wild letter goes on with dropping it.
+    if (_jokerLessonWaits && _lessonJoker == JokerKind.wild && wildOnOffer) {
+      _jokerLessonWaits = false;
+      view.inputLocked = false;
+    }
+    return true;
+  }
+
+  @override
+  void onHintFoundNothing() {
+    _endJokerLesson();
+    _mixerBeckonTimer?.cancel();
+    setState(() => _mixerBeckons = true);
+    _mixerBeckonTimer = Timer(const Duration(seconds: 4), () {
+      if (mounted) setState(() => _mixerBeckons = false);
+    });
+  }
+
+  @override
+  void onJokerUsed(JokerKind kind) {
+    if (kind != _lessonJoker || _services.jokerLessonsDone.contains(kind)) {
+      return;
+    }
+    _services.jokerLessonsDone.add(kind);
+    _endJokerLesson();
+    if (LevelLessons.afterJoker.containsKey(kind)) {
+      _afterJoker = kind;
+      _afterJokerMoves = game.moves;
+    }
+  }
+
+  void _endJokerLesson() {
+    if (!_jokerLessonWaits) return;
+    _jokerLessonWaits = false;
+    view.inputLocked = false;
+  }
+
+  /// The joker this level teaches, or null.
+  JokerKind? get _lessonJoker => LevelLessons.joker[_level.script];
+
+  /// True when the level's joker lesson is still to be played: it has not
+  /// been, and there is a joker of that kind to play it with.
+  bool get _jokerLessonDue {
+    final kind = _lessonJoker;
+    return kind != null &&
+        !_jokerLessonTried &&
+        !_services.jokerLessonsDone.contains(kind) &&
+        _services.jokers.stock(kind) > 0;
+  }
+
+  void _startJokerLesson() {
+    _jokerLessonTried = true;
+    _jokerLessonWaits = true;
+    view.inputLocked = true;
+  }
 
   /// The level that teaches the Mixer opens on a board with no move in
   /// it and waits for the first mix.
@@ -99,7 +222,10 @@ class LevelScreenState extends State<LevelScreen> with MixerHost<LevelScreen> {
       _level.script == 'mixer' && (_script?.mixed.isNotEmpty ?? false);
 
   @override
-  void onMixed() => view.inputLocked = false;
+  void onMixed() {
+    view.inputLocked = false;
+    _mixerBeckons = false;
+  }
 
   // A mix that cannot help must not leave the level waiting for one.
   @override
@@ -115,6 +241,7 @@ class LevelScreenState extends State<LevelScreen> with MixerHost<LevelScreen> {
 
   @override
   void dispose() {
+    _mixerBeckonTimer?.cancel();
     view.revision.removeListener(_onGameChanged);
     super.dispose();
   }
@@ -124,8 +251,30 @@ class LevelScreenState extends State<LevelScreen> with MixerHost<LevelScreen> {
   void _start() {
     final level = _level;
     final script = _script;
-    final attempt = _progress.startAttempt(level.id);
+    final attempt = _attempt = _progress.startAttempt(level.id);
     final scriptName = level.script;
+    final lessonJoker = _lessonJoker;
+    if (lessonJoker != null) {
+      final gift = _services.jokers.giveLessonGift(lessonJoker);
+      if (gift != null) {
+        _gifted = true;
+        _services.analytics.log('joker_earned', {
+          'type': gift.earned.name,
+          'source': gift.source.name,
+          'overflow': gift.given != gift.earned,
+        });
+      }
+    }
+    _jokerLessonTried = false;
+    _jokerLessonWaits = false;
+    _afterJoker = null;
+    _mixerBeckons = false;
+    // The guided drop of the wild letter is only for its lesson.
+    final guided =
+        script != null &&
+        scriptName != null &&
+        script.moves.isNotEmpty &&
+        (lessonJoker == null || _jokerLessonDue);
     view = TurnBasedView(
       LevelGame(
         level: level,
@@ -136,13 +285,17 @@ class LevelScreenState extends State<LevelScreen> with MixerHost<LevelScreen> {
         assistBonus: GameConfig.ddaFor(_progress.consecutiveLosses(level.id)),
       ),
       feedback: _services.feedback,
-      tutorial: script != null && scriptName != null && script.moves.isNotEmpty
-          ? Tutorial.fromScript(script, scriptName)
-          : null,
+      tutorial: guided ? Tutorial.fromScript(script, scriptName) : null,
       guide: level.guide,
     )..revision.addListener(_onGameChanged);
     view.inputLocked = _teachesMixer;
+    attachJokers();
+    // The eraser and the wild letter are taught on the first move; the
+    // hint once the level is under way.
+    if (lessonJoker != JokerKind.hint && _jokerLessonDue) _startJokerLesson();
     _outcome = null;
+    _earned = const [];
+    _longWordBooked = false;
     _lossBooked = false;
     _services.analytics.log('level_start', {
       'level': level.id,
@@ -156,13 +309,46 @@ class LevelScreenState extends State<LevelScreen> with MixerHost<LevelScreen> {
     setState(_start);
   }
 
+  /// Books the long word of this attempt towards a wild letter, once.
+  List<JokerGrant> _bookLongWord() {
+    if (_longWordBooked || !game.earnedLongWord) return const [];
+    _longWordBooked = true;
+    final grant = _services.jokers.longWordMade();
+    return [?grant];
+  }
+
   /// Books the result once the last animation of the game has played.
   void _onGameChanged() {
-    if (!view.finished) return;
+    if (!view.finished) {
+      // The hint is taught on the third move.
+      if (_lessonJoker == JokerKind.hint &&
+          _jokerLessonDue &&
+          !view.busy &&
+          game.moves >= 2 &&
+          game.canUseJoker) {
+        _startJokerLesson();
+      }
+      if (_afterJoker != null && game.moves > _afterJokerMoves) {
+        _afterJoker = null;
+      }
+      return;
+    }
     final level = _level;
     if (view.won) {
       if (_outcome != null) return;
       final stars = game.stars ?? 1;
+      final firstCompletion = _progress.level(level.id) == null;
+      _earned = [
+        ..._services.jokers.levelWon(
+          level.id,
+          stars: stars,
+          firstCompletion: firstCompletion,
+          firstTry: _attempt == 1 && !game.continued,
+          usedJoker: game.jokersUsed > 0,
+        ),
+        ..._bookLongWord(),
+      ];
+      reportJokerGrants(context, _services, _earned);
       _outcome = _progress.completeLevel(
         level.id,
         stars: stars,
@@ -175,9 +361,14 @@ class LevelScreenState extends State<LevelScreen> with MixerHost<LevelScreen> {
         'stars': stars,
         'moves': game.moves,
         'continued': game.continued,
+        'jokers': game.jokersUsed,
       });
     } else if (!_lossBooked) {
       _lossBooked = true;
+      _services.jokers.levelLost(
+        alreadyPassed: _progress.level(level.id) != null,
+      );
+      reportJokerGrants(context, _services, _bookLongWord());
       _progress.recordLoss(level.id);
       _services.analytics.log('level_lost', {
         'level': level.id,
@@ -269,15 +460,76 @@ class LevelScreenState extends State<LevelScreen> with MixerHost<LevelScreen> {
               onPressed: useMixer,
               width: view.mixerSize,
               height: view.mixerSize,
-              beckon: view.inputLocked && mixerEnabled,
+              beckon:
+                  mixerEnabled &&
+                  (_mixerBeckons || (view.inputLocked && _teachesMixer)),
             ),
           ),
-        if (view.guidePhase != null)
+        if (jokersOpen)
+          Positioned.fill(
+            child: GestureDetector(
+              key: const ValueKey('joker-scrim'),
+              behavior: HitTestBehavior.opaque,
+              onTap: closeJokers,
+            ),
+          ),
+        if (view.jokerSpot case final spot? when !view.finished)
+          Positioned(
+            left: spot.x - view.mixerSize / 2,
+            top: spot.y - view.mixerSize / 2,
+            child: jokerToggle(
+              size: view.mixerSize,
+              beckon: _jokerLessonWaits && !view.erasing,
+            ),
+          ),
+        if (view.jokerSpot case final spot? when jokersOpen)
+          Positioned(
+            left: spot.x + view.mixerSize / 2 + 6,
+            top: spot.y - view.mixerSize / 2 - JokerHost.drawerHeadroom,
+            child: jokerDrawer(
+              size: view.mixerSize,
+              beckon: _jokerLessonWaits ? _lessonJoker : null,
+            ),
+          ),
+        if (view.erasing)
+          NoteCard(
+            key: const ValueKey('eraser-pick'),
+            text: 'Silmek istediğin en üstteki harfe dokun.',
+            actions: [
+              TextButton(
+                key: const ValueKey('eraser-cancel'),
+                style: TextButton.styleFrom(minimumSize: const Size(72, 48)),
+                onPressed: view.stopErasing,
+                child: const Text('Vazgeç'),
+              ),
+            ],
+          )
+        else if (_jokerLessonWaits)
+          NoteCard(
+            key: const ValueKey('joker-lesson'),
+            text:
+                '${_gifted ? 'Hediye: 1 ${jokerName(_lessonJoker!)}. ' : ''}'
+                '${LevelLessons.beforeJoker[_lessonJoker]}',
+          )
+        else if (view.guidePhase != null)
           _GuidedMoveCard(view: view, onContinue: _continueTutorial)
         else if (view.inputLocked)
           const NoteCard(
             key: ValueKey('mixer-lesson'),
             text: LevelLessons.beforeMix,
+          )
+        else if (_afterJoker case final kind?)
+          NoteCard(
+            key: const ValueKey('joker-after'),
+            text: LevelLessons.afterJoker[kind]!,
+            actions: [
+              FilledButton(
+                key: const ValueKey('lesson-read'),
+                style: FilledButton.styleFrom(minimumSize: const Size(96, 48)),
+                onPressed: () => setState(() => _afterJoker = null),
+                child: const Text('Tamam'),
+              ),
+            ],
           )
         else if (_lesson case final lesson?)
           NoteCard(
@@ -304,6 +556,7 @@ class LevelScreenState extends State<LevelScreen> with MixerHost<LevelScreen> {
             level: _level,
             game: game,
             outcome: _outcome,
+            earned: _earned,
             loadingNext: _loadingNext,
             onNext: _next,
             onReplay: _restart,
@@ -332,6 +585,9 @@ class LevelScreenState extends State<LevelScreen> with MixerHost<LevelScreen> {
     'Tahta tamamen dolarsa bölüm kaybedilir.',
     'Karıştır düğmesi tahtadaki harflerin yerini değiştirir; hamle saymaz. '
         'Her denemede bir kez ücretsizdir.',
+    'Jokerler: ipucu kurulabilecek bir kelimeyi gösterir, silgi bir harfi '
+        'siler, joker harf her harfin yerine geçer. Bir denemede en çok '
+        '${GameConfig.jokersPerGame} joker kullanılır.',
     if (level.obstacleCount > 0)
       'Taş ve buz, yanındaki bir harf patlayınca kırılır. Kilitli harf, '
           'içinde olduğu kelimeyle birlikte gider.',
@@ -598,7 +854,10 @@ class _GuidedMoveCard extends StatelessWidget {
     if (step == null || phase == null) return const SizedBox.shrink();
     final steps = view.tutorial!.steps;
     final text = switch (phase) {
-      GuidePhase.pickLetter => 'Alttaki parlayan ${step.letter} harfine dokun.',
+      GuidePhase.pickLetter =>
+        step.letter == Tile.wildMark
+            ? 'Alttaki parlayan joker harfe dokun.'
+            : 'Alttaki parlayan ${step.letter} harfine dokun.',
       GuidePhase.pickColumn =>
         'Şimdi parlayan sütuna dokun. Harfi sürükleyip de bırakabilirsin.',
       GuidePhase.watching => '${step.word}!',
@@ -628,6 +887,7 @@ class _WinCard extends StatelessWidget {
     required this.level,
     required this.game,
     required this.outcome,
+    required this.earned,
     required this.loadingNext,
     required this.onNext,
     required this.onReplay,
@@ -636,6 +896,9 @@ class _WinCard extends StatelessWidget {
   final LevelSpec level;
   final LevelGame game;
   final LevelOutcome? outcome;
+
+  /// The jokers the win earned.
+  final List<JokerGrant> earned;
   final bool loadingNext;
   final VoidCallback onNext;
   final VoidCallback onReplay;
@@ -670,6 +933,14 @@ class _WinCard extends StatelessWidget {
             key: ValueKey('bonus-unlocked'),
             icon: Icons.card_giftcard_rounded,
             text: 'Haritada bonus bölüm açıldı',
+          ),
+        for (final grant in earned)
+          UnlockNote(
+            key: ValueKey('joker-earned-${grant.source.name}'),
+            icon: grant.given == null
+                ? Icons.inventory_2_rounded
+                : jokerIcon(grant.given!),
+            text: grantText(grant),
           ),
         const SizedBox(height: 6),
         CardButton(

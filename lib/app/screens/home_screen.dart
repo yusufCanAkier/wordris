@@ -8,6 +8,7 @@ import '../services/app_services.dart';
 import '../theme.dart';
 import 'bonus_screen.dart';
 import 'endless_screen.dart';
+import 'joker_bar.dart';
 import 'level_screen.dart';
 import 'map_screen.dart';
 
@@ -34,6 +35,9 @@ class _HomeScreenState extends State<HomeScreen> {
   late Language _language = widget.launchOptions.language ?? Language.turkish;
   _Opening? _opening;
 
+  /// The day's gift, when this visit was the one that brought it.
+  DailyGift? _gift;
+
   AppServices get _services => widget.services;
   ProgressStore get _progress => _services.progress;
 
@@ -57,6 +61,19 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     final level = options.level;
     if (level != null) _progress.unlockThrough(level);
+    final jokers = options.jokers;
+    if (jokers != null) _services.jokers.fill(jokers);
+    _gift = _services.jokers.claimDailyGift(_services.today);
+    final gift = _gift;
+    if (gift != null) {
+      for (final grant in gift.grants) {
+        _services.analytics.log('joker_earned', {
+          'type': grant.earned.name,
+          'source': grant.source.name,
+          'overflow': grant.given != grant.earned,
+        });
+      }
+    }
     if (level == null && options.mode == null) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (level != null) {
@@ -213,6 +230,10 @@ class _HomeScreenState extends State<HomeScreen> {
                         ],
                       ),
                     ),
+                    if (_gift case final gift?) ...[
+                      const SizedBox(height: 12),
+                      _GiftNote(gift: gift),
+                    ],
                     const SizedBox(height: 20),
                     const _SectionLabel('KELİME DİLİ'),
                     const SizedBox(height: 8),
@@ -312,6 +333,52 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Says what the day's gift was.
+class _GiftNote extends StatelessWidget {
+  const _GiftNote({required this.gift});
+
+  final DailyGift gift;
+
+  @override
+  Widget build(BuildContext context) {
+    final given = [
+      for (final grant in gift.grants)
+        if (grant.given case final kind?) '1 ${jokerName(kind)}',
+    ];
+    return Container(
+      key: const ValueKey('daily-gift'),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: WordrisColors.panel,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          const Icon(
+            Icons.card_giftcard_rounded,
+            size: 20,
+            color: WordrisColors.wild,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              given.isEmpty
+                  ? 'Günlük hediye · ${gift.cycleDay}. gün: joker stoğu dolu'
+                  : 'Günlük hediye · ${gift.cycleDay}. gün: '
+                        '${given.join(' ve ')}',
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: WordrisColors.textPrimary,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

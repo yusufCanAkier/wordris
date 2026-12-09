@@ -57,6 +57,76 @@ class TurnBasedView extends PrototypeGame {
   /// True while a suggested move is on screen.
   bool get isSuggesting => _suggested != null;
 
+  /// The move the hint joker is showing, and the seconds it still has.
+  SuggestedMove? _hint;
+  double _hintLeft = 0;
+
+  /// The move a hint is pointing out, while it is on screen.
+  SuggestedMove? get hint => _hint;
+
+  /// The hint joker: points out a move that makes a word, until the player
+  /// moves or [GameConfig.hintSeconds] have passed. False, and nothing is
+  /// used, when there is no such move.
+  bool showHint() {
+    if (busy || session.isOver) return false;
+    final move = game.takeHint();
+    if (move == null) return false;
+    _hint = move;
+    _hintLeft = GameConfig.hintSeconds;
+    _suggested = null;
+    selectedSlot = move.slot;
+    feedback.play(SoundKind.select);
+    _styleTray();
+    onJokerUsed?.call(JokerKind.hint);
+    notify();
+    return true;
+  }
+
+  void _clearHint() {
+    if (_hint == null) return;
+    _hint = null;
+    _styleTray();
+    notify();
+  }
+
+  /// The wild letter joker: puts a wild letter in the tray, selected, or
+  /// takes the one that is there back. True when the tray changed.
+  bool toggleWild() {
+    if (busy || session.isOver) return false;
+    final offered = game.offeredWild;
+    if (offered != null) {
+      if (game.withdrawWild().isEmpty) return false;
+      board.release(offered)?.pop(Pace.burst);
+      if (selectedSlot >= game.tray.length) selectedSlot = 0;
+    } else {
+      final events = game.offerWild();
+      if (events.isEmpty) return false;
+      final slot = (events.single as WildOffered).slot;
+      board.addTile(game.tray[slot], slotCenter(slot)).appear();
+      selectedSlot = slot;
+      // A lesson that waited for the wild letter goes on to its column.
+      if (guidePhase == GuidePhase.pickLetter && slot == _guideSlot) {
+        guidePhase = GuidePhase.pickColumn;
+      }
+    }
+    _clearHint();
+    _settleTray();
+    feedback.play(SoundKind.select);
+    _styleTray();
+    notify();
+    return true;
+  }
+
+  /// Slides the tray letters to their slots, after one came or went.
+  void _settleTray() {
+    for (var slot = 0; slot < game.tray.length; slot++) {
+      board
+          .tileFor(game.tray[slot])
+          ?.moveTo(slotCenter(slot), duration: 0.12, curve: Curves.easeOut);
+    }
+    _shownTray = [...game.tray];
+  }
+
   /// The tray tiles that have a component; the tray is replaced as a whole
   /// after a "continue".
   List<Tile> _shownTray = const [];
@@ -94,30 +164,47 @@ class TurnBasedView extends PrototypeGame {
   /// something else to be done first.
   bool inputLocked = false;
 
-  /// Side of the square kept free at the right of the tray for the Mixer
-  /// button, which the screen lays over the canvas.
+  /// Side of the squares kept free at the ends of the tray row for the
+  /// joker button (left) and the Mixer button (right), which the screen
+  /// lays over the canvas.
   double get mixerSize => (board.cell * 0.95).clamp(48.0, 64.0);
+
+  /// How far the tray row reaches past the grid on either side: a narrow
+  /// board leaves the canvas room there.
+  double get _rowOverhang => math.max(0, toCanvas(Vector2.zero()).x - 8);
 
   /// Centre of the Mixer button in canvas coordinates; null until the
   /// board has been laid out.
   Vector2? get mixerSpot => laidOut
       ? toCanvas(
-          Vector2(board.size.x - mixerSize / 2, board.size.y + board.cell),
+          Vector2(
+            board.size.x + _rowOverhang - mixerSize / 2,
+            board.size.y + board.cell,
+          ),
+        )
+      : null;
+
+  /// Centre of the joker button in canvas coordinates; null until the
+  /// board has been laid out.
+  Vector2? get jokerSpot => laidOut
+      ? toCanvas(
+          Vector2(mixerSize / 2 - _rowOverhang, board.size.y + board.cell),
         )
       : null;
 
   /// Centre of tray slot [index], below the grid. The tray sits in the
-  /// middle of the room the Mixer button leaves, drawn closer together
-  /// when that room is tight.
+  /// middle of the room the two buttons leave, drawn closer together when
+  /// that room is tight.
   Vector2 slotCenter(int index) {
-    final room = board.size.x - mixerSize - board.cell * 0.1;
+    final room =
+        board.size.x + 2 * _rowOverhang - 2 * mixerSize - board.cell * 0.2;
     final count = game.tray.length;
     final spacing = count < 2
         ? 0.0
         : math.min(board.cell * 1.4, (room - board.cell) / (count - 1));
     final middle = (count - 1) / 2;
     return Vector2(
-      room / 2 + (index - middle) * spacing,
+      board.size.x / 2 + (index - middle) * spacing,
       board.size.y + board.cell * 1.0,
     );
   }
@@ -125,7 +212,11 @@ class TurnBasedView extends PrototypeGame {
   int? get _guideSlot {
     final step = guideStep;
     if (step == null) return null;
-    final slot = game.tray.indexWhere((tile) => tile.letter == step.letter);
+    final slot = game.tray.indexWhere(
+      (tile) => step.letter == Tile.wildMark
+          ? tile.isWild
+          : tile.isFree && tile.letter == step.letter,
+    );
     return slot < 0 ? null : slot;
   }
 
@@ -143,9 +234,15 @@ class TurnBasedView extends PrototypeGame {
   @override
   void update(double dt) {
     super.update(dt);
+    if (_hint != null) {
+      _hintLeft -= dt;
+      if (_hintLeft <= 0) _clearHint();
+    }
     if (guide == GuideLevel.none ||
         guidePhase != null ||
         _suggested != null ||
+        _hint != null ||
+        erasing ||
         inputLocked ||
         busy ||
         session.isOver) {
@@ -174,8 +271,18 @@ class TurnBasedView extends PrototypeGame {
     notify();
   }
 
-  /// The first levels show where the selected letter would complete a word.
+  /// The first levels show where the selected letter would complete a word;
+  /// a hint shows the word it is about.
   void _showCompletions() {
+    final hint = _hint;
+    if (hint != null) {
+      final row = session.board.landingRow(hint.col);
+      board.hintCells = {
+        if (row != null && hint.words.isNotEmpty)
+          Cell(hint.col, row): hint.words.first,
+      };
+      return;
+    }
     if (guide != GuideLevel.full ||
         guidePhase != null ||
         busy ||
@@ -197,12 +304,13 @@ class TurnBasedView extends PrototypeGame {
     // player is not left waiting for it.
     if (guideStep != null &&
         _guideSlot == null &&
+        !inputLocked &&
         guidePhase != GuidePhase.watching &&
         guidePhase != GuidePhase.lesson) {
       guidePhase = null;
     }
     final guideSlot = _guideSlot;
-    final suggested = _suggested;
+    final suggested = _hint ?? _suggested;
     for (var slot = 0; slot < game.tray.length; slot++) {
       final tile = board.tileFor(game.tray[slot]);
       if (tile == null) continue;
@@ -282,6 +390,10 @@ class TurnBasedView extends PrototypeGame {
 
   @override
   void pointerDown(Vector2 canvasPoint) {
+    if (erasing) {
+      eraseAt(canvasPoint);
+      return;
+    }
     if (session.isOver || inputLocked || mixing) return;
     _playerActed();
     final point = toBoard(canvasPoint);
@@ -406,12 +518,18 @@ class TurnBasedView extends PrototypeGame {
 
     markInteracted();
     _playerActed();
+    _hint = null;
     if (guidePhase != null) guidePhase = GuidePhase.watching;
     board.hintCells = const {};
     play(events);
-    // After a "continue" the whole tray is new; that is shown when its turn
-    // comes in the animation.
-    if (!events.any((event) => event is TrayDealt)) {
+    if (placed.isWild) {
+      // The wild letter was an extra one: the tray closes up again.
+      if (selectedSlot >= game.tray.length) selectedSlot = 0;
+      _settleTray();
+      onJokerUsed?.call(JokerKind.wild);
+    } else if (!events.any((event) => event is TrayDealt)) {
+      // After a "continue" the whole tray is new; that is shown when its
+      // turn comes in the animation.
       board.addTile(game.tray[slot], slotCenter(slot)).appear();
       _shownTray = [...game.tray];
     }
@@ -444,6 +562,7 @@ class TurnBasedView extends PrototypeGame {
   @override
   void onMixStarted() {
     _playerActed();
+    _hint = null;
     board.hintCells = const {};
   }
 

@@ -39,6 +39,10 @@ class TileComponent extends PositionComponent {
 
   TileLook look = TileLook.normal;
 
+  /// The letter a wild letter stands for in the word it is clearing with;
+  /// drawn in place of its star.
+  String? standsFor;
+
   /// Resting size relative to a cell; animations scale around it.
   double baseScale = 1;
 
@@ -253,6 +257,7 @@ class TileComponent extends PositionComponent {
         TileKind.ice ||
         TileKind.ice2 => (WordrisColors.ice, WordrisColors.iceEdge),
         TileKind.lock => (WordrisColors.lock, WordrisColors.lockEdge),
+        TileKind.wild => (WordrisColors.wild, WordrisColors.wildEdge),
         _ => (WordrisColors.tile, WordrisColors.tileEdge),
       },
       TileLook.selected => (WordrisColors.selected, WordrisColors.selectedEdge),
@@ -280,12 +285,16 @@ class TileComponent extends PositionComponent {
       Paint()..color = face,
     );
 
-    _letterPaint.render(
-      canvas,
-      tile.letter,
-      Vector2(top.center.dx, top.center.dy),
-      anchor: Anchor.center,
-    );
+    if (kind == TileKind.wild && standsFor == null) {
+      _renderStar(canvas, top);
+    } else {
+      _letterPaint.render(
+        canvas,
+        standsFor ?? tile.letter,
+        Vector2(top.center.dx, top.center.dy),
+        anchor: Anchor.center,
+      );
+    }
     _scorePaint.render(
       canvas,
       '$letterScore',
@@ -300,9 +309,29 @@ class TileComponent extends PositionComponent {
         _renderFrost(canvas, top, radius, layers: 2);
       case TileKind.lock:
         _renderPadlock(canvas, top);
-      case TileKind.letter || TileKind.stone:
+      case TileKind.letter || TileKind.stone || TileKind.wild:
         break;
     }
+  }
+
+  /// The face of a wild letter: a star where the letter would be.
+  void _renderStar(Canvas canvas, Rect top) {
+    final center = top.center;
+    final outer = _cell * 0.27;
+    final inner = outer * 0.45;
+    final path = Path();
+    for (var point = 0; point < 10; point++) {
+      final reach = point.isEven ? outer : inner;
+      final turn = -math.pi / 2 + point * math.pi / 5;
+      final x = center.dx + reach * math.cos(turn);
+      final y = center.dy + reach * math.sin(turn);
+      if (point == 0) {
+        path.moveTo(x, y);
+      } else {
+        path.lineTo(x, y);
+      }
+    }
+    canvas.drawPath(path..close(), Paint()..color = WordrisColors.tileText);
   }
 
   void _renderStone(Canvas canvas, Rect body, Rect top, Radius radius) {

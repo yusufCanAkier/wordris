@@ -124,11 +124,11 @@ class MixPlanner {
   final List<Cell> cells;
   late final List<String> _letters;
 
-  /// The cells whose letters a mix hands out again: plain letters only.
-  /// Stones, ice and locked letters stay as they are.
+  /// The cells whose letters a mix hands out again: plain letters and wild
+  /// letters. Stones, ice and locked letters stay as they are.
   static List<Cell> freeCells(Board board) => [
     for (final cell in board.occupiedCells)
-      if (board.tileAt(cell)!.kind == TileKind.letter) cell,
+      if (board.tileAt(cell)!.isFree) cell,
   ];
 
   /// False when there is too little to mix: fewer than
@@ -139,7 +139,7 @@ class MixPlanner {
     var differ = false;
     for (final cell in board.occupiedCells) {
       final tile = board.tileAt(cell)!;
-      if (tile.kind != TileKind.letter) continue;
+      if (!tile.isFree) continue;
       count++;
       first ??= tile.letter;
       if (tile.letter != first) differ = true;
@@ -250,7 +250,12 @@ class MixPlanner {
   Board _place(List<String> letters) {
     final arranged = board.copy();
     for (var i = 0; i < cells.length; i++) {
-      arranged.setTile(cells[i], Tile(-1, letters[i]));
+      arranged.setTile(
+        cells[i],
+        letters[i] == Tile.wildMark
+            ? const Tile.wild(-1)
+            : Tile(-1, letters[i]),
+      );
     }
     return arranged;
   }

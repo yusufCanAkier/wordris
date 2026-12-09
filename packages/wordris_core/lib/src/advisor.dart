@@ -1,6 +1,7 @@
 import 'cell.dart';
 import 'events.dart';
 import 'letter_generator.dart';
+import 'level.dart';
 import 'modes/level_game.dart';
 import 'modes/turn_based_game.dart';
 import 'resolver.dart';
@@ -40,6 +41,52 @@ abstract final class MoveAdvisor {
       }
     }
     return const [];
+  }
+
+  /// The move the hint joker shows: one that makes a word. Of several, the
+  /// one that takes the level's goal forward (damages an obstacle while
+  /// the level asks for that, or makes a word long enough for a long-word
+  /// goal); then the one with the longest word; then the one that scores
+  /// most. Null when no move makes a word.
+  static SuggestedMove? hint(TurnBasedGame game) {
+    final level = game is LevelGame ? game : null;
+    final wantsObstacles =
+        level != null && level.level.hasObstacleGoal && level.obstaclesLeft > 0;
+    var longLength = 0;
+    if (level != null) {
+      for (final goal in level.progress) {
+        final wanted = goal.goal;
+        if (wanted is LongWordsGoal && !goal.done) longLength = wanted.minLen;
+      }
+    }
+
+    SuggestedMove? best;
+    var bestRank = (0, 0, 0);
+    for (var slot = 0; slot < game.tray.length; slot++) {
+      for (var col = 0; col < game.board.width; col++) {
+        final outcome = game.preview(slot, col);
+        if (outcome == null || outcome.chains == 0) continue;
+        var longest = 0;
+        for (final word in outcome.words) {
+          if (word.length > longest) longest = word.length;
+        }
+        final forward =
+            (wantsObstacles && outcome.obstacleHits > 0) ||
+            (longLength > 0 && longest >= longLength);
+        final rank = (forward ? 1 : 0, longest, outcome.score);
+        if (best == null || _isBetter(rank, bestRank)) {
+          best = SuggestedMove(slot, col, _firstStepWords(outcome));
+          bestRank = rank;
+        }
+      }
+    }
+    return best;
+  }
+
+  static bool _isBetter((int, int, int) a, (int, int, int) b) {
+    if (a.$1 != b.$1) return a.$1 > b.$1;
+    if (a.$2 != b.$2) return a.$2 > b.$2;
+    return a.$3 > b.$3;
   }
 
   /// The move worth pointing out: the one that does most for the level's

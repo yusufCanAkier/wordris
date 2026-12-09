@@ -20,6 +20,7 @@ import 'package:wordris/app/platform/safe_area.dart';
 import 'package:wordris/app/score_display.dart';
 import 'package:wordris/app/screens/bonus_screen.dart';
 import 'package:wordris/app/screens/endless_screen.dart';
+import 'package:wordris/app/screens/joker_bar.dart';
 import 'package:wordris/app/screens/level_screen.dart';
 import 'package:wordris/app/screens/map_screen.dart';
 import 'package:wordris/app/screens/play_widgets.dart';
@@ -112,6 +113,8 @@ AppServices _services({
   DictionaryRepository? dictionaries,
   ProgressStore? progress,
   bool adsFail = false,
+  JokerInventory? jokers,
+  DateTime Function()? clock,
 }) => AppServices(
   feedback: (recorder ?? _Recorder()).feedback,
   dictionaries:
@@ -123,6 +126,14 @@ AppServices _services({
     duration: const Duration(milliseconds: 400),
   ),
   analytics: _RecordingAnalytics(),
+  jokers: jokers,
+  clock: clock,
+);
+
+/// The Turkish word list of the game, for the levels that are played as
+/// they ship.
+final _turkish = Dictionary.fromLines(
+  File('assets/dict/tr.txt').readAsStringSync(),
 );
 
 /// Progress with the first [completed] levels done.
@@ -3193,6 +3204,1069 @@ void main() {
         expect(tester.takeException(), isNull);
         _expectTouchTargets(tester, ['lesson-read'], size);
         expect(card().bottom, lessThanOrEqualTo(letters));
+      });
+    }
+  });
+
+  group('jokers', () {
+    JokerInventory stocked([int count = 2]) => JokerInventory()..fill(count);
+
+    /// A level on [_twoWords] that nine words win, with two of every joker.
+    Future<LevelScreenState> openWith(
+      WidgetTester tester, {
+      AppServices? services,
+      LevelScript script = _twoWords,
+      LevelSpec? level,
+      Size size = _phone,
+    }) => _openLevel(
+      tester,
+      level ?? _level(id: 20, goals: const [WordsGoal(9)]),
+      script: script,
+      services: services ?? _services(jokers: stocked()),
+      size: size,
+    );
+
+    /// What the button with [key] says under its icon.
+    String label(WidgetTester tester, String key) => tester
+        .widget<Text>(
+          find.descendant(of: _key(key), matching: find.byType(Text)).first,
+        )
+        .data!;
+
+    String count(WidgetTester tester, String key) => tester
+        .widget<Text>(
+          find.descendant(of: _key(key), matching: _key('joker-count')),
+        )
+        .data!;
+
+    bool live(WidgetTester tester, String key) =>
+        tester.widget<JokerButton>(_key(key)).enabled;
+
+    Future<void> press(WidgetTester tester, String kind) async {
+      await tester.tap(_key('joker-toggle'));
+      await tester.pump();
+      await tester.tap(_key('joker-$kind'));
+      await tester.pump();
+    }
+
+    testWidgets('the drawer holds the three jokers and says how many may '
+        'still be used', (tester) async {
+      final state = await openWith(tester);
+
+      expect(label(tester, 'joker-toggle'), 'Joker');
+      expect(count(tester, 'joker-toggle'), '2');
+      expect(_key('joker-drawer'), findsNothing);
+
+      await tester.tap(_key('joker-toggle'));
+      await tester.pump();
+      expect(_key('joker-drawer'), findsOneWidget);
+      expect(_textOf(tester, 'joker-uses'), 'bu oyunda kalan hak: 2');
+      expect(label(tester, 'joker-toggle'), 'Kapat');
+      for (final (key, name) in [
+        ('joker-hint', 'İpucu'),
+        ('joker-eraser', 'Silgi'),
+        ('joker-wild', 'Joker harf'),
+      ]) {
+        expect(label(tester, key), name);
+        expect(count(tester, key), '2');
+        expect(live(tester, key), isTrue);
+      }
+      // The Mixer waits while the jokers are being looked at.
+      expect(state.mixerEnabled, isFalse);
+
+      // A tap anywhere else closes it; the board takes nothing meanwhile.
+      await tester.tapAt(_cellOnScreen(tester, state.view, const Cell(5, 2)));
+      await _pumpFor(tester, 600);
+      expect(_key('joker-drawer'), findsNothing);
+      expect(state.game.moves, 0);
+      expect(state.game.jokersUsed, 0);
+      expect(state.mixerEnabled, isTrue);
+    });
+
+    testWidgets('the hint points out a word, costs no move, and goes out '
+        'after six seconds', (tester) async {
+      final services = _services(jokers: stocked());
+      final state = await openWith(tester, services: services);
+      final view = state.view;
+
+      await press(tester, 'hint');
+
+      final hint = view.hint!;
+      expect(['KUŞ', 'ÇAY'], contains(hint.words.single));
+      expect(view.selectedSlot, hint.slot);
+      expect(view.board.hintCells, isNotEmpty);
+      expect(_key('joker-drawer'), findsNothing);
+      expect(state.game.moves, 0);
+      expect(state.game.jokersUsed, 1);
+      expect(services.jokers.stock(JokerKind.hint), 1);
+      expect(count(tester, 'joker-toggle'), '1');
+      expect(
+        (services.analytics as _RecordingAnalytics).events,
+        contains('joker_used'),
+      );
+
+      await _pumpFor(tester, 5000);
+      expect(view.hint, isNotNull);
+      await _pumpFor(tester, 1500);
+      expect(view.hint, isNull);
+    });
+
+    testWidgets('the hint goes out with the next move', (tester) async {
+      final state = await openWith(tester);
+      await press(tester, 'hint');
+      final hint = state.view.hint!;
+
+      await tester.tapAt(_cellOnScreen(tester, state.view, Cell(hint.col, 7)));
+      await _pumpFor(tester, 1200);
+
+      expect(state.view.hint, isNull);
+      expect(state.view.lastWord, hint.words.single);
+      expect(state.game.moves, 1);
+    });
+
+    testWidgets('a hint with no word to show is not spent, and the Mixer '
+        'draws the eye', (tester) async {
+      final services = _services(jokers: stocked());
+      final state = await openWith(tester, services: services, script: _stuck);
+
+      await press(tester, 'hint');
+
+      expect(find.text('Şu an kurulabilecek kelime yok.'), findsOneWidget);
+      expect(state.view.hint, isNull);
+      expect(state.game.jokersUsed, 0);
+      expect(services.jokers.stock(JokerKind.hint), 2);
+      expect(_key('mixer-beckon'), findsOneWidget);
+
+      await _pumpFor(tester, 4500);
+      expect(_key('mixer-beckon'), findsNothing);
+    });
+
+    testWidgets('the wild letter joins the tray, can be taken back, and '
+        'stands for the missing letter of a word', (tester) async {
+      final services = _services(jokers: stocked());
+      final state = await openWith(tester, services: services);
+      final view = state.view;
+      final rules = state.game;
+
+      await press(tester, 'wild');
+      expect(rules.offeredWild, isNotNull);
+      expect(rules.tray, hasLength(4));
+      expect(view.selectedSlot, 3);
+      expect(view.board.tiles.length, rules.board.tileCount + 4);
+      // On offer it is not used yet, but it holds one of the two places.
+      expect(rules.jokersUsed, 0);
+      expect(services.jokers.stock(JokerKind.wild), 2);
+
+      await tester.tap(_key('joker-toggle'));
+      await tester.pump();
+      expect(label(tester, 'joker-wild'), 'Geri al');
+      await tester.tap(_key('joker-wild'));
+      await _pumpFor(tester, 400);
+      expect(rules.offeredWild, isNull);
+      expect(rules.tray, hasLength(3));
+      expect(view.board.tiles.length, rules.board.tileCount + 3);
+      expect(rules.jokersUsed, 0);
+
+      await press(tester, 'wild');
+      await tester.tapAt(_cellOnScreen(tester, view, const Cell(2, 7)));
+      await _pumpFor(tester, 1200);
+
+      expect(view.lastWord, 'KUŞ');
+      expect(rules.moves, 1);
+      expect(rules.jokersUsed, 1);
+      expect(rules.offeredWild, isNull);
+      expect(rules.tray, hasLength(3));
+      expect(services.jokers.stock(JokerKind.wild), 1);
+      // K and U score; the wild letter adds nothing.
+      expect(rules.score, lessThan(Scoring.wordScore('KUŞ', Language.turkish)));
+      expect(view.board.tiles.length, rules.board.tileCount + 3);
+      // One wild letter a game.
+      await tester.tap(_key('joker-toggle'));
+      await tester.pump();
+      expect(live(tester, 'joker-wild'), isFalse);
+      expect(live(tester, 'joker-hint'), isTrue);
+      await tester.tap(_key('joker-toggle'));
+      await tester.pump();
+    });
+
+    testWidgets('the eraser takes the letter that is tapped, and no move is '
+        'counted', (tester) async {
+      final services = _services(jokers: stocked());
+      final state = await openWith(tester, services: services);
+      final view = state.view;
+      final rules = state.game;
+
+      await press(tester, 'eraser');
+      expect(view.erasing, isTrue);
+      expect(view.board.picking, isTrue);
+      expect(
+        _textOf(tester, 'note-text'),
+        'Silmek istediğin en üstteki harfe dokun.',
+      );
+
+      // Giving up costs nothing.
+      await tester.tap(_key('eraser-cancel'));
+      await tester.pump();
+      expect(view.erasing, isFalse);
+      expect(rules.jokersUsed, 0);
+
+      await press(tester, 'eraser');
+      // An empty cell is not a letter; the eraser keeps waiting.
+      await tester.tapAt(_cellOnScreen(tester, view, const Cell(2, 7)));
+      await tester.pump();
+      expect(view.erasing, isTrue);
+
+      await tester.tapAt(_cellOnScreen(tester, view, const Cell(0, 7)));
+      await _pumpFor(tester, 800);
+
+      expect(view.erasing, isFalse);
+      expect(_key('eraser-pick'), findsNothing);
+      expect(rules.board.tileAt(const Cell(0, 7)), isNull);
+      expect(rules.board.tileCount, 3);
+      expect(view.board.tiles.length, 3 + rules.tray.length);
+      expect(rules.moves, 0);
+      expect(rules.jokersUsed, 1);
+      expect(services.jokers.stock(JokerKind.eraser), 1);
+    });
+
+    testWidgets('the eraser does not take a stone, and is not spent on it', (
+      tester,
+    ) async {
+      final services = _services(jokers: stocked());
+      final state = await openWith(
+        tester,
+        services: services,
+        script: const LevelScript(),
+        level: _level(
+          id: 20,
+          prefillRows: 2,
+          obstacles: const [
+            ObstacleGroup(TileKind.stone, 2, ObstaclePattern.base),
+          ],
+          goals: const [WordsGoal(9)],
+        ),
+      );
+      final rules = state.game;
+      final stone = rules.board.occupiedCells.firstWhere(
+        (cell) => rules.board.tileAt(cell)!.kind == TileKind.stone,
+      );
+      final tiles = rules.board.tileCount;
+
+      await press(tester, 'eraser');
+      await tester.tapAt(_cellOnScreen(tester, state.view, stone));
+      await _pumpFor(tester, 400);
+
+      expect(
+        find.text(
+          'Silgi yalnızca sütunun en üstündeki harfi siler; taşı, buzu ve '
+          'kilidi silemez.',
+        ),
+        findsOneWidget,
+      );
+      expect(state.view.erasing, isTrue);
+      expect(rules.board.tileCount, tiles);
+      expect(rules.jokersUsed, 0);
+      expect(services.jokers.stock(JokerKind.eraser), 2);
+    });
+
+    testWidgets('two jokers a game: after that the button says so', (
+      tester,
+    ) async {
+      final services = _services(jokers: stocked(3));
+      final state = await openWith(tester, services: services);
+
+      await press(tester, 'hint');
+      await press(tester, 'eraser');
+      await tester.tapAt(_cellOnScreen(tester, state.view, const Cell(0, 7)));
+      await _pumpFor(tester, 800);
+
+      expect(state.game.jokersUsed, 2);
+      expect(state.game.canUseJoker, isFalse);
+      expect(label(tester, 'joker-toggle'), 'hak bitti');
+      expect(live(tester, 'joker-toggle'), isFalse);
+      await tester.tap(_key('joker-toggle'));
+      await tester.pump();
+      expect(_key('joker-drawer'), findsNothing);
+      expect(services.jokers.stock(JokerKind.wild), 3);
+    });
+
+    testWidgets('a joker that has run out can be had for an ad', (
+      tester,
+    ) async {
+      final progress = _progressAfter(19);
+      final services = _services(progress: progress, jokers: JokerInventory());
+      final state = await openWith(tester, services: services);
+
+      await tester.tap(_key('joker-toggle'));
+      await tester.pump();
+      expect(label(tester, 'joker-hint'), 'reklamla');
+      expect(find.byTooltip('İpucu: reklam izleyerek'), findsOneWidget);
+
+      await tester.tap(_key('joker-hint'));
+      await _pumpFor(tester, 200);
+      expect(_key('fake-ad'), findsOneWidget);
+      expect(services.jokers.stock(JokerKind.hint), 0);
+
+      await _pumpFor(tester, 1000);
+      expect(_key('fake-ad'), findsNothing);
+      expect(services.jokers.stock(JokerKind.hint), 1);
+      expect(progress.rewardedAdsToday, 1);
+      expect(find.text('1 ipucu eklendi.'), findsOneWidget);
+      // The ad brought the joker; using it is the player's next tap.
+      expect(state.game.jokersUsed, 0);
+      expect(label(tester, 'joker-hint'), 'İpucu');
+      expect(count(tester, 'joker-hint'), '1');
+      expect(
+        (services.analytics as _RecordingAnalytics).events,
+        contains('joker_earned'),
+      );
+    });
+
+    testWidgets('an ad closed early brings no joker', (tester) async {
+      final progress = _progressAfter(19);
+      final services = _services(progress: progress, jokers: JokerInventory());
+      await openWith(tester, services: services);
+
+      await press(tester, 'eraser');
+      await _pumpFor(tester, 200);
+      await tester.tap(_key('close-ad'));
+      await _pumpFor(tester, 400);
+
+      expect(services.jokers.stock(JokerKind.eraser), 0);
+      expect(progress.rewardedAdsToday, 0);
+      expect(label(tester, 'joker-eraser'), 'reklamla');
+    });
+
+    testWidgets('one wild letter a day for an ad, three jokers in all', (
+      tester,
+    ) async {
+      final progress = _progressAfter(19);
+      final jokers = JokerInventory();
+      final services = _services(progress: progress, jokers: jokers);
+      final today = services.today;
+      // The day's wild letter has been had and used.
+      jokers
+        ..adWatchedFor(JokerKind.wild, today)
+        ..spend(JokerKind.wild);
+      await openWith(tester, services: services);
+
+      await tester.tap(_key('joker-toggle'));
+      await tester.pump();
+      expect(label(tester, 'joker-wild'), 'Joker harf');
+      expect(count(tester, 'joker-wild'), '0');
+      expect(live(tester, 'joker-wild'), isFalse);
+      expect(label(tester, 'joker-hint'), 'reklamla');
+
+      jokers
+        ..adWatchedFor(JokerKind.hint, today)
+        ..spend(JokerKind.hint)
+        ..adWatchedFor(JokerKind.hint, today)
+        ..spend(JokerKind.hint);
+      // The drawer is drawn anew.
+      await tester.tap(_key('joker-toggle'));
+      await tester.pump();
+      await tester.tap(_key('joker-toggle'));
+      await tester.pump();
+      expect(label(tester, 'joker-hint'), 'İpucu');
+      expect(live(tester, 'joker-hint'), isFalse);
+      expect(live(tester, 'joker-eraser'), isFalse);
+    });
+
+    testWidgets('no ad is offered for a joker before level 5 is done', (
+      tester,
+    ) async {
+      await openWith(tester, services: _services(jokers: JokerInventory()));
+      await tester.tap(_key('joker-toggle'));
+      await tester.pump();
+      for (final key in ['joker-hint', 'joker-eraser', 'joker-wild']) {
+        expect(live(tester, key), isFalse, reason: key);
+        expect(count(tester, key), '0', reason: key);
+      }
+    });
+
+    testWidgets('when no ad loads the button says so; a tap tries', (
+      tester,
+    ) async {
+      final services = _services(
+        progress: _progressAfter(19),
+        jokers: JokerInventory(),
+        adsFail: true,
+      );
+      await openWith(tester, services: services);
+      await tester.tap(_key('joker-toggle'));
+      await tester.pump();
+      expect(label(tester, 'joker-hint'), 'reklam yok');
+      await tester.tap(_key('joker-hint'));
+      await _pumpFor(tester, 1600);
+      expect(find.text('Reklam yüklenemedi. Sonra dene.'), findsOneWidget);
+      expect(services.jokers.stock(JokerKind.hint), 0);
+    });
+
+    testWidgets('are off while a move plays out', (tester) async {
+      final state = await openWith(tester);
+      await tester.tapAt(_cellOnScreen(tester, state.view, const Cell(2, 7)));
+      await _pumpFor(tester, 100);
+      expect(state.view.busy, isTrue);
+
+      await tester.tap(_key('joker-toggle'));
+      await tester.pump();
+      for (final key in ['joker-hint', 'joker-eraser', 'joker-wild']) {
+        expect(live(tester, key), isFalse, reason: key);
+      }
+      await _pumpFor(tester, 1200);
+    });
+
+    group('earning', () {
+      testWidgets('the fifth level in a row and the fifth with three stars '
+          'bring a joker each, named on the card of the win', (tester) async {
+        final jokers = JokerInventory();
+        for (var id = 1; id <= 4; id++) {
+          jokers.levelWon(
+            id,
+            stars: 3,
+            firstCompletion: true,
+            firstTry: true,
+            usedJoker: false,
+          );
+        }
+        final services = _services(
+          progress: _progressAfter(11),
+          jokers: jokers,
+        );
+        final state = await _openLevel(
+          tester,
+          _level(),
+          script: _twoWords,
+          services: services,
+        );
+
+        await _move(tester, state.view, 0, 2);
+
+        expect(_key('level-won'), findsOneWidget);
+        expect(
+          _textOf(tester, 'joker-earned-threeStars'),
+          '3 yıldız ödülü: 1 ipucu',
+        );
+        expect(_textOf(tester, 'joker-earned-streak'), 'Seri ödülü: 1 silgi');
+        expect(jokers.stock(JokerKind.hint), 1);
+        expect(jokers.stock(JokerKind.eraser), 1);
+        expect(jokers.threeStarCount, 0);
+        expect(jokers.streakCount, 0);
+        expect(
+          (services.analytics as _RecordingAnalytics).events.where(
+            (event) => event == 'joker_earned',
+          ),
+          hasLength(2),
+        );
+      });
+
+      testWidgets('a win with a joker counts towards none of them', (
+        tester,
+      ) async {
+        final jokers = stocked();
+        final services = _services(
+          progress: _progressAfter(11),
+          jokers: jokers,
+        );
+        final state = await _openLevel(
+          tester,
+          _level(),
+          script: _twoWords,
+          services: services,
+        );
+
+        await press(tester, 'wild');
+        await tester.tapAt(_cellOnScreen(tester, state.view, const Cell(2, 7)));
+        await _pumpFor(tester, 1200);
+
+        expect(_key('level-won'), findsOneWidget);
+        expect(jokers.threeStarCount, 0);
+        expect(jokers.streakCount, 0);
+      });
+
+      testWidgets('a lost level breaks the streak', (tester) async {
+        final jokers = JokerInventory()
+          ..levelWon(
+            1,
+            stars: 3,
+            firstCompletion: true,
+            firstTry: true,
+            usedJoker: false,
+          );
+        final services = _services(
+          progress: _progressAfter(19),
+          jokers: jokers,
+        );
+        final state = await _openLevel(
+          tester,
+          _crowdedLevel(),
+          services: services,
+        );
+        expect(jokers.streakCount, 1);
+
+        await _fillBoard(tester, state.view);
+
+        expect(_key('level-lost'), findsOneWidget);
+        expect(jokers.streakCount, 0);
+        expect(jokers.threeStarCount, 1);
+      });
+
+      testWidgets('a full stock loses the joker, and says so', (tester) async {
+        final jokers = JokerInventory();
+        for (var id = 1; id <= 4; id++) {
+          jokers.levelWon(
+            id,
+            stars: 2,
+            firstCompletion: true,
+            firstTry: true,
+            usedJoker: false,
+          );
+        }
+        jokers.fill(3);
+        final services = _services(
+          progress: _progressAfter(11),
+          jokers: jokers,
+        );
+        final state = await _openLevel(
+          tester,
+          _level(),
+          script: _twoWords,
+          services: services,
+        );
+        expect(JokerKind.values.every(jokers.isFull), isTrue);
+
+        await _move(tester, state.view, 0, 2);
+
+        expect(
+          _textOf(tester, 'joker-earned-streak'),
+          'Seri ödülü: stok dolu, silgi eklenemedi',
+        );
+        expect(
+          find.text('Joker stoğu dolu: kazanılan joker eklenemedi.'),
+          findsOneWidget,
+        );
+        expect(jokers.stock(JokerKind.eraser), 3);
+      });
+
+      testWidgets('the map shows the stock and how far the counters are', (
+        tester,
+      ) async {
+        final jokers = JokerInventory()
+          ..levelWon(
+            1,
+            stars: 3,
+            firstCompletion: true,
+            firstTry: true,
+            usedJoker: false,
+          )
+          ..levelWon(
+            2,
+            stars: 2,
+            firstCompletion: true,
+            firstTry: true,
+            usedJoker: false,
+          )
+          ..longWordMade();
+        final services = _services(progress: _progressAfter(2), jokers: jokers);
+        await _pumpApp(tester, services: services);
+        await tester.tap(_key('open-map'));
+        await _pumpFor(tester, 600);
+
+        expect(
+          _textOf(tester, 'joker-counters'),
+          '3 yıldız 1/5 · Seri 2/5 · Uzun kelime 1/3',
+        );
+        // The day's gift came with opening the game.
+        expect(_textOf(tester, 'stock-hint'), 'İpucu 1');
+        expect(_textOf(tester, 'stock-eraser'), 'Silgi 0');
+        expect(_textOf(tester, 'stock-wild'), 'Joker harf 0');
+      });
+
+      testWidgets('before a level starts a joker that has run out can be had '
+          'for an ad', (tester) async {
+        final progress = _progressAfter(12);
+        final services = _services(progress: progress);
+        await _pumpApp(tester, services: services);
+        await tester.tap(_key('open-map'));
+        await _pumpFor(tester, 600);
+        await tester.tap(_key('map-level-13'));
+        await _pumpFor(tester, 600);
+
+        expect(_key('joker-shelf'), findsOneWidget);
+        // The day's gift is a hint; the other two have run out.
+        expect(_textOf(tester, 'shelf-hint'), '1 adet');
+        expect(_key('shelf-ad-hint'), findsNothing);
+        expect(_textOf(tester, 'shelf-eraser'), 'reklamla +1');
+
+        await tester.tap(_key('shelf-ad-eraser'));
+        await _pumpFor(tester, 200);
+        expect(_key('fake-ad'), findsOneWidget);
+        await _pumpFor(tester, 1000);
+
+        expect(services.jokers.stock(JokerKind.eraser), 1);
+        expect(_textOf(tester, 'shelf-eraser'), '1 adet');
+        expect(progress.rewardedAdsToday, 1);
+        expect(_key('level-sheet'), findsOneWidget);
+      });
+
+      testWidgets('the day\'s gift comes with opening the game, once a day', (
+        tester,
+      ) async {
+        var now = DateTime(2026, 12, 8, 9);
+        final services = _services(clock: () => now);
+        await _pumpApp(tester, services: services);
+
+        expect(
+          _textOf(tester, 'daily-gift'),
+          'Günlük hediye · 1. gün: 1 ipucu',
+        );
+        expect(services.jokers.stock(JokerKind.hint), 1);
+
+        // Later the same day there is nothing more.
+        now = DateTime(2026, 12, 8, 21);
+        await tester.pumpWidget(const SizedBox());
+        await _pumpApp(tester, services: services);
+        expect(_key('daily-gift'), findsNothing);
+        expect(services.jokers.stock(JokerKind.hint), 1);
+
+        now = DateTime(2026, 12, 9, 8);
+        await tester.pumpWidget(const SizedBox());
+        await _pumpApp(tester, services: services);
+        expect(
+          _textOf(tester, 'daily-gift'),
+          'Günlük hediye · 2. gün: 1 silgi',
+        );
+        expect(services.jokers.stock(JokerKind.eraser), 1);
+      });
+
+      testWidgets('a bonus round says what its tier brought', (tester) async {
+        final services = _services();
+        final state = await _openBonus(tester, services: services);
+
+        await tester.tap(_key('finish-bonus'));
+        await _pumpFor(tester, 400);
+        await tester.tap(_key('confirm-finish-yes'));
+        await _pumpFor(tester, 600);
+
+        expect(state.game.tier, BonusTier.none);
+        expect(
+          _textOf(tester, 'bonus-no-reward'),
+          'Bronz ve üstü bir joker kazandırır.',
+        );
+        expect(services.jokers.stock(JokerKind.hint), 0);
+        // Jokers are not used in a bonus round.
+        expect(_key('joker-toggle'), findsNothing);
+      });
+    });
+
+    group('lessons', () {
+      Future<LevelScreenState> openLesson(
+        WidgetTester tester,
+        int level, {
+        AppServices? services,
+        Size size = _phone,
+      }) async {
+        await _pumpApp(
+          tester,
+          services:
+              services ??
+              _services(
+                progress: _progressAfter(level - 1),
+                dictionary: _turkish,
+              ),
+          launchOptions: LaunchOptions(level: level),
+          size: size,
+        );
+        await _pumpFor(tester, 600);
+        return _levelScreen(tester);
+      }
+
+      testWidgets('level 14 gives an eraser and waits until it is used', (
+        tester,
+      ) async {
+        final services = _services(
+          progress: _progressAfter(13),
+          dictionary: _turkish,
+        );
+        final state = await openLesson(tester, 14, services: services);
+        final view = state.view;
+        final rules = state.game;
+
+        expect(services.jokers.stock(JokerKind.eraser), 1);
+        expect(
+          _textOf(tester, 'joker-lesson'),
+          'Hediye: 1 silgi. ${LevelLessons.beforeJoker[JokerKind.eraser]}',
+        );
+        expect(_key('joker-beckon'), findsOneWidget);
+
+        // The board takes no letter before the eraser.
+        await tester.tapAt(_cellOnScreen(tester, view, const Cell(0, 0)));
+        await _pumpFor(tester, 600);
+        expect(rules.moves, 0);
+        expect(state.mixerEnabled, isFalse);
+
+        await tester.tap(_key('joker-toggle'));
+        await tester.pump();
+        expect(
+          find.descendant(
+            of: _key('joker-eraser'),
+            matching: _key('joker-beckon'),
+          ),
+          findsOneWidget,
+        );
+        await tester.tap(_key('joker-eraser'));
+        await tester.pump();
+        expect(_key('eraser-pick'), findsOneWidget);
+
+        final top = Cell(0, rules.board.landingRow(0)! + 1);
+        await tester.tapAt(_cellOnScreen(tester, view, top));
+        await _pumpFor(tester, 800);
+
+        expect(rules.jokersUsed, 1);
+        expect(rules.moves, 0);
+        expect(services.jokers.stock(JokerKind.eraser), 0);
+        expect(services.jokerLessonsDone, contains(JokerKind.eraser));
+        expect(_key('joker-lesson'), findsNothing);
+        expect(
+          _textOf(tester, 'note-text'),
+          LevelLessons.afterJoker[JokerKind.eraser],
+        );
+        expect(view.inputLocked, isFalse);
+
+        await tester.tap(_key('lesson-read'));
+        await tester.pump();
+        expect(_key('joker-after'), findsNothing);
+      });
+
+      testWidgets('level 17 gives a wild letter and walks through dropping '
+          'it next to two letters', (tester) async {
+        final services = _services(
+          progress: _progressAfter(16),
+          dictionary: _turkish,
+        );
+        final state = await openLesson(tester, 17, services: services);
+        final view = state.view;
+        final rules = state.game;
+        final script = (await services.levels.script(
+          rules.level,
+          Language.turkish,
+        ))!;
+        final move = script.moves.single;
+
+        expect(services.jokers.stock(JokerKind.wild), 1);
+        expect(
+          _textOf(tester, 'joker-lesson'),
+          'Hediye: 1 joker harf. ${LevelLessons.beforeJoker[JokerKind.wild]}',
+        );
+
+        await tester.tap(_key('joker-toggle'));
+        await tester.pump();
+        await tester.tap(_key('joker-wild'));
+        await _pumpFor(tester, 300);
+
+        expect(rules.offeredWild, isNotNull);
+        expect(_key('joker-lesson'), findsNothing);
+        expect(view.guidePhase, GuidePhase.pickColumn);
+        // Only the pointed-out column takes it.
+        await tester.tapAt(_cellOnScreen(tester, view, const Cell(5, 7)));
+        await _pumpFor(tester, 600);
+        expect(rules.moves, 0);
+
+        await tester.tapAt(_cellOnScreen(tester, view, Cell(move.column, 7)));
+        await _pumpFor(tester, 1500);
+
+        expect(view.lastWord, move.word);
+        expect(rules.moves, 1);
+        expect(rules.jokersUsed, 1);
+        expect(services.jokers.stock(JokerKind.wild), 0);
+        expect(services.jokerLessonsDone, contains(JokerKind.wild));
+        expect(
+          _textOf(tester, 'note-text'),
+          LevelLessons.afterMove['wild']!.single,
+        );
+      });
+
+      testWidgets('level 8 gives a hint and teaches it on the third move', (
+        tester,
+      ) async {
+        final services = _services(
+          progress: _progressAfter(7),
+          dictionary: _turkish,
+        );
+        final state = await openLesson(tester, 8, services: services);
+        final view = state.view;
+        final rules = state.game;
+
+        // One from the day's gift, one from the level.
+        expect(services.jokers.stock(JokerKind.hint), 2);
+        expect(_key('joker-lesson'), findsNothing);
+
+        for (var move = 0; move < 2; move++) {
+          view.dropSelected(move);
+          await _pumpFor(tester, 1500);
+        }
+        expect(rules.moves, 2);
+        expect(
+          _textOf(tester, 'joker-lesson'),
+          'Hediye: 1 ipucu. ${LevelLessons.beforeJoker[JokerKind.hint]}',
+        );
+        expect(view.inputLocked, isTrue);
+
+        await tester.tap(_key('joker-toggle'));
+        await tester.pump();
+        await tester.tap(_key('joker-hint'));
+        await _pumpFor(tester, 300);
+
+        expect(_key('joker-lesson'), findsNothing);
+        expect(view.inputLocked, isFalse);
+        expect(view.hint, isNotNull);
+        expect(rules.jokersUsed, 1);
+        expect(rules.moves, 2);
+        expect(services.jokerLessonsDone, contains(JokerKind.hint));
+        expect(
+          _textOf(tester, 'note-text'),
+          LevelLessons.afterJoker[JokerKind.hint],
+        );
+        // The card goes with the next move.
+        final hint = view.hint!;
+        await tester.tapAt(_cellOnScreen(tester, view, Cell(hint.col, 6)));
+        await _pumpFor(tester, 1500);
+        expect(_key('joker-after'), findsNothing);
+      });
+
+      testWidgets('a lesson is given once: the level plays as any other the '
+          'next time', (tester) async {
+        final services = _services(
+          progress: _progressAfter(13),
+          dictionary: _turkish,
+        )..jokerLessonsDone.add(JokerKind.eraser);
+        services.jokers.giveLessonGift(JokerKind.eraser);
+        final state = await openLesson(tester, 14, services: services);
+
+        expect(_key('joker-lesson'), findsNothing);
+        expect(state.view.inputLocked, isFalse);
+        expect(services.jokers.stock(JokerKind.eraser), 1);
+      });
+
+      for (final size in _phoneViewports) {
+        final name = '${size.width.toInt()}x${size.height.toInt()}';
+        testWidgets('the lesson of level 14 fits $name', (tester) async {
+          final state = await openLesson(tester, 14, size: size);
+          final view = state.view;
+
+          expect(tester.takeException(), isNull);
+          _expectBoardFits(tester, view, size);
+          _expectTouchTargets(tester, ['joker-toggle', 'mixer-button'], size);
+          // The card leaves the letters of the board in view.
+          final card = tester.getRect(
+            find
+                .ancestor(
+                  of: _key('note-text'),
+                  matching: find.byType(Container),
+                )
+                .first,
+          );
+          final top = view.game.board.height - state.game.level.prefillRows;
+          final letters =
+              _cellOnScreen(tester, view, Cell(0, top)).dy -
+              view.board.cell / 2;
+          expect(card.bottom, lessThanOrEqualTo(letters));
+
+          await tester.tap(_key('joker-toggle'));
+          await tester.pump();
+          expect(tester.takeException(), isNull);
+          _expectTouchTargets(tester, [
+            'joker-toggle',
+            'joker-hint',
+            'joker-eraser',
+            'joker-wild',
+          ], size);
+        });
+      }
+    });
+
+    group('in the endless mode', () {
+      Future<EndlessScreenState> openStacked(
+        WidgetTester tester, {
+        AppServices? services,
+        List<String> rows = const ['ŞZŞTŞZ', 'UAUAUA'],
+      }) async {
+        final all = services ?? _services(jokers: stocked());
+        all.endlessIntroSeen = true;
+        await _pumpScreen(
+          tester,
+          EndlessScreen(
+            services: all,
+            language: Language.turkish,
+            dictionary: Dictionary(_words),
+            game: _StackedEndless(rows),
+          ),
+        );
+        return _endlessScreen(tester);
+      }
+
+      testWidgets('the letter waits while the jokers are open', (tester) async {
+        final state = await openStacked(tester);
+        final rules = state.game;
+        final row = rules.piece!.row;
+
+        await tester.tap(_key('joker-toggle'));
+        await tester.pump();
+        expect(state.view.onHold, isTrue);
+        expect(_key('steer-left'), findsNothing);
+        for (final key in ['joker-hint', 'joker-eraser', 'joker-wild']) {
+          expect(live(tester, key), isTrue, reason: key);
+        }
+        await _pumpFor(tester, 2500);
+        expect(rules.piece!.row, row);
+
+        await tester.tap(_key('joker-toggle'));
+        await tester.pump();
+        expect(state.view.onHold, isFalse);
+        expect(_key('steer-left'), findsOneWidget);
+        await _pumpFor(tester, 2500);
+        expect(rules.piece!.row, greaterThan(row));
+        expect(rules.jokersUsed, 0);
+      });
+
+      testWidgets('the wild letter takes the place of the falling letter; '
+          'the hint lights a column and holds the fall two seconds', (
+        tester,
+      ) async {
+        final services = _services(jokers: stocked());
+        // On an U that stands on a Ş a K makes KUŞ.
+        final state = await openStacked(
+          tester,
+          services: services,
+          rows: const ['UAUAUA', 'ŞZŞTŞZ'],
+        );
+        final view = state.view;
+        final rules = state.game;
+
+        await press(tester, 'wild');
+        expect(rules.piece!.tile.isWild, isTrue);
+        expect(rules.jokersUsed, 1);
+        expect(services.jokers.stock(JokerKind.wild), 1);
+        expect(view.onHold, isFalse);
+
+        // The wild letter makes a word in every column.
+        await press(tester, 'hint');
+        final row = rules.piece!.row;
+        expect(view.hintColumn, isNotNull);
+        expect(view.board.beckonCell, isNotNull);
+        expect(rules.jokersUsed, 2);
+        expect(services.jokers.stock(JokerKind.hint), 1);
+        await _pumpFor(tester, 1800);
+        expect(rules.piece!.row, row);
+        await _pumpFor(tester, 2500);
+        expect(rules.piece!.row, greaterThan(row));
+        expect(label(tester, 'joker-toggle'), 'hak bitti');
+      });
+
+      testWidgets('the letter waits while the eraser picks its letter', (
+        tester,
+      ) async {
+        final services = _services(jokers: stocked());
+        final state = await openStacked(tester, services: services);
+        final view = state.view;
+        final rules = state.game;
+        final piece = rules.piece!.tile;
+        final row = rules.piece!.row;
+
+        await press(tester, 'eraser');
+        expect(view.erasing, isTrue);
+        expect(view.onHold, isTrue);
+        expect(_key('eraser-pick'), findsOneWidget);
+        await _pumpFor(tester, 2500);
+        expect(rules.piece!.row, row);
+
+        await tester.tapAt(_cellOnScreen(tester, view, const Cell(0, 6)));
+        await _pumpFor(tester, 800);
+
+        expect(view.erasing, isFalse);
+        expect(view.onHold, isFalse);
+        expect(rules.piece!.tile, piece);
+        // The Ş on top of the first column is gone.
+        expect(rules.board.tileAt(const Cell(0, 6)), isNull);
+        expect(rules.board.tileAt(const Cell(0, 7))!.letter, 'U');
+        expect(rules.jokersUsed, 1);
+        expect(services.jokers.stock(JokerKind.eraser), 1);
+      });
+
+      for (final size in _phoneViewports) {
+        final name = '${size.width.toInt()}x${size.height.toInt()}';
+        testWidgets('the jokers fit $name', (tester) async {
+          final state = await _openEndless(
+            tester,
+            size: size,
+            services: _services(jokers: stocked()),
+          );
+
+          expect(tester.takeException(), isNull);
+          _expectBoardFits(tester, state.view, size);
+          _expectTouchTargets(tester, [
+            'steer-left',
+            'drop-now',
+            'steer-right',
+            'joker-toggle',
+            'mixer-button',
+          ], size);
+
+          await tester.tap(_key('joker-toggle'));
+          await tester.pump();
+          expect(tester.takeException(), isNull);
+          _expectTouchTargets(tester, [
+            'joker-toggle',
+            'joker-hint',
+            'joker-eraser',
+            'joker-wild',
+          ], size);
+        });
+      }
+    });
+
+    for (final size in _phoneViewports) {
+      final name = '${size.width.toInt()}x${size.height.toInt()}';
+      testWidgets('the drawer and a tray of four fit $name', (tester) async {
+        final state = await openWith(tester, size: size);
+        final view = state.view;
+
+        expect(tester.takeException(), isNull);
+        _expectBoardFits(tester, view, size);
+        _expectTouchTargets(tester, ['joker-toggle', 'mixer-button'], size);
+        final toggle = tester.getRect(_key('joker-toggle'));
+        expect(toggle.width, greaterThanOrEqualTo(48));
+        expect(toggle.height, greaterThanOrEqualTo(48));
+
+        await tester.tap(_key('joker-toggle'));
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+        _expectTouchTargets(tester, [
+          'joker-toggle',
+          'joker-hint',
+          'joker-eraser',
+          'joker-wild',
+        ], size);
+        final drawer = tester.getRect(_key('joker-drawer'));
+        expect(drawer.left, greaterThanOrEqualTo(0));
+        expect(drawer.right, lessThanOrEqualTo(size.width));
+        expect(drawer.bottom, lessThanOrEqualTo(size.height));
+
+        // With the wild letter the tray has four letters, still a finger
+        // apart and clear of the buttons at either end.
+        await tester.tap(_key('joker-wild'));
+        await _pumpFor(tester, 400);
+        expect(state.game.tray, hasLength(4));
+        final slots = [
+          for (var slot = 0; slot < 4; slot++)
+            _slotOnScreen(tester, view, slot),
+        ];
+        for (var slot = 1; slot < 4; slot++) {
+          expect(slots[slot].dx - slots[slot - 1].dx, greaterThanOrEqualTo(44));
+        }
+        final mixer = tester.getRect(_key('mixer-button'));
+        expect(slots.first.dx - toggle.right, greaterThanOrEqualTo(22));
+        expect(mixer.left - slots.last.dx, greaterThanOrEqualTo(22));
       });
     }
   });
