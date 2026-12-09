@@ -5,7 +5,9 @@ import 'package:wordris_core/wordris_core.dart';
 
 import '../dictionary_repository.dart';
 import '../feedback/game_feedback.dart';
+import 'ad_consent.dart';
 import 'analytics.dart';
+import 'interstitial_ads.dart';
 import 'level_repository.dart';
 import 'rewarded_ads.dart';
 
@@ -22,6 +24,9 @@ class AppServices {
     LevelRepository? levels,
     MemoryProgressStore? progress,
     RewardedAds? ads,
+    InterstitialAds? interstitials,
+    AdConsent? adConsent,
+    InterstitialPacer? adPacer,
     Analytics? analytics,
     JokerInventory? jokers,
     PlayerStats? stats,
@@ -30,8 +35,11 @@ class AppServices {
   }) : dictionaries = dictionaries ?? DictionaryRepository(),
        levels = levels ?? LevelRepository(),
        ads = ads ?? FakeRewardedAds(),
+       interstitials = interstitials ?? const NoInterstitialAds(),
+       adConsent = adConsent ?? NoAdConsent(),
        analytics = analytics ?? DebugAnalytics(),
        clock = clock ?? DateTime.now {
+    this.adPacer = adPacer ?? InterstitialPacer(clock: this.clock);
     final vault = this.vault;
     if (vault != null) {
       final load = vault.load(today: () => today);
@@ -57,6 +65,13 @@ class AppServices {
   final DictionaryRepository dictionaries;
   final LevelRepository levels;
   final RewardedAds ads;
+
+  /// The ads that come between two games; [adPacer] says when.
+  final InterstitialAds interstitials;
+  late final InterstitialPacer adPacer;
+
+  /// What the player has to be asked before ads may be shown.
+  final AdConsent adConsent;
 
   /// Where the events go. Nothing leaves the device yet.
   final Analytics analytics;
@@ -179,6 +194,9 @@ class AppServices {
   }) async {
     final result = await ads.show(context, placement: placement);
     if (result == AdResult.rewarded) progress.countRewardedAd();
+    // An ad the player sat through, or part of, puts off the next one that
+    // comes unasked.
+    if (result != AdResult.failed) adPacer.adShown();
     logEvent(
       'rewarded_ad',
       mode: mode,
@@ -186,6 +204,30 @@ class AppServices {
       parameters: {'placement': placement, 'result': result.name},
     );
     return result;
+  }
+
+  /// To be called when the player leaves a finished game: the quiet moment
+  /// between two games. Asks what has to be asked before ads can be shown,
+  /// if that is still open; otherwise shows an ad when one is due and
+  /// loaded. [placement] says which button was left by.
+  Future<void> betweenGames(
+    BuildContext context, {
+    required String placement,
+    required String mode,
+    required Language language,
+  }) async {
+    if (await adConsent.settle(context)) return;
+    if (!context.mounted) return;
+    if (!adPacer.allows(completedLevels: progress.completedLevels)) return;
+    final result = await interstitials.showIfReady(context);
+    if (result == InterstitialResult.off) return;
+    if (result == InterstitialResult.shown) adPacer.adShown();
+    logEvent(
+      'interstitial_ad',
+      mode: mode,
+      language: language,
+      parameters: {'placement': placement, 'result': result.name},
+    );
   }
 }
 

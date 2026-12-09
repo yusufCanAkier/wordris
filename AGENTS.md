@@ -60,7 +60,17 @@ Kurallar:
   `AppServices.logEvent` ile gider (ortak `mode` ve `lang`); olay adları ve
   alanları o belgedeki tabloyla aynı kalmalı, kelime metni olaya girmez.
   Ödüllü reklam `AppServices.showRewardedAd` ile gösterilir: günlük sayacı
-  ve `rewarded_ad` olayı orada.
+  ve `rewarded_ad` olayı orada. Biten bir oyunun kartından çıkan her düğme
+  `AppServices.betweenGames` çağırır: araya giren reklam (`InterstitialAds`),
+  sıklık kuralı (çekirdekte `InterstitialPacer`) ve reklamdan önce sorulması
+  gerekenler (`AdConsent`) orada. Kaybedilen bölümden sonra çağrılmaz.
+- Reklam ağına giden her çağrı `AdNetwork` arkasındadır
+  (`lib/app/services/ad_network.dart`; iOS'ta `ad_network_native.dart`,
+  tarayıcıda ağ yok, deneme kartları var). Ne zaman sorulacağı, yükleneceği
+  ve gösterileceği `NetworkAds` içindedir ve sahte ağla test edilir
+  (`test/ads_test.dart`). Depoda yalnızca Google'ın deneme kimlikleri durur
+  (`ios/AdIdentity.xcconfig`); gerçek kimlik yazma. Banner ve aracı ağ
+  (mediation) kullanıcı kararı olmadan eklenmez.
 - Mixer'in kuralı çekirdektedir (`src/mixer.dart`, `GameSession.planMix` /
   `applyMix`): plan önce hesaplanır, reklam varsa ondan sonra uygulanır; aynı
   durum aynı planı verir. Ekranlar `MixerHost` karışımını kullanır ve
@@ -123,8 +133,9 @@ Kurallar:
   açılırken bir kez okunur (`openKeyValueStore`, `lib/main.dart`); okuma ve
   yazma eşzamanlıdır.
 - Uygulamaya eklenen her paket iOS gizlilik bildirimini etkileyebilir
-  (`ios/Runner/PrivacyInfo.xcprivacy`); reklam ya da ölçüm paketi eklenince
-  bildirimi ve [docs/ios.md](docs/ios.md) içindeki bölümü güncelle.
+  (`ios/Runner/PrivacyInfo.xcprivacy`); ölçüm paketi eklenince bildirimi,
+  App Store gizlilik yanıtlarını ve [docs/ios.md](docs/ios.md) içindeki
+  bölümü güncelle.
 
 ## Komutlar
 

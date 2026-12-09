@@ -22,6 +22,9 @@ abstract class RewardedAds {
   /// load one first.
   bool get isReady;
 
+  /// Tells when [isReady] has changed.
+  Listenable get readiness;
+
   /// Shows an ad for [placement] and tells how that ended.
   Future<AdResult> show(BuildContext context, {required String placement});
 }
@@ -41,6 +44,9 @@ class FakeRewardedAds implements RewardedAds {
 
   @override
   bool get isReady => !fails;
+
+  @override
+  final Listenable readiness = Listenable.merge(const []);
 
   @override
   Future<AdResult> show(

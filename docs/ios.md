@@ -37,15 +37,18 @@ Bundle kimliği, ilk derleme App Store Connect'e yüklendikten sonra
 | Simge | Yer tutucu: lacivert zemin üstünde "W" taşı, 1024 px, saydamlık yok | `ios/Runner/Assets.xcassets/AppIcon.appiconset/` |
 | Açılış ekranı | Oyunun zemin rengi ve ortada aynı taş | `LaunchScreen.storyboard`, `LaunchImage.imageset/` |
 | Şifreleme beyanı | `ITSAppUsesNonExemptEncryption = false`: uygulama kendi şifrelemesini kullanmaz; her yüklemede sorulan ihracat sorusu böylece sorulmaz | `Info.plist` |
-| Gizlilik bildirimi | İzleme yok, toplanan veri yok; `UserDefaults` kullanımı (kayıt ve ayarlar, gerekçe `CA92.1`) | `ios/Runner/PrivacyInfo.xcprivacy` |
+| Gizlilik bildirimi | Uygulamanın kendi kodu için: toplanan veri yok; `UserDefaults` kullanımı (kayıt ve ayarlar, gerekçe `CA92.1`). Reklam paketlerinin topladıkları kendi bildirimlerindedir; bkz. "Reklamlar" | `ios/Runner/PrivacyInfo.xcprivacy` |
+| Reklam kimlikleri | Depoda yalnızca Google'ın deneme kimlikleri; gerçekleri derlemede Codemagic değişkenlerinden gelir | `ios/AdIdentity.xcconfig` |
+| İzleme izni metni | Türkçe ve İngilizce; telefonun diline göre | `ios/Runner/tr.lproj/`, `en.lproj/InfoPlist.strings` |
+| SKAdNetwork listesi | Google'ın yayımladığı 50 kimlik (9 Aralık 2026) | `Info.plist` |
 | Eklentiler | Swift Package Manager; `Podfile` yok | Flutter 3.50 varsayılanı |
 | Sürüm | `pubspec.yaml` içindeki `version` (şu an 0.1.0); derleme numarasını bulut verir | `pubspec.yaml` |
 
 Simge ve açılış görseli yer tutucudur; mağaza adı ve görsel kimlik
 belirlenince değişecek.
 
-Reklam ya da ölçüm paketi eklenince gizlilik bildirimi, App Store'daki
-gizlilik yanıtları ve (reklam için) izleme izni metni birlikte güncellenmelidir.
+Ölçüm paketi eklenince gizlilik bildirimi ve App Store'daki gizlilik
+yanıtları birlikte güncellenmelidir.
 
 ## Bulut derlemesi: Codemagic
 
@@ -70,6 +73,7 @@ gizlilik yanıtları ve (reklam için) izleme izni metni birlikte güncellenmeli
 | App Store Connect API anahtarı | `wordris` | Codemagic → Integrations → Developer Portal |
 | Dağıtım sertifikasının özel anahtarı | `CERTIFICATE_PRIVATE_KEY` (Secret), grup `wordris_ios` | Codemagic → uygulama → Environment variables |
 | Uygulama kaydı | Aynı bundle kimliğiyle | App Store Connect → Apps |
+| Reklam kimlikleri (AdMob hesabı açılınca) | `WORDRIS_ADMOB_APP_ID`, `WORDRIS_AD_REWARDED`, `WORDRIS_AD_INTERSTITIAL` (Secret), grup `wordris_ios` | Codemagic → uygulama → Environment variables |
 
 Bu değerlerin hiçbiri depoya ya da sohbete yazılmaz; depo herkese açıktır.
 
@@ -169,10 +173,67 @@ karşılaştırılarak ölçüldü (her nota ayrı ayrı; yükseklik, süre ve s
 aynı). **Gerçek bir iPhone'da ise hiç dinlenmedi**; aşağıdaki "İlk derlemede
 bakılacaklar" listesi bunun içindir.
 
+## Reklamlar
+
+iOS'ta reklamlar Google Mobile Ads (AdMob) ile gelir; tarayıcıda deneme
+kartı kalır. Kod `lib/app/services/` içindedir: `network_ads.dart` (ne zaman
+sorulur, yüklenir, gösterilir), `ad_network_native.dart` (Google paketine
+giden çağrılar). Kullanılan paketler ücretsizdir: `google_mobile_ads`
+(Apache-2.0) ve `app_tracking_transparency` (MIT).
+
+| Konu | Nasıl |
+| --- | --- |
+| Ödüllü reklam | Karıştır, devam ve joker için; ödül / yarıda kapatma / yüklenememe sonuçları ve günlük sınırlar tarayıcıdakiyle aynı. Reklam hazır değilken düğmeye basılırsa 5 saniyeye kadar "Reklam yükleniyor…" görünür, olmazsa "Reklam yüklenemedi" |
+| Araya giren reklam | Kazanılan bölümün kartından çıkarken (Sonraki bölüm, Tekrar, Harita), bonus sonucundan ve sonsuz modun oyun sonu kartından çıkarken. Kural çekirdektedir (`InterstitialPacer`): ilk 5 bölümde yok, uygulama açıldıktan sonraki ilk 4 dakikada yok, iki reklam arasında en az 90 saniye; izlenen ödüllü reklam bu süreyi baştan başlatır. Kaybedilen bölümden sonra gösterilmez. Yüklü reklam yoksa beklenmez |
+| İlk 5 bölüm | Hiçbir şey sorulmaz, hiçbir reklam yüklenmez |
+| Avrupa onayı | Google UMP: AEA, Birleşik Krallık ve İsviçre'deki oyuncuya Google'ın onay formu gösterilir. Form AdMob'da oluşturulur (kılavuz). Seçimini sonradan değiştirebilmesi gereken oyuncuya ana ekranda **Reklam gizlilik seçenekleri** düğmesi çıkar |
+| İzleme izni (ATT) | Önce oyunun kendi açıklaması (tek düğme: Devam), sonra iPhone'un sorusu. Ana ekranda ya da iki oyun arasında sorulur; oyunun ortasında sorulmaz |
+| İzin verilmezse | Reklam isteği "kişiselleştirilmemiş" olarak gider. Tek satırlık bir ayardır: `NetworkAds.nonPersonalisedWithoutTracking` |
+| Ses | Ana ekrandaki **Ses** kapalıysa reklamlar da sessiz başlar. Reklam kapanınca oyunun ses ayarı yeniden kurulur |
+
+### Reklam kimlikleri
+
+Üç kimlik tek dosyada durur: `ios/AdIdentity.xcconfig` (uygulama kimliği ve
+iki reklam birimi). `Info.plist` uygulama kimliğini buradan alır; dosya
+uygulamayla birlikte paketlenir ve oyun reklam birimlerini o kopyadan okur.
+
+Depodaki değerler Google'ın herkese açık **deneme kimlikleridir**: deneme
+reklamı gösterir, gelir getirmez, dokunmak serbesttir. Gerçek kimlikler
+depoya yazılmaz; Codemagic'te `wordris_ios` grubuna üç değişken olarak
+girilir ve derlemenin "Reklam kimlikleri" adımı
+(`ios/ci_scripts/write_ad_identity.sh`) dosyayı yalnızca o derleme için
+yeniden yazar. Değişkenler yoksa derleme deneme reklamlarıyla çıkar ve bunu
+günlüğe yazar; eksik ya da biçimi bozuk bir değer derlemeyi durdurur (yanlış
+uygulama kimliği uygulamayı açılışta kapatır).
+
+### Gizlilik
+
+- Uygulamanın gizlilik bildirimi (`PrivacyInfo.xcprivacy`) değişmedi: Apple
+  kuralına göre uygulamanın bildirimi, üçüncü taraf paketlerin topladığı
+  veriyi kapsamak zorunda değildir; Google'ın ve izleme izni paketinin
+  bildirimleri kendi paketlerinin içinde gelir ve Xcode bunları birleştirir.
+  `NSPrivacyTracking` uygulama bildiriminde `false` kalır: `true` yapılırsa
+  izleme alan adları da yazılmalıdır ve izin vermeyen oyuncuda o adreslere
+  giden istekler (reklam istekleri) engellenir; Google'ın kendi bildirimi de
+  alan adı yazmaz.
+- **App Store Connect'teki gizlilik yanıtları elle güncellenmelidir** (App
+  Privacy). Google'ın bildirdiği veriler: yaklaşık konum (IP adresinden),
+  cihaz kimliği, reklam verisi, ürün etkileşimi, çökme / performans / diğer
+  tanılama verisi; amaçlar üçüncü taraf reklamcılığı ve analiz; cihaz
+  kimliği izleme için kullanılır. Adımlar kullanıcı kılavuzundadır.
+
+### Açık konular
+
+Bu sürümde yok, karar bekliyor: oyun ekranındaki banner (plandaki açık
+karar), aracı ağlar (mediation), sıklık değerlerinin uzaktan ayarlanması,
+reklamları kaldırma seçeneği. Avrupa'da onay formunu reddeden oyuncuya
+izleme sorusu yine de sorulur; formun sonucuna göre atlanması ayrıca
+yazılmalıdır.
+
 ## iOS'ta henüz olmayanlar
 
-- **Reklam ve ölçüm.** Tarayıcıdaki gibi deneme kartı ve hata ayıklama
-  günlüğü; gerçek servisler bağlanmadı.
+- **Ölçüm.** Tarayıcıdaki gibi hata ayıklama günlüğü; gerçek servis
+  bağlanmadı.
 - **Bölüm bağlantıları** (`?bolum=38` gibi) yalnızca tarayıcı adresinde
   çalışır.
 
@@ -191,6 +252,12 @@ yazıldı; ilk bulut derlemesinde görülecek:
 - Sesin ve titreşimin cihazdaki hâli: duyulup duyulmadığı, zamanında gelip
   gelmediği, sessiz anahtarına ve ses düğmelerine uyduğu, titreşimin gücü.
 - `audioplayers` ve `path_provider` paketlerinin iOS tarafının derlenmesi.
+- Reklamların tamamı: `google_mobile_ads`, `webview_flutter_wkwebview` ve
+  `app_tracking_transparency` paketlerinin iOS tarafının derlenmesi;
+  uygulamanın reklam kimliğiyle açılması; reklamın yüklenmesi, gösterilmesi
+  ve ödülün gelmesi; onay formu ve izleme sorusu; reklamdan sonra oyun
+  sesi. Reklam mantığı sahte bir reklam ağıyla test edildi
+  (`test/ads_test.dart`); Google'ın paketine giden çağrılar hiç çalışmadı.
 
 Linux'ta denetlenebilenler denetlendi: Xcode projesi `xcodeproj` aracıyla
 açılıyor ve bundle kimliği `ios/AppIdentity.xcconfig`'ten çözülüyor;
@@ -223,3 +290,30 @@ sahte bir cihazla test edildi (`test/sound_test.dart`).
 
 Derleme "audioplayers" ya da "path_provider" adını anan bir hatayla durursa
 Codemagic'teki hata satırı yeterlidir; düzeltme depoda yapılır.
+
+Reklamlar için (ilk derlemeler Google'ın deneme reklamlarıyla çıkar; üstünde
+"Test Ad" / "Test mode" yazar):
+
+1. Uygulama açılıyor mu? Açılır açılmaz kapanıyorsa neden büyük olasılıkla
+   reklam uygulama kimliğidir.
+2. İlk 5 bölümde hiçbir şey sorulmamalı, hiçbir reklam çıkmamalı.
+3. 5. bölümü bitirdikten sonra ana ekrana dönünce (ya da bir sonraki bölüm
+   sonunda) önce "Reklamlar hakkında" açıklaması, **Devam**'a basınca
+   iPhone'un izleme sorusu gelmeli. Sorudaki açıklama telefonun dilinde mi
+   (Türkçe / İngilizce)?
+4. Karıştır'ın ikinci kullanımı, bölüm kaybedince **Devam et** ve joker
+   çekmecesindeki reklam düğmesi: reklam açılıyor mu; sonuna kadar izlenince
+   ödül geliyor mu; yarıda kapatınca ödül verilmiyor ve hak yanmıyor mu?
+5. Uçak modunda aynı düğmeler: birkaç saniye "Reklam yükleniyor…", sonra
+   "Reklam yüklenemedi" görünmeli; oyun takılmamalı.
+6. Uygulama açıldıktan 4 dakika sonra bir bölümü kazanıp **Sonraki bölüm**'e
+   bas: tam ekran reklam çıkmalı, kapatınca sonraki bölüm açılmalı. Hemen
+   ardından kazanılan bölümde (90 saniye dolmadan) çıkmamalı.
+7. Reklam kapandıktan sonra oyun sesleri çalışıyor mu; sessiz anahtarı hâlâ
+   oyunu susturuyor mu? **Ses** kapalıyken reklam sessiz mi başlıyor?
+8. Reklamdayken arkadaki müzik duruyor mu, reklamdan sonra geri geliyor mu?
+   (Bilgi için; reklam sesi Google'ın denetimindedir.)
+
+Derleme "google_mobile_ads", "GoogleMobileAds", "webview_flutter" ya da
+"app_tracking_transparency" adını anan bir hatayla durursa Codemagic'teki
+hata satırı yeterlidir.

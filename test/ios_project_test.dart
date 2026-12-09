@@ -91,6 +91,75 @@ void main() {
       expect(manifest, contains('NSPrivacyAccessedAPICategoryUserDefaults'));
     });
 
+    test('takes its ad app identifier from ios/AdIdentity.xcconfig', () {
+      final identity = read('ios/AdIdentity.xcconfig');
+
+      for (final name in [
+        'WORDRIS_ADMOB_APP_ID',
+        'WORDRIS_AD_REWARDED',
+        'WORDRIS_AD_INTERSTITIAL',
+      ]) {
+        expect(
+          RegExp('^$name *=', multiLine: true).allMatches(identity),
+          hasLength(1),
+          reason: name,
+        );
+      }
+      for (final config in ['Debug', 'Release']) {
+        expect(
+          read('ios/Flutter/$config.xcconfig'),
+          contains('#include "../AdIdentity.xcconfig"'),
+        );
+      }
+      expect(
+        read('ios/Runner/Info.plist'),
+        matches(
+          RegExp(
+            r'<key>GADApplicationIdentifier</key>\s*'
+            r'<string>\$\(WORDRIS_ADMOB_APP_ID\)</string>',
+          ),
+        ),
+      );
+      // The game reads the ad units from the bundled copy of the file.
+      expect(read('pubspec.yaml'), contains('- ios/AdIdentity.xcconfig'));
+    });
+
+    test('says why it asks to track, in Turkish and in English', () {
+      final project = read('ios/Runner.xcodeproj/project.pbxproj');
+
+      expect(
+        read('ios/Runner/Info.plist'),
+        contains('<key>NSUserTrackingUsageDescription</key>'),
+      );
+      expect(project, contains('InfoPlist.strings in Resources */,'));
+      for (final language in ['tr', 'en']) {
+        expect(
+          read('ios/Runner/$language.lproj/InfoPlist.strings').trim(),
+          matches(RegExp(r'^"NSUserTrackingUsageDescription" = ".{40,}";$')),
+          reason: language,
+        );
+        expect(project, contains('path = $language.lproj/InfoPlist.strings;'));
+      }
+      expect(
+        read('ios/Runner/tr.lproj/InfoPlist.strings'),
+        contains('İzin verirsen'),
+      );
+    });
+
+    test('lists the ad networks whose installs it may report', () {
+      final ids = RegExp(
+        r'<key>SKAdNetworkIdentifier</key>\s*<string>([^<]+)</string>',
+      ).allMatches(read('ios/Runner/Info.plist')).map((m) => m.group(1)!);
+
+      expect(ids, hasLength(50));
+      expect(ids.toSet(), hasLength(50));
+      expect(ids, contains('cstr6suwn9.skadnetwork'));
+      expect(
+        ids.every(RegExp(r'^[a-z0-9]{10}\.skadnetwork$').hasMatch),
+        isTrue,
+      );
+    });
+
     test('has one opaque 1024 px icon', () {
       final icons = Directory('ios/Runner/Assets.xcassets/AppIcon.appiconset')
           .listSync()
@@ -140,6 +209,18 @@ void main() {
       ).firstMatch(workflow)!.group(1)!;
 
       expect(events.trim(), '- tag');
+    });
+
+    test('writes the ad identifiers before it builds', () {
+      const step = 'sh ios/ci_scripts/write_ad_identity.sh';
+
+      expect(workflow, contains(step));
+      expect(
+        workflow.indexOf(step),
+        lessThan(workflow.indexOf('flutter build')),
+      );
+      expect(workflow, isNot(contains('ca-app-pub-')));
+      expect(read('ios/ci_scripts/ci_post_clone.sh'), contains(step));
     });
 
     test('takes the bundle identifier from ios/AppIdentity.xcconfig', () {

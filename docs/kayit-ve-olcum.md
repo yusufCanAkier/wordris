@@ -97,6 +97,7 @@ Oyun içi olayların hepsinde `mode` (`map` / `bonus` / `endless`) ve `lang`
 | `endless_unlocked` | 10. bölüm ilk kez bitince | `level` |
 | `endless_start`, `endless_end` | Sonsuz oyun başlayınca ve bitince | bitişte `score`, `stage`, `words`, `duration_s`, `continued`, `best` |
 | `rewarded_ad` | Ödüllü reklam bitince | `placement` (`mixer` / `continue` / `joker`), `result` (`rewarded` / `dismissed` / `failed`) |
+| `interstitial_ad` | İki oyun arasında reklam sırası gelince | `placement` (`level_next` / `level_replay` / `level_map` / `bonus_end` / `endless_again` / `endless_home`), `result` (`shown` / `notReady`: yüklü reklam yoktu) |
 | `lang_changed` | Kelime dili değişince | `from`, `to` |
 | `save_reset` | Kayıt okunamayınca | `reason`, `backup` |
 
@@ -105,7 +106,7 @@ için `mode` ve `lang` taşımaz. `endless_end`, sonsuz oyun gerçekten bitince
 bir kez gider: devam hakkı kalmadıysa kayıpta, kaldıysa oyuncu ekrandan
 çıkınca ya da yeniden başlayınca.
 
-Henüz olmayanlar: `interstitial_ad` (araya giren reklam yok), `capped`
+Henüz olmayanlar: `capped`
 sonucu (günlük sınır dolunca reklam düğmesi zaten görünmez), kullanıcı
 özellikleri (`game_lang`, `max_level` …) ve D1/D7; bunlar ölçüm servisiyle
 gelir.

@@ -130,7 +130,7 @@ class ClipSoundPlayer implements SoundPlayer {
   /// How many failures in a row end the sound for this run of the app.
   final int maxFailures;
 
-  late final Future<bool> _opened;
+  late Future<bool> _opened;
   // Kept in order of last use.
   final _clips = <String, _Clip>{};
   bool _failed = false;
@@ -175,6 +175,24 @@ class ClipSoundPlayer implements SoundPlayer {
     if (_failed) return;
     _stayWarm();
     unawaited(_play(_clip(cue), _clock()));
+  }
+
+  /// Whoever had the sound may have left the device set up for their kind
+  /// of sound, and asleep. It is set up again before the next sound; the
+  /// clips stay loaded.
+  @override
+  void restore() {
+    if (_failed) return;
+    _opened = _opened.then((open) async {
+      if (!open) return false;
+      try {
+        await _output.open();
+      } on Object {
+        // As it was left, then: the sounds still play.
+      }
+      return true;
+    });
+    _keptWarmAt = null;
   }
 
   Future<void> _warmUp() async {

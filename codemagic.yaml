@@ -23,7 +23,9 @@ workflows:
       xcode: latest
       groups:
         # Holds CERTIFICATE_PRIVATE_KEY, the private key of the distribution
-        # certificate.
+        # certificate, and, once there is an AdMob account, the three ad
+        # identifiers: WORDRIS_ADMOB_APP_ID, WORDRIS_AD_REWARDED and
+        # WORDRIS_AD_INTERSTITIAL.
         - wordris_ios
 
     # Builds start from the Codemagic UI, or when a tag named ios-* is pushed.
@@ -59,6 +61,12 @@ workflows:
           fi
           echo "BUNDLE_ID=$BUNDLE_ID" >> "$CM_ENV"
           echo "Bundle kimliği: $BUNDLE_ID"
+
+      # Without the three variables the build shows Google's trial ads.
+      - name: Reklam kimlikleri
+        script: |
+          set -e
+          sh ios/ci_scripts/write_ad_identity.sh ios/AdIdentity.xcconfig
 
       - name: Bağımlılıklar
         script: |

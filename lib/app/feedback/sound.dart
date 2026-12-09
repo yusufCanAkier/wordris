@@ -53,6 +53,10 @@ abstract class SoundPlayer {
   void unlock();
 
   void play(SoundCue cue);
+
+  /// Called after something else had the device's sound to itself: a
+  /// full-screen ad. Sets the device up for the game's sounds again.
+  void restore();
 }
 
 class SilentSoundPlayer implements SoundPlayer {
@@ -63,6 +67,9 @@ class SilentSoundPlayer implements SoundPlayer {
 
   @override
   void play(SoundCue cue) {}
+
+  @override
+  void restore() {}
 }
 
 /// The sound player for the platform the app runs on: Web Audio oscillators
