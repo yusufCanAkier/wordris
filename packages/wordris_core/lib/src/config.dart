@@ -163,6 +163,10 @@ abstract final class GameConfig {
   /// together.
   static const jokersPerGame = 2;
 
+  /// Of those, wild letters: one at most, as two of them made a level far
+  /// too easy (docs/bolum-dengesi.md).
+  static const wildsPerGame = 1;
+
   /// Wild letters one word may hold.
   static const maxWildsPerWord = 2;
 

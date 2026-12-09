@@ -163,7 +163,12 @@ mixin JokerHost<T extends StatefulWidget> on State<T> {
     jokerView
       ..onJokerUsed = _jokerUsed
       ..onEraseRefused = () {
-        if (mounted) showNotice(context, 'Silgi taş, buz ve kilidi silemez.');
+        if (!mounted) return;
+        showNotice(
+          context,
+          'Silgi yalnızca sütunun en üstündeki harfi siler; taşı, buzu '
+          've kilidi silemez.',
+        );
       };
   }
 
@@ -210,8 +215,9 @@ mixin JokerHost<T extends StatefulWidget> on State<T> {
   bool jokerEnabled(JokerKind kind) {
     if (!jokersEnabled || jokerView.busy) return false;
     if (jokerActive(kind)) return true;
+    final session = jokerView.session;
     return jokerLook(kind) != JokerLook.none &&
-        jokerView.session.canUseJoker &&
+        (kind == JokerKind.wild ? session.canUseWild : session.canUseJoker) &&
         !jokerView.erasing;
   }
 

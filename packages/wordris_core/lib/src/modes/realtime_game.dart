@@ -135,10 +135,10 @@ class RealtimeGame extends GameSession {
   /// letter is wild already.
   List<GameEvent> turnPieceWild() {
     final piece = _piece;
-    if (piece == null || !canUseJoker || piece.tile.isWild) return const [];
+    if (piece == null || !canUseWild || piece.tile.isWild) return const [];
     final wild = newTile('', TileKind.wild);
     _piece = FallingPiece(wild, piece.col, piece.row);
-    countJoker();
+    countWild();
     return [PieceTurnedWild(piece.tile, wild)];
   }
 

@@ -67,7 +67,8 @@ abstract final class LevelLessons {
   static const beforeJoker = <JokerKind, String>{
     JokerKind.hint:
         'Joker düğmesinden İpucu\'nu seç: kurulabilecek bir kelimeyi gösterir.',
-    JokerKind.eraser: 'Joker düğmesinden Silgi\'yi seç, sonra bir harfe dokun.',
+    JokerKind.eraser:
+        'Joker düğmesinden Silgi\'yi seç, en üstteki bir harfe dokun.',
     JokerKind.wild: 'Joker düğmesinden seç: her harfin yerine geçer.',
   };
 
@@ -76,7 +77,7 @@ abstract final class LevelLessons {
     JokerKind.hint:
         'İpucu hamle saymaz. Bir bölümde en çok 2 joker '
         'kullanılır.',
-    JokerKind.eraser: 'Silgi hamle saymaz. Taşı, buzu ve kilidi silemez.',
+    JokerKind.eraser: 'Silgi hamle saymaz. Yalnızca en üstteki harfi siler.',
   };
 
   /// The level that teaches the Mixer: said while its stuck board waits

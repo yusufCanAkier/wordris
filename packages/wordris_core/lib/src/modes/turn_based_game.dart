@@ -54,7 +54,7 @@ class TurnBasedGame extends GameSession {
   /// tile. It counts as used once it has been dropped. Empty when no joker
   /// may be used or one is on offer already.
   List<GameEvent> offerWild() {
-    if (!canUseJoker || _wild != null) return const [];
+    if (!canUseWild || _wild != null) return const [];
     final tile = _wild = newTile('', TileKind.wild);
     _tray.add(tile);
     return [WildOffered(tile, _tray.length - 1)];
@@ -96,7 +96,7 @@ class TurnBasedGame extends GameSession {
     final wild = identical(tile, _wild);
     if (wild) {
       _wild = null;
-      countJoker();
+      countWild();
     }
     final events = <GameEvent>[TilePlaced(tile, cell), ...settle()];
     if (wild) {

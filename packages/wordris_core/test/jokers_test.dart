@@ -245,49 +245,30 @@ void main() {
   });
 
   group('the eraser', () {
-    test('takes a letter off for no points and lets the rest fall', () {
+    test('takes the top letter of a column off for no points', () {
       final game = turnBased(['Q..', 'Z..', 'X..']);
-      final events = game.erase(const Cell(0, 2));
+      final events = game.erase(const Cell(0, 0));
 
-      final erased = events.first as TileErased;
-      expect(erased.cell, const Cell(0, 2));
-      expect(erased.tile.letter, 'X');
-      expect(events.whereType<TilesFell>().single.moves, hasLength(2));
-      expect(game.board.toRows(), ['...', 'Q..', 'Z..']);
+      final erased = events.single as TileErased;
+      expect(erased.cell, const Cell(0, 0));
+      expect(erased.tile.letter, 'Q');
+      expect(game.board.toRows(), ['...', 'Z..', 'X..']);
       expect(game.score, 0);
       expect(game.moves, 0, reason: 'not a move');
       expect(game.jokersUsed, 1);
     });
 
-    test('clears the words the fall makes, at the usual score', () {
+    test('takes no letter with another one on it, so that nothing falls '
+        'into a word', () {
+      // Without the X the C would fall onto AT and spell CAT.
       final game = turnBased(['C..', 'XAT']);
-      final events = game.erase(const Cell(0, 1));
+      expect(game.canErase(const Cell(0, 1)), isFalse);
+      expect(game.erase(const Cell(0, 1)), isEmpty);
+      expect(game.jokersUsed, 0);
+      expect(game.board.toRows(), ['C..', 'XAT']);
 
-      final cleared = events.whereType<WordsCleared>().single;
-      expect(cleared.chain, 1);
-      expect(cleared.words.single.word, 'CAT');
-      expect(game.score, Scoring.wordScore('CAT', english));
-      expect(game.words, ['CAT']);
-      expect(game.board.isEmpty, isTrue);
-      expect(game.moves, 0);
-    });
-
-    test('carries a chain on like a move does', () {
-      // Without the X the C falls and CAT clears; the T and the E above
-      // then drop onto the A and spell TEA down the column.
-      final game = turnBased(['..T', 'C.E', 'XAT', 'QXA']);
-      final events = game.erase(const Cell(0, 2));
-
-      final steps = events.whereType<WordsCleared>().toList();
-      expect([for (final step in steps) step.chain], [1, 2]);
-      expect(game.words, ['CAT', 'TEA']);
-      expect(
-        game.score,
-        Scoring.wordScore('CAT', english) +
-            Scoring.wordScore('TEA', english, chain: 2),
-      );
-      expect(game.board.toRows(), ['...', '...', '...', 'QX.']);
-      expect(game.bestChain, 2);
+      expect(game.canErase(const Cell(0, 0)), isTrue);
+      expect(game.canErase(const Cell(1, 1)), isTrue);
     });
 
     test('does nothing to an obstacle or an empty cell', () {
@@ -311,21 +292,13 @@ void main() {
       expect(game.board.toRows(), ['...', 'X..']);
     });
 
-    test('can win a level and counts no move doing it', () {
-      final game = level(['C..', 'XAT'], goals: const [WordsGoal(1)]);
-      final events = game.erase(const Cell(0, 1));
-
-      expect(events.last, isA<GoalsCompleted>());
-      expect(game.isWon, isTrue);
-      expect(game.moves, 0);
-    });
-
     test('works in the endless game while a letter falls', () {
       final game = StackedEndless(['C.....', 'XAT...']);
       final piece = game.piece!.cell;
-      final events = game.erase(const Cell(0, 7));
+      final events = game.erase(const Cell(0, 6));
 
-      expect(events.whereType<WordsCleared>().single.words.single.word, 'CAT');
+      expect(events.single, isA<TileErased>());
+      expect(game.board.tileAt(const Cell(0, 6)), isNull);
       expect(game.piece!.cell, piece);
       expect(game.jokersUsed, 1);
     });
@@ -453,10 +426,29 @@ void main() {
 
       expect(game.jokersUsed, 1);
       expect(game.canUseJoker, isFalse);
-      expect(game.canErase(const Cell(0, 2)), isFalse);
+      expect(game.canErase(const Cell(0, 1)), isFalse);
 
       game.withdrawWild();
-      expect(game.canErase(const Cell(0, 2)), isTrue);
+      expect(game.canErase(const Cell(0, 1)), isTrue);
+    });
+
+    test('lets one wild letter into a game', () {
+      final game = turnBased(['....', 'CA..'], tray: const ['X', 'Q', 'Z']);
+      game.offerWild();
+      game.drop(game.tray.length - 1, 2);
+
+      expect(game.jokersUsed, 1);
+      expect(game.canUseJoker, isTrue);
+      expect(game.canUseWild, isFalse);
+      expect(game.offerWild(), isEmpty);
+      expect(game.takeHint(), isNull);
+      expect(game.jokersUsed, 1);
+
+      final endless = StackedEndless(['XQ....']);
+      endless.turnPieceWild();
+      land(endless);
+      expect(endless.canUseWild, isFalse);
+      expect(endless.turnPieceWild(), isEmpty);
     });
 
     test('holds in the endless game as well', () {

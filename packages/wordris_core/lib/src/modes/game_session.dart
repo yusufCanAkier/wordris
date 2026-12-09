@@ -226,21 +226,36 @@ abstract class GameSession {
   @protected
   void countJoker() => _jokers++;
 
+  int _wilds = 0;
+
+  /// True while a wild letter may still be brought into this game: another
+  /// joker may be used and [GameConfig.wildsPerGame] are not used up.
+  bool get canUseWild => canUseJoker && _wilds < GameConfig.wildsPerGame;
+
+  /// Counts a wild letter that was used; it counts as a joker as well.
+  @protected
+  void countWild() {
+    _wilds++;
+    countJoker();
+  }
+
   /// True when this game counts towards earning a wild letter: a word of
   /// [GameConfig.jokerLongWordLength] letters or more has cleared without
   /// a wild letter in it, and no joker has been used.
   bool get earnedLongWord => _madeLongWord && _jokers == 0;
 
   /// True when the eraser can take the tile in [cell]: a plain letter or a
-  /// wild letter, never an obstacle.
+  /// wild letter on top of its column, never an obstacle. Only the top
+  /// letter, so that nothing falls and no word comes about: an eraser that
+  /// set off words made a level far too easy (docs/bolum-dengesi.md).
   bool canErase(Cell cell) =>
       canUseJoker &&
       board.contains(cell) &&
-      (board.tileAt(cell)?.isFree ?? false);
+      (board.tileAt(cell)?.isFree ?? false) &&
+      (cell.row == 0 || board.isEmptyAt(Cell(cell.col, cell.row - 1)));
 
-  /// The eraser: takes the tile in [cell] off the board for no points. What
-  /// was above it falls, and words that come about clear as usual. Not a
-  /// move. Empty when the eraser cannot be used there.
+  /// The eraser: takes the top tile of a column ([canErase]) off the board
+  /// for no points. Not a move. Empty when the eraser cannot be used there.
   List<GameEvent> erase(Cell cell) {
     if (!canErase(cell)) return const [];
     final tile = board.removeTile(cell)!;

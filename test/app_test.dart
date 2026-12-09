@@ -3380,6 +3380,13 @@ void main() {
       // K and U score; the wild letter adds nothing.
       expect(rules.score, lessThan(Scoring.wordScore('KUŞ', Language.turkish)));
       expect(view.board.tiles.length, rules.board.tileCount + 3);
+      // One wild letter a game.
+      await tester.tap(_key('joker-toggle'));
+      await tester.pump();
+      expect(live(tester, 'joker-wild'), isFalse);
+      expect(live(tester, 'joker-hint'), isTrue);
+      await tester.tap(_key('joker-toggle'));
+      await tester.pump();
     });
 
     testWidgets('the eraser takes the letter that is tapped, and no move is '
@@ -3392,7 +3399,10 @@ void main() {
       await press(tester, 'eraser');
       expect(view.erasing, isTrue);
       expect(view.board.picking, isTrue);
-      expect(_textOf(tester, 'note-text'), 'Silmek istediğin harfe dokun.');
+      expect(
+        _textOf(tester, 'note-text'),
+        'Silmek istediğin en üstteki harfe dokun.',
+      );
 
       // Giving up costs nothing.
       await tester.tap(_key('eraser-cancel'));
@@ -3446,7 +3456,13 @@ void main() {
       await tester.tapAt(_cellOnScreen(tester, state.view, stone));
       await _pumpFor(tester, 400);
 
-      expect(find.text('Silgi taş, buz ve kilidi silemez.'), findsOneWidget);
+      expect(
+        find.text(
+          'Silgi yalnızca sütunun en üstündeki harfi siler; taşı, buzu ve '
+          'kilidi silemez.',
+        ),
+        findsOneWidget,
+      );
       expect(state.view.erasing, isTrue);
       expect(rules.board.tileCount, tiles);
       expect(rules.jokersUsed, 0);

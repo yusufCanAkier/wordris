@@ -494,7 +494,7 @@ class LevelScreenState extends State<LevelScreen>
         if (view.erasing)
           NoteCard(
             key: const ValueKey('eraser-pick'),
-            text: 'Silmek istediğin harfe dokun.',
+            text: 'Silmek istediğin en üstteki harfe dokun.',
             actions: [
               TextButton(
                 key: const ValueKey('eraser-cancel'),
