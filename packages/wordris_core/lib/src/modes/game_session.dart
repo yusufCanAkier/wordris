@@ -71,9 +71,12 @@ abstract class GameSession {
   /// Every word cleared so far, oldest first.
   List<String> get words => List.unmodifiable(_words);
 
+  /// The longest word cleared so far that may be displayed
+  /// ([Dictionary.isHidden]).
   String? get longestWord {
     String? longest;
     for (final word in _words) {
+      if (dictionary.isHidden(word)) continue;
       if (longest == null || word.length > longest.length) longest = word;
     }
     return longest;

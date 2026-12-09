@@ -18,7 +18,7 @@ Future<void> openBonus(
   Language language,
   int number,
 ) async {
-  final dictionary = await services.dictionaries.load(language);
+  final dictionary = await services.dictionaries.loadWide(language);
   if (!context.mounted) return;
   await Navigator.of(context).push(
     MaterialPageRoute<void>(

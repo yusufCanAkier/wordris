@@ -138,7 +138,11 @@ class AppServices {
     final from = _booked[game] ?? 0;
     if (words.length > from) {
       _booked[game] = words.length;
-      stats.wordsMade(words.skip(from), language.code);
+      stats.wordsMade(
+        words.skip(from),
+        language.code,
+        isHidden: game.dictionary.isHidden,
+      );
     }
     stats.chainMade(game.bestChain);
     if (!finished) return;

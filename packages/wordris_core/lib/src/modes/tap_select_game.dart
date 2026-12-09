@@ -74,9 +74,11 @@ class TapSelectGame extends GameSession {
   String get currentWord =>
       _selection.map((cell) => board.tileAt(cell)!.letter).join();
 
+  /// A word the player spells counts when either layer of the dictionary
+  /// has it.
   bool get isCurrentWordValid =>
       _selection.length >= rules.minWordLength &&
-      dictionary.contains(currentWord);
+      dictionary.accepts(currentWord);
 
   /// Score [currentWord] would earn if submitted now.
   int get currentWordScore => Scoring.wordScore(currentWord, language);
