@@ -82,7 +82,8 @@ kareler yerinden oynamaz; tepsi ve düşmekte olan harf karışmaz.
   sıradaki harf) kelime tamamlayan bir harfle değiştirilir.
 - Karıştırmak işe yaramayacaksa hak harcanmaz, reklam da gösterilmez; "Bu
   tahtada karıştırmak işe yaramıyor." bildirimi çıkar.
-- **Hak:** deneme başına 1 ücretsiz, sonra ödüllü reklamla 2 tane daha.
+- **Hak:** deneme başına 1 ücretsiz, sonra ödüllü reklamla Türkçe'de 2,
+  İngilizce'de 1 tane daha (İngilizce'de karışım daha çok işe yaradığı için).
   "Baştan başla" hakları yeniler, "Devam et" yenilemez. Sonsuz modda ve bonus
   bölümde sayılar oyun başına aynıdır.
 
@@ -94,7 +95,7 @@ Düğmenin üstünde durumu yazar:
 | Köşede reklam simgesi | Sıradaki karışım reklam ister ve reklam hazır. |
 | **reklam yok** | Reklam hazır değil; dokununca yüklemeyi dener, olmazsa "Reklam yüklenemedi" der. |
 | **bugünlük bitti** | Günlük 10 ödüllü reklam sınırı doldu. |
-| **hak bitti** | Bu denemedeki üç hak da kullanıldı, ya da sıradaki reklam ister ve reklamlar henüz açılmadı (5. bölüm bitmeden reklam önerilmez). |
+| **hak bitti** | Bu denemedeki bütün haklar kullanıldı, ya da sıradaki reklam ister ve reklamlar henüz açılmadı (5. bölüm bitmeden reklam önerilmez). |
 | Soluk | Karıştırılacak bir şey yok (4'ten az serbest harf ya da hepsi aynı harf) ya da bir animasyon sürüyor. |
 
 Reklam yarıda kapatılırsa tahta değişmez ve hak düşmez. Karışımın sonucu

@@ -264,7 +264,7 @@ kaldığında karıştırır.
 | --- | --- | --- |
 | Mixer'sız geçme oranı | %59,7 | %62,9 |
 | En çok 1 Mixer (ücretsiz hak) | %65,2 (+5,5 puan) | %73,1 (+10,2 puan) |
-| En çok 3 Mixer (ücretsiz + 2 reklamlı) | %73,8 (+14,1 puan) | %80,5 (+17,6 puan) |
+| Bütün haklar (Türkçe 1 + 2 reklamlı, İngilizce 1 + 1 reklamlı) | %73,8 (+14,1 puan) | %77,2 (+14,3 puan) |
 | Denenen karışım (3 Mixer koşulunda) | 23.819 | 22.882 |
 | "İşe yaramaz" çıkan | %0,5 | %3,4 |
 | 200 denemede kelimesiz düzen bulunamayıp onarılan | %0,0 | %0,0 |
@@ -281,7 +281,7 @@ açıklık bırakanı seçer; aday sayısı azaldıkça Mixer zayıflar. İlk s�
 sayısı her dilde 30'du ve etki tasarımın hedefinin (zor ve boss bölümlerde 1
 Mixer +6 ila +8 puan, 3 Mixer +12 ila +14 puan) üstündeydi. Yardımların oyunu
 fazla kolaylaştırmaması için aday sayısı dile göre düşürüldü: **Türkçe 8,
-İngilizce 2**. Hak sayısı aynı kaldı (1 ücretsiz + 2 reklamlı).
+İngilizce 2**.
 
 Aday sayısına göre kazanç (Mixer'sıza göre puan; 30 ve seçilen değerler 200
 oyunla, diğerleri 100 oyunla ölçüldü):
@@ -304,6 +304,12 @@ oyunla, diğerleri 100 oyunla ölçüldü):
   karışımdan biri "işe yaramaz" çıkıyor. 2 aday bu yüzden seçildi: reddedilen
   karışım %3'te kalıyor. İngilizce'yi hedefe indirmek için kalan ayarlar
   reklamlı hak sayısı (`adMixes`) ya da İngilizce bölümlerin kendisidir.
+
+**İngilizce'de reklamlı hak 1'e indi (9 Aralık 2026).** Aday sayısı İngilizce'yi
+hedefe indirmediği için reklamlı karışım hakkı İngilizce'de 2'den 1'e düşürüldü
+(`GameConfig.adMixes`; Türkçe'de 2 kaldı). 200 oyunla: en çok 2 Mixer (ücretsiz +
+1 reklamlı) %77,2, yani **+14,3 puan** (önce 3 Mixer ile +17,6). Tek Mixer +10,2
+olarak kaldı; o hedefin hâlâ üstünde.
 - Aday sayısı düştükçe karışımdan sonra hamle çıkmayıp tepsi harfinin
   değiştiği durum artar (Türkçe %1 → %7, İngilizce %0,5 → %23): oyuncu yine
   bir hamleyle kalır, ama tepsiden bir harf değişmiş olur.
