@@ -29,6 +29,18 @@ class RealtimeView extends PrototypeGame {
   bool _pressed = false;
   late int _shownLevel = game.level;
 
+  /// While true nothing falls and touches do nothing: the walk-through or
+  /// the countdown after a "continue" is on screen.
+  bool get onHold => _onHold;
+  bool _onHold = false;
+
+  set onHold(bool value) {
+    if (_onHold == value) return;
+    _onHold = value;
+    _fallClock = 0;
+    _pressed = false;
+  }
+
   late final TextComponent _nextLabel;
 
   @override
@@ -114,7 +126,7 @@ class RealtimeView extends PrototypeGame {
   @override
   void update(double dt) {
     super.update(dt);
-    if (busy || session.isOver) return;
+    if (busy || session.isOver || _onHold) return;
     _fallClock += math.min(dt, PrototypeGame.maxFrameSeconds) * 1000;
     if (_fallClock >= game.fallIntervalMs) {
       _fallClock = 0;
@@ -124,11 +136,13 @@ class RealtimeView extends PrototypeGame {
 
   /// Steers the falling letter one column left (-1) or right (+1).
   void steer(int direction) {
+    if (_onHold) return;
     if (game.move(direction)) _afterSteer();
   }
 
   /// Steers the falling letter towards [column] as far as it can go.
   void steerTowards(int column) {
+    if (_onHold) return;
     if (game.moveTowards(column)) _afterSteer();
   }
 
@@ -151,10 +165,25 @@ class RealtimeView extends PrototypeGame {
   void dropNow() {
     // While the last landing is still playing out, the next letter is not on
     // screen yet; dropping it unseen would be confusing.
-    if (busy || session.isOver) return;
+    if (busy || session.isOver || _onHold) return;
     markInteracted();
     _fallClock = 0;
     _advance(game.hardDrop());
+  }
+
+  /// Takes a lost game back into play, paused; the caller counts down and
+  /// then clears [onHold].
+  bool continueAfterLoss() {
+    if (!game.canContinue) return false;
+    final events = game.continueAfterLoss();
+    reopen();
+    onHold = true;
+    play(events);
+    enqueue(() {
+      _showPieceAndPreview(animate: true);
+      return 0.1;
+    });
+    return true;
   }
 
   /// Shows the result of a tick or drop: either the letter moved down a row,
@@ -203,7 +232,7 @@ class RealtimeView extends PrototypeGame {
 
   @override
   void pointerDown(Vector2 canvasPoint) {
-    if (session.isOver) return;
+    if (session.isOver || _onHold) return;
     _pressed = true;
     final column = _columnAt(toBoard(canvasPoint));
     if (column != null) steerTowards(column);

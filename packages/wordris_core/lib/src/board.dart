@@ -20,9 +20,17 @@ class Board {
       _cells = List<Tile?>.filled(width * height, null);
 
   /// Builds a board from text rows (first string is the top row). `.` and
-  /// space are empty cells. Tile ids are assigned in reading order starting at
-  /// [firstId].
-  factory Board.fromRows(List<String> rows, {int firstId = 1}) {
+  /// space are empty cells, `#` is a stone. Tile ids are assigned in reading
+  /// order starting at [firstId].
+  ///
+  /// [kinds] marks obstacles: rows of the same shape where `*` is ice, `2`
+  /// double ice and `@` a lock; any other character leaves the tile as it
+  /// is.
+  factory Board.fromRows(
+    List<String> rows, {
+    int firstId = 1,
+    List<String>? kinds,
+  }) {
     if (rows.isEmpty) {
       throw ArgumentError('rows must not be empty');
     }
@@ -36,13 +44,25 @@ class Board {
       }
       for (var col = 0; col < width; col++) {
         final letter = String.fromCharCode(letters[col]);
-        if (letter != '.' && letter != ' ') {
-          board.setTile(Cell(col, row), Tile(id++, letter));
+        if (letter == '.' || letter == ' ') continue;
+        if (letter == stoneMark) {
+          board.setTile(Cell(col, row), Tile.stone(id++));
+          continue;
         }
+        final kind = switch (kinds?[row].split('')[col]) {
+          '*' => TileKind.ice,
+          '2' => TileKind.ice2,
+          '@' => TileKind.lock,
+          _ => TileKind.letter,
+        };
+        board.setTile(Cell(col, row), Tile(id++, letter, kind));
       }
     }
     return board;
   }
+
+  /// How a stone is written in text rows.
+  static const stoneMark = '#';
 
   final int width;
   final int height;
@@ -57,6 +77,14 @@ class Board {
 
   bool isEmptyAt(Cell cell) => tileAt(cell) == null;
 
+  /// The letter at ([col], [row]) when it can be part of a word; null for an
+  /// empty cell, a stone, ice, and anything outside the board.
+  String? letterAt(int col, int row) {
+    if (col < 0 || col >= width || row < 0 || row >= height) return null;
+    final tile = _cells[row * width + col];
+    return tile != null && tile.isReadable ? tile.letter : null;
+  }
+
   void setTile(Cell cell, Tile? tile) => _cells[_index(cell)] = tile;
 
   Tile? removeTile(Cell cell) {
@@ -66,6 +94,21 @@ class Board {
   }
 
   int get tileCount => _cells.where((t) => t != null).length;
+
+  int get emptyCount => _cells.length - tileCount;
+
+  /// Obstacles left on the board, by kind.
+  Map<TileKind, int> get obstacleCounts {
+    final counts = <TileKind, int>{};
+    for (final tile in _cells) {
+      if (tile == null || !tile.isObstacle) continue;
+      counts[tile.kind] = (counts[tile.kind] ?? 0) + 1;
+    }
+    return counts;
+  }
+
+  int get obstacleCount =>
+      _cells.where((t) => t != null && t.isObstacle).length;
 
   bool get isFull => !_cells.contains(null);
 
@@ -145,12 +188,17 @@ class Board {
     return other;
   }
 
-  /// Text rows, top row first, `.` for empty cells. Inverse of
-  /// [Board.fromRows] apart from tile ids.
+  /// Text rows, top row first, `.` for empty cells and `#` for stones.
+  /// Inverse of [Board.fromRows] apart from tile ids and obstacle kinds.
   List<String> toRows() => [
     for (var row = 0; row < height; row++)
       [
-        for (var col = 0; col < width; col++) at(col, row)?.letter ?? '.',
+        for (var col = 0; col < width; col++)
+          switch (at(col, row)) {
+            null => '.',
+            Tile(kind: TileKind.stone) => stoneMark,
+            final tile => tile.letter,
+          },
       ].join(),
   ];
 

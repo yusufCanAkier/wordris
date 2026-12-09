@@ -1,0 +1,38 @@
+{
+  "id": 128,
+  "kind": "normal",
+  "board": {
+    "w": 6,
+    "h": 8
+  },
+  "prefillRows": 4,
+  "obstacles": [
+    {
+      "type": "stone",
+      "count": 7,
+      "pattern": "column"
+    }
+  ],
+  "goals": [
+    {
+      "type": "obstacles"
+    }
+  ],
+  "assist": 0.22,
+  "minWordLen": 3,
+  "guide": "none",
+  "stars": {
+    "tr": {
+      "three": 39,
+      "two": 80
+    },
+    "en": {
+      "three": 28,
+      "two": 71
+    }
+  },
+  "layout": {
+    "en": 2
+  },
+  "template": "N-engel-3"
+}

@@ -28,7 +28,8 @@ class WordMatch {
 }
 
 /// Finds words written along rows (left to right) and columns (top to
-/// bottom).
+/// bottom). Empty cells and tiles that cannot be read (stones, ice) end a
+/// run of letters.
 class WordFinder {
   const WordFinder(this.dictionary, {this.minLength = 3});
 
@@ -60,22 +61,63 @@ class WordFinder {
   /// Every dictionary word that uses [cell].
   List<WordMatch> findThrough(Board board, Cell cell) {
     final matches = <WordMatch>[];
-    _scanLine(
-      board,
-      [for (var col = 0; col < board.width; col++) Cell(col, cell.row)],
-      WordAxis.horizontal,
-      matches,
-    );
-    _scanLine(
-      board,
-      [for (var row = 0; row < board.height; row++) Cell(cell.col, row)],
-      WordAxis.vertical,
-      matches,
-    );
-    return [
-      for (final match in matches)
-        if (match.cells.contains(cell)) match,
-    ];
+    if (!_readable(board, cell)) return matches;
+    _scanThrough(board, cell, 1, 0, WordAxis.horizontal, matches);
+    _scanThrough(board, cell, 0, 1, WordAxis.vertical, matches);
+    return matches;
+  }
+
+  /// Adds the words through [cell] along the line with step
+  /// ([dCol], [dRow]).
+  void _scanThrough(
+    Board board,
+    Cell cell,
+    int dCol,
+    int dRow,
+    WordAxis axis,
+    List<WordMatch> out,
+  ) {
+    var before = 0;
+    while (board.letterAt(
+          cell.col - (before + 1) * dCol,
+          cell.row - (before + 1) * dRow,
+        ) !=
+        null) {
+      before++;
+    }
+    var after = 0;
+    while (board.letterAt(
+          cell.col + (after + 1) * dCol,
+          cell.row + (after + 1) * dRow,
+        ) !=
+        null) {
+      after++;
+    }
+    final length = before + 1 + after;
+    if (length < minLength) return;
+    final startCol = cell.col - before * dCol;
+    final startRow = cell.row - before * dRow;
+    final text = StringBuffer();
+    for (var i = 0; i < length; i++) {
+      text.write(board.letterAt(startCol + i * dCol, startRow + i * dRow));
+    }
+    final letters = text.toString();
+    for (var from = 0; from <= before; from++) {
+      final firstEnd = from + minLength > before + 1
+          ? from + minLength
+          : before + 1;
+      for (var to = firstEnd; to <= length; to++) {
+        final word = letters.substring(from, to);
+        if (dictionary.contains(word)) {
+          out.add(
+            WordMatch(word, [
+              for (var i = from; i < to; i++)
+                Cell(startCol + i * dCol, startRow + i * dRow),
+            ], axis),
+          );
+        }
+      }
+    }
   }
 
   /// The words that clear together in one step.
@@ -104,18 +146,21 @@ class WordFinder {
   ) {
     var start = 0;
     while (start < line.length) {
-      if (board.isEmptyAt(line[start])) {
+      if (!_readable(board, line[start])) {
         start++;
         continue;
       }
       var end = start;
-      while (end < line.length && !board.isEmptyAt(line[end])) {
+      while (end < line.length && _readable(board, line[end])) {
         end++;
       }
       _scanRun(board, line.sublist(start, end), axis, out);
       start = end;
     }
   }
+
+  static bool _readable(Board board, Cell cell) =>
+      board.tileAt(cell)?.isReadable ?? false;
 
   void _scanRun(
     Board board,
@@ -124,14 +169,11 @@ class WordFinder {
     List<WordMatch> out,
   ) {
     if (run.length < minLength) return;
-    final letters = [for (final cell in run) board.tileAt(cell)!.letter];
+    // Every letter is one UTF-16 unit, so substrings line up with cells.
+    final letters = [for (final cell in run) board.tileAt(cell)!.letter].join();
     for (var from = 0; from + minLength <= run.length; from++) {
-      final buffer = StringBuffer(
-        letters.sublist(from, from + minLength - 1).join(),
-      );
       for (var to = from + minLength; to <= run.length; to++) {
-        buffer.write(letters[to - 1]);
-        final word = buffer.toString();
+        final word = letters.substring(from, to);
         if (dictionary.contains(word)) {
           out.add(WordMatch(word, run.sublist(from, to), axis));
         }

@@ -1,0 +1,57 @@
+{
+  "horizontal": {
+    "layout": [
+      "KU.AT"
+    ],
+    "tray": [
+      "K",
+      "Ş",
+      "S",
+      "T"
+    ],
+    "moves": [
+      {
+        "letter": "Ş",
+        "column": 2,
+        "word": "KUŞ"
+      }
+    ]
+  },
+  "vertical": {
+    "layout": [
+      "....A",
+      "TA..Z"
+    ],
+    "tray": [
+      "Ş",
+      "M",
+      "K"
+    ],
+    "moves": [
+      {
+        "letter": "K",
+        "column": 4,
+        "word": "KAZ"
+      }
+    ]
+  },
+  "longWord": {
+    "layout": [
+      "MAS...",
+      "???P??",
+      "???R??"
+    ],
+    "tray": [
+      "K",
+      "A",
+      "L"
+    ],
+    "moves": [
+      {
+        "letter": "A",
+        "column": 3,
+        "word": "MASA"
+      }
+    ]
+  }
+}

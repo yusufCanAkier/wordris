@@ -28,17 +28,38 @@ enum GuidePhase {
 /// The main mode: pick a tray letter, drop it into a column. Tap a letter
 /// and then a column, or drag the letter onto the column.
 ///
-/// With a [tutorial] only the pointed-out letter and column respond.
+/// With a [tutorial] only the pointed-out letter and column respond until
+/// its last lesson has been read; the game then carries on as usual.
+/// [guide] is the standing help of the early levels: see [GuideLevel].
 class TurnBasedView extends PrototypeGame {
   TurnBasedView(
     TurnBasedGame super.session, {
     required super.feedback,
     this.tutorial,
-  }) : guidePhase = tutorial == null ? null : GuidePhase.pickLetter;
+    this.guide = GuideLevel.none,
+  }) : guidePhase = tutorial == null || tutorial.steps.isEmpty
+           ? null
+           : GuidePhase.pickLetter;
 
   TurnBasedGame get game => session as TurnBasedGame;
 
   final Tutorial? tutorial;
+  final GuideLevel guide;
+
+  /// Seconds since the player last did something.
+  double _idle = 0;
+
+  /// The move being pointed out after a long pause, and how many times
+  /// that has happened in this game.
+  SuggestedMove? _suggested;
+  int _suggestions = 0;
+
+  /// True while a suggested move is on screen.
+  bool get isSuggesting => _suggested != null;
+
+  /// The tray tiles that have a component; the tray is replaced as a whole
+  /// after a "continue".
+  List<Tile> _shownTray = const [];
 
   /// Index into [Tutorial.steps] of the move being taught.
   int guideIndex = 0;
@@ -67,7 +88,7 @@ class TurnBasedView extends PrototypeGame {
 
   // The tutorial card covers the top of the grid.
   @override
-  double get bannerHeight => tutorial == null ? 0.3 : 0.58;
+  double get bannerHeight => guidePhase == null ? 0.3 : 0.58;
 
   /// Centre of tray slot [index], below the grid.
   Vector2 slotCenter(int index) {
@@ -93,11 +114,72 @@ class TurnBasedView extends PrototypeGame {
       final center = slotCenter(slot);
       board.ensureTile(game.tray[slot], center).snapTo(center);
     }
+    _shownTray = [...game.tray];
     _styleTray();
   }
 
+  @override
+  void update(double dt) {
+    super.update(dt);
+    if (guide == GuideLevel.none ||
+        guidePhase != null ||
+        _suggested != null ||
+        busy ||
+        session.isOver) {
+      return;
+    }
+    _idle += dt;
+    final patient = guide == GuideLevel.full;
+    final wait = patient
+        ? GameConfig.fullGuideIdleSeconds
+        : GameConfig.idleGuideSeconds;
+    if (_idle < wait) return;
+    if (!patient && _suggestions >= GameConfig.idleGuideLimit) return;
+    final move = MoveAdvisor.bestMove(game);
+    if (move == null) return;
+    _suggested = move;
+    _suggestions++;
+    _styleTray();
+    notify();
+  }
+
+  void _playerActed() {
+    _idle = 0;
+    if (_suggested == null) return;
+    _suggested = null;
+    _styleTray();
+    notify();
+  }
+
+  /// The first levels show where the selected letter would complete a word.
+  void _showCompletions() {
+    if (guide != GuideLevel.full ||
+        guidePhase != null ||
+        busy ||
+        session.isOver) {
+      board.hintCells = const {};
+      return;
+    }
+    board.hintCells = {
+      for (final MapEntry(key: column, value: words) in MoveAdvisor.completions(
+        game,
+        selectedSlot,
+      ).entries)
+        Cell(column, session.board.landingRow(column)!): words.first,
+    };
+  }
+
   void _styleTray() {
+    // A scripted move whose letter is not in the tray cannot be made; the
+    // player is not left waiting for it.
+    if (guideStep != null &&
+        _guideSlot == null &&
+        guidePhase != GuidePhase.watching &&
+        guidePhase != GuidePhase.lesson) {
+      guidePhase = null;
+    }
     final guideSlot = _guideSlot;
+    final suggested = _suggested;
     for (var slot = 0; slot < game.tray.length; slot++) {
       final tile = board.tileFor(game.tray[slot]);
       if (tile == null) continue;
@@ -108,12 +190,17 @@ class TurnBasedView extends PrototypeGame {
       tile
         ..look = isSelected ? TileLook.selected : TileLook.normal
         ..baseScale = isSelected ? 1.15 : 1.0
-        ..beckon = guidePhase == GuidePhase.pickLetter && slot == guideSlot;
+        ..beckon =
+            (guidePhase == GuidePhase.pickLetter && slot == guideSlot) ||
+            suggested?.slot == slot;
     }
-    final column = guideStep?.column;
-    board.beckonCell = guidePhase == GuidePhase.pickColumn && column != null
+    final column = guidePhase == GuidePhase.pickColumn
+        ? guideStep?.column
+        : suggested?.col;
+    board.beckonCell = column != null
         ? Cell(column, session.board.landingRow(column) ?? 0)
         : null;
+    _showCompletions();
   }
 
   int? _slotAt(Vector2 point) {
@@ -173,6 +260,7 @@ class TurnBasedView extends PrototypeGame {
   @override
   void pointerDown(Vector2 canvasPoint) {
     if (session.isOver) return;
+    _playerActed();
     final point = toBoard(canvasPoint);
     _pressPoint = point;
     _dragging = false;
@@ -294,19 +382,59 @@ class TurnBasedView extends PrototypeGame {
     }
 
     markInteracted();
+    _playerActed();
     if (guidePhase != null) guidePhase = GuidePhase.watching;
+    board.hintCells = const {};
     play(events);
-    board.addTile(game.tray[slot], slotCenter(slot)).appear();
+    // After a "continue" the whole tray is new; that is shown when its turn
+    // comes in the animation.
+    if (!events.any((event) => event is TrayDealt)) {
+      board.addTile(game.tray[slot], slotCenter(slot)).appear();
+      _shownTray = [...game.tray];
+    }
     _styleTray();
     notify();
+  }
+
+  @override
+  void onTrayDealt(TrayDealt event) {
+    enqueue(() {
+      for (final tile in _shownTray) {
+        if (session.board.occupiedCells.every(
+          (cell) => session.board.tileAt(cell)!.id != tile.id,
+        )) {
+          board.removeTile(tile);
+        }
+      }
+      for (var slot = 0; slot < event.tiles.length; slot++) {
+        board.ensureTile(event.tiles[slot], slotCenter(slot))
+          ..snapTo(slotCenter(slot))
+          ..appear();
+      }
+      _shownTray = [...event.tiles];
+      selectedSlot = 0;
+      _styleTray();
+      return 0.2;
+    });
+  }
+
+  /// Takes a lost level back into play, if the rules still allow it.
+  bool continueAfterLoss() {
+    final level = game;
+    if (level is! LevelGame || !level.canContinue) return false;
+    final events = level.continueAfterLoss();
+    reopen();
+    _playerActed();
+    play(events);
+    return true;
   }
 
   @override
   void onSettled() {
     if (guidePhase == GuidePhase.watching) {
       guidePhase = GuidePhase.lesson;
-      _styleTray();
     }
+    _styleTray();
   }
 
   /// Moves on from the lesson on screen to the next guided move, or ends

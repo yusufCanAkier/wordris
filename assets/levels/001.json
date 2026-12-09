@@ -1,0 +1,30 @@
+{
+  "id": 1,
+  "kind": "tutorial",
+  "board": {
+    "w": 5,
+    "h": 6
+  },
+  "prefillRows": 1,
+  "obstacles": [],
+  "goals": [
+    {
+      "type": "words",
+      "count": 2
+    }
+  ],
+  "assist": 1.0,
+  "minWordLen": 3,
+  "guide": "full",
+  "stars": {
+    "tr": {
+      "three": 2,
+      "two": 4
+    },
+    "en": {
+      "three": 2,
+      "two": 4
+    }
+  },
+  "script": "horizontal"
+}

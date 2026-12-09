@@ -1,0 +1,33 @@
+{
+  "id": 54,
+  "kind": "normal",
+  "board": {
+    "w": 6,
+    "h": 8
+  },
+  "prefillRows": 5,
+  "obstacles": [],
+  "goals": [
+    {
+      "type": "longWords",
+      "count": 5,
+      "minLen": 4
+    }
+  ],
+  "assist": 0.25,
+  "minWordLen": 3,
+  "guide": "none",
+  "stars": {
+    "tr": {
+      "three": 34,
+      "two": 44
+    },
+    "en": {
+      "three": 33,
+      "two": 47
+    }
+  },
+  "layout": {
+    "tr": 1
+  }
+}

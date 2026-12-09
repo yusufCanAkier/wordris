@@ -1,0 +1,33 @@
+{
+  "id": 109,
+  "kind": "normal",
+  "board": {
+    "w": 6,
+    "h": 8
+  },
+  "prefillRows": 6,
+  "obstacles": [],
+  "goals": [
+    {
+      "type": "score",
+      "points": 160
+    }
+  ],
+  "assist": 0.18,
+  "minWordLen": 3,
+  "guide": "none",
+  "stars": {
+    "tr": {
+      "three": 48,
+      "two": 61
+    },
+    "en": {
+      "three": 54,
+      "two": 66
+    }
+  },
+  "layout": {
+    "tr": 2
+  },
+  "template": "N-puan"
+}

@@ -1,0 +1,33 @@
+{
+  "id": 299,
+  "kind": "normal",
+  "board": {
+    "w": 6,
+    "h": 8
+  },
+  "prefillRows": 6,
+  "obstacles": [],
+  "goals": [
+    {
+      "type": "words",
+      "count": 17
+    }
+  ],
+  "assist": 0.12,
+  "minWordLen": 3,
+  "guide": "none",
+  "stars": {
+    "tr": {
+      "three": 44,
+      "two": 51
+    },
+    "en": {
+      "three": 43,
+      "two": 51
+    }
+  },
+  "layout": {
+    "en": 1
+  },
+  "template": "N-kelime"
+}

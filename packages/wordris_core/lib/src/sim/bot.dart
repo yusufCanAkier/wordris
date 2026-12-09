@@ -1,0 +1,185 @@
+import '../board.dart';
+import '../dictionary.dart';
+import '../level.dart';
+import '../modes/level_game.dart';
+import '../rng.dart';
+
+/// Every run of two or more letters that occurs inside a word: what the bot
+/// takes for "this could become a word".
+class FragmentIndex {
+  FragmentIndex(Dictionary dictionary) {
+    for (final word in dictionary.words) {
+      for (var from = 0; from < word.length; from++) {
+        for (var to = from + 2; to <= word.length; to++) {
+          _fragments.add(word.substring(from, to));
+        }
+      }
+    }
+  }
+
+  final Set<String> _fragments = {};
+
+  bool contains(String letters) => _fragments.contains(letters);
+}
+
+class BotOutcome {
+  const BotOutcome({
+    required this.won,
+    required this.moves,
+    required this.score,
+    required this.words,
+  });
+
+  final bool won;
+  final int moves;
+  final int score;
+  final int words;
+}
+
+/// The bot the level numbers are tuned against.
+///
+/// Each turn it looks at every tray letter in every column. A move that
+/// scores is noticed with probability [notice] (0.4: a casual player, 0.8:
+/// a careful one). Of the moves it notices it plays the one worth most for
+/// the level's goal; when it notices none it sets a word up: it puts a
+/// letter where it extends the longest run that occurs inside some word,
+/// preferring low columns. It never uses "continue".
+class LevelBot {
+  LevelBot(this.fragments, {this.notice = 0.4, this.moveCap = 250});
+
+  final FragmentIndex fragments;
+  final double notice;
+
+  /// A game that takes longer counts as lost.
+  final int moveCap;
+
+  BotOutcome play(LevelGame game, SeededRng rng) {
+    final level = game.level;
+    final wantsObstacles = level.hasObstacleGoal;
+    LongWordsGoal? longGoal;
+    for (final goal in level.goals) {
+      if (goal is LongWordsGoal) longGoal ??= goal;
+    }
+
+    while (!game.isOver && game.moves < moveCap) {
+      final board = game.board;
+      final options = [
+        for (var slot = 0; slot < game.tray.length; slot++)
+          for (var col = 0; col < board.width; col++)
+            if (game.canDrop(col)) (slot, col),
+      ];
+      final crowded = board.emptyCount <= 6;
+      final longPending =
+          longGoal != null &&
+          game.wordsOfLength(longGoal.minLen) < longGoal.count;
+
+      (int, int)? best;
+      var bestValue = 0;
+      final noticed = <(int, int)>{};
+      for (final option in options) {
+        final outcome = game.preview(option.$1, option.$2)!;
+        if (outcome.score <= 0 || rng.nextDouble() >= notice) continue;
+        var value = outcome.score;
+        if (wantsObstacles) value += 40 * outcome.obstaclesCleared;
+        if (longPending) {
+          for (final word in outcome.words) {
+            value += word.runes.length >= longGoal.minLen
+                ? 60
+                : (crowded ? 0 : -30);
+          }
+        }
+        noticed.add(option);
+        // Ties go to the later option, as in the original measurements.
+        if (best == null || value >= bestValue) {
+          best = option;
+          bestValue = value;
+        }
+      }
+
+      if (best != null && (bestValue > 0 || crowded)) {
+        game.drop(best.$1, best.$2);
+        continue;
+      }
+
+      final unnoticed = [
+        for (final option in options)
+          if (!noticed.contains(option)) option,
+      ];
+      final pool = unnoticed.isEmpty ? options : unnoticed;
+      (int, int)? chosen;
+      var chosenValue = double.negativeInfinity;
+      for (final option in pool) {
+        final value =
+            _setupValue(game, option.$1, option.$2, wantsObstacles) +
+            rng.nextDouble() * 0.5;
+        if (value > chosenValue) {
+          chosen = option;
+          chosenValue = value;
+        }
+      }
+      game.drop(chosen!.$1, chosen.$2);
+    }
+    return BotOutcome(
+      won: game.isWon,
+      moves: game.moves,
+      score: game.score,
+      words: game.words.length,
+    );
+  }
+
+  double _setupValue(LevelGame game, int slot, int col, bool wantsObstacles) {
+    final board = game.board;
+    final letter = game.tray[slot].letter;
+    final row = board.landingRow(col)!;
+
+    var from = col;
+    while (board.letterAt(from - 1, row) != null) {
+      from--;
+    }
+    var to = col;
+    while (board.letterAt(to + 1, row) != null) {
+      to++;
+    }
+    final line = [
+      for (var c = from; c <= to; c++)
+        c == col ? letter : board.letterAt(c, row)!,
+    ];
+    var across = 1;
+    for (var i = 0; i <= col - from; i++) {
+      for (var j = col - from; j < line.length; j++) {
+        final length = j - i + 1;
+        if (length > across &&
+            fragments.contains(line.sublist(i, j + 1).join())) {
+          across = length;
+        }
+      }
+    }
+
+    final stack = StringBuffer(letter);
+    var down = 1;
+    var length = 1;
+    for (var r = row + 1; r < board.height; r++) {
+      final below = board.letterAt(col, r);
+      if (below == null) break;
+      stack.write(below);
+      length++;
+      if (fragments.contains(stack.toString())) down = length;
+    }
+
+    var beside = 0.0;
+    if (wantsObstacles) {
+      for (final (dCol, dRow) in const [(1, 0), (-1, 0), (0, 1)]) {
+        if (_isObstacle(board, col + dCol, row + dRow)) beside = 0.8;
+      }
+    }
+    return across + down + beside - 0.35 * (board.height - 1 - row);
+  }
+
+  static bool _isObstacle(Board board, int col, int row) {
+    if (col < 0 || col >= board.width || row < 0 || row >= board.height) {
+      return false;
+    }
+    final tile = board.at(col, row);
+    return tile != null && !tile.isReadable;
+  }
+}

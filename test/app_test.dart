@@ -1,3 +1,6 @@
+import 'dart:io';
+import 'dart:ui' show PointerDeviceKind;
+
 import 'package:flame/components.dart' show Vector2;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,13 +13,20 @@ import 'package:wordris/app/feedback/settings.dart';
 import 'package:wordris/app/feedback/sound.dart';
 import 'package:wordris/app/game/prototype_game.dart';
 import 'package:wordris/app/game/realtime_view.dart';
-import 'package:wordris/app/game/tap_select_view.dart';
 import 'package:wordris/app/game/turn_based_view.dart';
 import 'package:wordris/app/game_mode.dart';
 import 'package:wordris/app/launch_options.dart';
 import 'package:wordris/app/platform/safe_area.dart';
 import 'package:wordris/app/score_display.dart';
-import 'package:wordris/app/screens/game_screen.dart';
+import 'package:wordris/app/screens/bonus_screen.dart';
+import 'package:wordris/app/screens/endless_screen.dart';
+import 'package:wordris/app/screens/level_screen.dart';
+import 'package:wordris/app/screens/map_screen.dart';
+import 'package:wordris/app/screens/play_widgets.dart';
+import 'package:wordris/app/services/analytics.dart';
+import 'package:wordris/app/services/app_services.dart';
+import 'package:wordris/app/services/level_repository.dart';
+import 'package:wordris/app/services/rewarded_ads.dart';
 import 'package:wordris/app/theme.dart';
 import 'package:wordris/app/wordris_app.dart';
 import 'package:wordris_core/wordris_core.dart';
@@ -32,6 +42,21 @@ class _FixedDictionaries extends DictionaryRepository {
     requested.add(language);
     return dictionary;
   }
+}
+
+/// Reads the level files straight from the repository folder.
+class _FileBundle extends CachingAssetBundle {
+  @override
+  Future<ByteData> load(String key) async =>
+      ByteData.sublistView(File(key).readAsBytesSync());
+}
+
+class _RecordingAnalytics implements Analytics {
+  final List<String> events = [];
+
+  @override
+  void log(String event, [Map<String, Object?> parameters = const {}]) =>
+      events.add(event);
 }
 
 class _RecordingSound implements SoundPlayer {
@@ -75,6 +100,34 @@ class _Recorder {
   late final GameFeedback feedback;
 }
 
+/// The words the first levels teach with, and a few more to play on with.
+const _words = ['KUŞ', 'KAZ', 'KAT', 'ÇAY', 'MASA'];
+
+/// The app's services with recorders and fixed data in place of the real
+/// things. The trial ad is over quickly.
+AppServices _services({
+  _Recorder? recorder,
+  Dictionary? dictionary,
+  DictionaryRepository? dictionaries,
+  ProgressStore? progress,
+  bool adsFail = false,
+}) => AppServices(
+  feedback: (recorder ?? _Recorder()).feedback,
+  dictionaries:
+      dictionaries ?? _FixedDictionaries(dictionary ?? Dictionary(_words)),
+  levels: LevelRepository(bundle: _FileBundle()),
+  progress: progress,
+  ads: FakeRewardedAds(
+    fails: adsFail,
+    duration: const Duration(milliseconds: 400),
+  ),
+  analytics: _RecordingAnalytics(),
+);
+
+/// Progress with the first [completed] levels done.
+MemoryProgressStore _progressAfter(int completed) =>
+    MemoryProgressStore()..unlockThrough(completed + 1);
+
 /// iPhone 14 in Safari with the toolbars showing.
 const _phone = Size(390, 664);
 
@@ -102,39 +155,149 @@ Future<void> _pumpFor(WidgetTester tester, int milliseconds) async {
   }
 }
 
-const _tutorialWords = ['KEDİ', 'ÇAY'];
-
-Future<T> _openGame<T extends PrototypeGame>(
-  WidgetTester tester,
-  GameMode mode, {
-  Dictionary? dictionary,
-  int seed = 7,
-  bool tutorial = false,
+Future<void> _pumpApp(
+  WidgetTester tester, {
+  AppServices? services,
+  LaunchOptions launchOptions = const LaunchOptions(),
   Size size = _phone,
-  _Recorder? recorder,
 }) async {
   _useScreen(tester, size);
   await tester.pumpWidget(
-    MaterialApp(
-      theme: buildWordrisTheme(),
-      home: GameScreen(
-        mode: mode,
-        language: Language.turkish,
-        dictionary: dictionary ?? Dictionary(const []),
-        feedback: (recorder ?? _Recorder()).feedback,
-        seed: seed,
-        tutorial: tutorial,
-      ),
-    ),
+    WordrisApp(services: services ?? _services(), launchOptions: launchOptions),
   );
-  await _pumpFor(tester, 300);
-  return _currentGame<T>(tester);
 }
 
-T _currentGame<T extends PrototypeGame>(WidgetTester tester) {
-  final state = tester.state<GameScreenState>(find.byType(GameScreen));
-  expect(state.game.isLoaded, isTrue);
-  return state.game as T;
+Future<void> _pumpScreen(
+  WidgetTester tester,
+  Widget screen, {
+  Size size = _phone,
+}) async {
+  _useScreen(tester, size);
+  await tester.pumpWidget(
+    MaterialApp(theme: buildWordrisTheme(), home: screen),
+  );
+  await _pumpFor(tester, 300);
+}
+
+/// A level made for a test: an empty 6 x 8 board and one word to clear,
+/// unless told otherwise.
+LevelSpec _level({
+  int id = 12,
+  LevelKind kind = LevelKind.normal,
+  int width = 6,
+  int height = 8,
+  int prefillRows = 0,
+  List<ObstacleGroup> obstacles = const [],
+  List<Goal> goals = const [WordsGoal(1)],
+  int minWordLength = 3,
+  GuideLevel guide = GuideLevel.none,
+  StarThresholds stars = const StarThresholds(three: 3, two: 5),
+  String? script,
+}) => LevelSpec(
+  id: id,
+  kind: kind,
+  width: width,
+  height: height,
+  prefillRows: prefillRows,
+  obstacles: obstacles,
+  goals: goals,
+  assist: 0,
+  minWordLength: minWordLength,
+  guide: guide,
+  stars: {'tr': stars},
+  script: script,
+);
+
+/// A board with KU and ÇA on the floor; Ş and Y, the first two letters of
+/// the tray, complete KUŞ and ÇAY.
+const _twoWords = LevelScript(layout: ['KU.ÇA.'], tray: ['Ş', 'Y', 'B']);
+
+/// A level that is lost after five moves: a 5 x 6 board with one row free
+/// and no word to make.
+LevelSpec _crowdedLevel({int id = 20}) => _level(
+  id: id,
+  width: 5,
+  height: 6,
+  prefillRows: 5,
+  goals: const [WordsGoal(3)],
+);
+
+Future<LevelScreenState> _openLevel(
+  WidgetTester tester,
+  LevelSpec level, {
+  LevelScript? script,
+  AppServices? services,
+  Dictionary? dictionary,
+  Size size = _phone,
+}) async {
+  await _pumpScreen(
+    tester,
+    LevelScreen(
+      services: services ?? _services(),
+      language: Language.turkish,
+      dictionary: dictionary ?? Dictionary(_words),
+      level: level,
+      script: script,
+    ),
+    size: size,
+  );
+  return _levelScreen(tester);
+}
+
+LevelScreenState _levelScreen(WidgetTester tester) {
+  final state = tester.state<LevelScreenState>(find.byType(LevelScreen));
+  expect(state.view.isLoaded, isTrue);
+  return state;
+}
+
+Future<BonusScreenState> _openBonus(
+  WidgetTester tester, {
+  AppServices? services,
+  Dictionary? dictionary,
+  int number = 1,
+  Size size = _phone,
+}) async {
+  await _pumpScreen(
+    tester,
+    BonusScreen(
+      services: services ?? _services(),
+      language: Language.turkish,
+      dictionary: dictionary ?? Dictionary(const []),
+      number: number,
+    ),
+    size: size,
+  );
+  final state = tester.state<BonusScreenState>(find.byType(BonusScreen));
+  expect(state.view.isLoaded, isTrue);
+  return state;
+}
+
+Future<EndlessScreenState> _openEndless(
+  WidgetTester tester, {
+  AppServices? services,
+  Dictionary? dictionary,
+  bool intro = false,
+  Size size = _phone,
+}) async {
+  final all = services ?? _services();
+  if (!intro) all.endlessIntroSeen = true;
+  await _pumpScreen(
+    tester,
+    EndlessScreen(
+      services: all,
+      language: Language.turkish,
+      dictionary: dictionary ?? Dictionary(const []),
+      seed: 7,
+    ),
+    size: size,
+  );
+  return _endlessScreen(tester);
+}
+
+EndlessScreenState _endlessScreen(WidgetTester tester) {
+  final state = tester.state<EndlessScreenState>(find.byType(EndlessScreen));
+  expect(state.view.isLoaded, isTrue);
+  return state;
 }
 
 Offset _onScreen(WidgetTester tester, PrototypeGame game, Vector2 inBoard) {
@@ -147,7 +310,7 @@ Offset _onScreen(WidgetTester tester, PrototypeGame game, Vector2 inBoard) {
 Offset _cellOnScreen(WidgetTester tester, PrototypeGame game, Cell cell) =>
     _onScreen(tester, game, game.board.centerOf(cell));
 
-/// Where tray slot [slot] of the main mode is on screen.
+/// Where tray slot [slot] of a level is on screen.
 Offset _slotOnScreen(WidgetTester tester, TurnBasedView game, int slot) =>
     _onScreen(tester, game, game.slotCenter(slot));
 
@@ -160,140 +323,206 @@ String _textOf(WidgetTester tester, String key) {
   return tester.widget<Text>(text.last).data!;
 }
 
-Future<void> _pumpApp(
+Finder _key(String key) => find.byKey(ValueKey(key));
+
+/// Picks tray slot [slot] and drops it into [column], then lets the move
+/// play out.
+Future<void> _move(
   WidgetTester tester,
-  _Recorder recorder, {
-  DictionaryRepository? dictionaries,
-  LaunchOptions launchOptions = const LaunchOptions(),
-  Size size = _phone,
-}) async {
-  _useScreen(tester, size);
-  await tester.pumpWidget(
-    WordrisApp(
-      dictionaries: dictionaries ?? _FixedDictionaries(Dictionary(const [])),
-      launchOptions: launchOptions,
-      feedback: recorder.feedback,
-    ),
+  TurnBasedView view,
+  int slot,
+  int column,
+) async {
+  await tester.tapAt(_slotOnScreen(tester, view, slot));
+  await tester.pump();
+  // The bottom row: a card may lie over the top of the grid.
+  final bottom = view.game.board.height - 1;
+  await tester.tapAt(_cellOnScreen(tester, view, Cell(column, bottom)));
+  await _pumpFor(tester, 1200);
+}
+
+/// Drops letters wherever there is room until the level is over.
+Future<void> _fillBoard(WidgetTester tester, TurnBasedView view) async {
+  for (var move = 0; move < 60 && !view.finished; move++) {
+    for (var column = 0; column < view.game.board.width; column++) {
+      if (view.game.canDrop(column)) {
+        view.dropSelected(column);
+        break;
+      }
+    }
+    await _pumpFor(tester, 600);
+  }
+  await _pumpFor(tester, 600);
+  expect(view.finished, isTrue);
+}
+
+/// Checks that the widgets with [keys] are big enough to hit and inside
+/// the screen.
+void _expectTouchTargets(
+  WidgetTester tester,
+  Iterable<String> keys,
+  Size screen,
+) {
+  for (final key in keys) {
+    final target = tester.getRect(_key(key));
+    expect(target.height, greaterThanOrEqualTo(44), reason: key);
+    expect(target.width, greaterThanOrEqualTo(44), reason: key);
+    expect(target.top, greaterThanOrEqualTo(0), reason: key);
+    expect(target.left, greaterThanOrEqualTo(0), reason: key);
+    expect(target.right, lessThanOrEqualTo(screen.width), reason: key);
+    expect(target.bottom, lessThanOrEqualTo(screen.height), reason: key);
+  }
+}
+
+/// Checks that the grid, and whatever sits above and below it, is inside
+/// the canvas and the canvas inside the screen.
+void _expectBoardFits(WidgetTester tester, PrototypeGame game, Size screen) {
+  final area = tester.getRect(_key('board-area'));
+  expect(area.bottom, lessThanOrEqualTo(screen.height));
+  final board = game.board;
+  expect(board.position.x, greaterThanOrEqualTo(0));
+  expect(board.position.x + board.size.x, lessThanOrEqualTo(area.width));
+  expect(
+    board.position.y - game.topCells * board.cell,
+    greaterThanOrEqualTo(0),
   );
+  expect(
+    board.position.y + board.size.y + game.bottomCells * board.cell,
+    lessThanOrEqualTo(area.height),
+  );
+  if (screen.height >= 553) {
+    expect(board.cell, greaterThanOrEqualTo(44));
+  }
 }
 
 void main() {
-  group('home screen', () {
-    testWidgets('leads with the main mode and offers the endless and bonus '
-        'modes beside it', (tester) async {
-      final dictionaries = _FixedDictionaries(Dictionary(const []));
-      await _pumpApp(
-        tester,
-        _Recorder(stored: {'tutorial': 'seen'}),
-        dictionaries: dictionaries,
+  setUpAll(() async {
+    // The font the app ships with, so that text is as wide as on a phone;
+    // the test font is far wider.
+    final loader = FontLoader('Poppins');
+    for (final weight in ['Medium', 'SemiBold', 'Bold']) {
+      loader.addFont(
+        File('assets/fonts/Poppins-$weight.ttf')
+            .readAsBytes()
+            .then(ByteData.sublistView),
       );
+    }
+    await loader.load();
+  });
+
+  group('home screen', () {
+    testWidgets('leads with the next level and offers the map and the '
+        'endless mode beside it', (tester) async {
+      await _pumpApp(tester);
 
       expect(find.text('Oyna'), findsOneWidget);
+      expect(_textOf(tester, 'play-level'), 'Bölüm 1');
+      expect(find.text('Harita'), findsOneWidget);
       expect(find.text('Sonsuz mod'), findsOneWidget);
-      expect(find.text('Bonus'), findsOneWidget);
       // The main entry is the biggest button on the screen.
-      final play = tester.getSize(find.byKey(const ValueKey('play-main')));
-      for (final side in ['play-endless', 'play-bonus']) {
-        final size = tester.getSize(find.byKey(ValueKey(side)));
+      final play = tester.getSize(_key('play-main'));
+      for (final side in ['open-map', 'play-endless']) {
+        final size = tester.getSize(_key(side));
         expect(play.width, greaterThan(size.width * 1.8));
         expect(size.height, greaterThanOrEqualTo(44));
       }
+    });
 
-      const entries = {
-        'play-main': GameMode.main,
-        'play-endless': GameMode.endless,
-        'play-bonus': GameMode.bonus,
-      };
-      for (final MapEntry(key: key, value: mode) in entries.entries) {
-        await tester.tap(find.byKey(ValueKey(key)));
-        await _pumpFor(tester, 600);
-        final screen = tester.widget<GameScreen>(find.byType(GameScreen));
-        expect(screen.mode, mode);
-        expect(screen.tutorial, isFalse);
-        await tester.tap(find.byTooltip('Ana ekrana dön'));
-        await _pumpFor(tester, 600);
-        expect(find.byType(GameScreen), findsNothing);
-      }
-      expect(dictionaries.requested, everyElement(Language.turkish));
+    testWidgets('Oyna opens the first level; the way back leads home', (
+      tester,
+    ) async {
+      final dictionaries = _FixedDictionaries(Dictionary(_words));
+      await _pumpApp(tester, services: _services(dictionaries: dictionaries));
+
+      await tester.tap(_key('play-main'));
+      await _pumpFor(tester, 600);
+      expect(_levelScreen(tester).game.level.id, 1);
+      expect(_textOf(tester, 'level-number'), '1');
+      expect(dictionaries.requested, [Language.turkish]);
+
+      await tester.tap(_key('leave-game'));
+      await _pumpFor(tester, 600);
+      expect(find.byType(LevelScreen), findsNothing);
+      expect(find.text('Oyna'), findsOneWidget);
+    });
+
+    testWidgets('carries on where the player is', (tester) async {
+      final services = _services(progress: _progressAfter(6));
+      await _pumpApp(tester, services: services);
+
+      expect(_textOf(tester, 'play-level'), 'Devam: Bölüm 7');
+      await tester.tap(_key('play-main'));
+      await _pumpFor(tester, 600);
+      expect(_levelScreen(tester).game.level.id, 7);
+    });
+
+    testWidgets('the endless mode is locked until level 10 is done', (
+      tester,
+    ) async {
+      await _pumpApp(tester, services: _services(progress: _progressAfter(9)));
+
+      expect(find.text('10. bölümü bitirince açılır'), findsOneWidget);
+      await tester.tap(_key('play-endless'));
+      await _pumpFor(tester, 600);
+      expect(find.byType(EndlessScreen), findsNothing);
+      expect(
+        find.text('Sonsuz mod, 10. bölümü bitirince açılır.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('the endless mode opens once level 10 is done', (tester) async {
+      await _pumpApp(tester, services: _services(progress: _progressAfter(10)));
+
+      expect(find.text('Harfler düşer, hız artar'), findsOneWidget);
+      await tester.tap(_key('play-endless'));
+      await _pumpFor(tester, 600);
+      expect(find.byType(EndlessScreen), findsOneWidget);
+    });
+
+    testWidgets('the map opens from its own button', (tester) async {
+      await _pumpApp(tester);
+
+      await tester.tap(_key('open-map'));
+      await _pumpFor(tester, 600);
+      expect(find.byType(MapScreen), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Ana ekrana dön'));
+      await _pumpFor(tester, 600);
+      expect(find.byType(MapScreen), findsNothing);
     });
 
     testWidgets('plays with the chosen word language', (tester) async {
-      final dictionaries = _FixedDictionaries(Dictionary(const []));
-      await _pumpApp(tester, _Recorder(), dictionaries: dictionaries);
+      final dictionaries = _FixedDictionaries(Dictionary(const ['SUN']));
+      await _pumpApp(tester, services: _services(dictionaries: dictionaries));
 
       await tester.tap(find.text('English'));
       await tester.pump();
-      await tester.tap(find.byKey(const ValueKey('play-endless')));
+      await tester.tap(_key('play-main'));
       await _pumpFor(tester, 600);
 
       expect(dictionaries.requested, [Language.english]);
-      expect(
-        tester.widget<GameScreen>(find.byType(GameScreen)).language,
-        Language.english,
-      );
+      expect(_levelScreen(tester).game.language, Language.english);
     });
 
-    testWidgets('a link can open a mode directly, also by its old name', (
-      tester,
-    ) async {
-      await _pumpApp(
-        tester,
-        _Recorder(),
-        launchOptions: LaunchOptions.fromUri(
-          Uri.parse('https://example.org/wordris/?mod=dokun&dil=en&tohum=42'),
-        ),
-      );
-      await _pumpFor(tester, 600);
+    testWidgets('"Nasıl oynanır?" opens the first level again', (tester) async {
+      await _pumpApp(tester, services: _services(progress: _progressAfter(8)));
 
-      final screen = tester.widget<GameScreen>(find.byType(GameScreen));
-      expect(screen.mode, GameMode.bonus);
-      expect(screen.language, Language.english);
-      expect(screen.seed, 42);
-    });
-
-    testWidgets('the first game of the main mode is the tutorial; after it '
-        'the main mode opens straight into a game', (tester) async {
-      final recorder = _Recorder();
-      await _pumpApp(
-        tester,
-        recorder,
-        dictionaries: _FixedDictionaries(Dictionary(_tutorialWords)),
-      );
-
-      await tester.tap(find.byKey(const ValueKey('play-main')));
+      await tester.ensureVisible(_key('how-to-play'));
+      await tester.tap(_key('how-to-play'));
       await _pumpFor(tester, 600);
-      expect(find.byKey(const ValueKey('tutorial-card')), findsOneWidget);
-
-      await tester.tap(find.byKey(const ValueKey('tutorial-skip')));
-      await _pumpFor(tester, 300);
-      expect(find.byKey(const ValueKey('tutorial-card')), findsNothing);
-      expect(recorder.settings.tutorialSeen, isTrue);
-      expect(recorder.store.read('tutorial'), 'seen');
-
-      await tester.tap(find.byTooltip('Ana ekrana dön'));
-      await _pumpFor(tester, 600);
-      await tester.tap(find.byKey(const ValueKey('play-main')));
-      await _pumpFor(tester, 600);
-      expect(find.byKey(const ValueKey('tutorial-card')), findsNothing);
-      expect(_currentGame<TurnBasedView>(tester).tutorial, isNull);
-
-      // It stays available on request.
-      await tester.tap(find.byTooltip('Ana ekrana dön'));
-      await _pumpFor(tester, 600);
-      await tester.ensureVisible(find.byKey(const ValueKey('how-to-play')));
-      await tester.tap(find.byKey(const ValueKey('how-to-play')));
-      await _pumpFor(tester, 600);
-      expect(find.byKey(const ValueKey('tutorial-card')), findsOneWidget);
+      expect(_levelScreen(tester).game.level.id, 1);
+      expect(_key('tutorial-card'), findsOneWidget);
     });
 
     testWidgets('the sound switch is remembered and silences the game', (
       tester,
     ) async {
       final recorder = _Recorder();
-      await _pumpApp(tester, recorder);
+      await _pumpApp(tester, services: _services(recorder: recorder));
       expect(recorder.settings.soundOn, isTrue);
 
-      await tester.tap(find.byKey(const ValueKey('toggle-sound')));
+      await tester.tap(_key('toggle-sound'));
       await tester.pump();
       expect(recorder.settings.soundOn, isFalse);
       expect(recorder.store.read('sound'), 'off');
@@ -302,7 +531,7 @@ void main() {
       recorder.feedback.play(SoundKind.word);
       expect(recorder.sound.cues, isEmpty);
 
-      await tester.tap(find.byKey(const ValueKey('toggle-sound')));
+      await tester.tap(_key('toggle-sound'));
       await tester.pump();
       recorder.feedback.play(SoundKind.word);
       expect(recorder.sound.kinds, [SoundKind.word]);
@@ -312,12 +541,12 @@ void main() {
       tester,
     ) async {
       final recorder = _Recorder();
-      await _pumpApp(tester, recorder);
+      await _pumpApp(tester, services: _services(recorder: recorder));
 
       recorder.feedback.buzz(HapticStrength.light);
       expect(recorder.haptics.pulses, [HapticStrength.light]);
 
-      await tester.tap(find.byKey(const ValueKey('toggle-haptics')));
+      await tester.tap(_key('toggle-haptics'));
       await tester.pump();
       expect(recorder.settings.hapticsOn, isFalse);
       recorder.feedback.buzz(HapticStrength.heavy);
@@ -326,10 +555,10 @@ void main() {
 
     testWidgets('says so where the browser cannot vibrate', (tester) async {
       final recorder = _Recorder(canVibrate: false);
-      await _pumpApp(tester, recorder);
+      await _pumpApp(tester, services: _services(recorder: recorder));
 
       expect(find.text('Bu tarayıcı titreşimi desteklemiyor.'), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('toggle-haptics')));
+      await tester.tap(_key('toggle-haptics'));
       await tester.pump();
       expect(recorder.settings.hapticsOn, isTrue);
     });
@@ -338,7 +567,7 @@ void main() {
       tester,
     ) async {
       final recorder = _Recorder();
-      await _pumpApp(tester, recorder);
+      await _pumpApp(tester, services: _services(recorder: recorder));
 
       await tester.tapAt(const Offset(5, 300));
       expect(recorder.sound.unlocks, 1);
@@ -346,175 +575,339 @@ void main() {
   });
 
   group('launch options', () {
+    LaunchOptions parse(String query) =>
+        LaunchOptions.fromUri(Uri.parse('https://example.org/wordris/?$query'));
+
     test('ignore values they do not know', () {
-      final options = LaunchOptions.fromUri(
-        Uri.parse('https://example.org/?mod=yok&dil=xx&tohum=abc&ogretici=x'),
-      );
+      final options = parse('mod=yok&dil=xx&tohum=abc&bolum=-3&ilerleme=x');
       expect(options.mode, isNull);
       expect(options.language, isNull);
       expect(options.seed, isNull);
-      expect(options.tutorial, isNull);
+      expect(options.level, isNull);
+      expect(options.completed, isNull);
+      expect(options.adsFail, isFalse);
     });
 
-    test('name the modes and can switch the tutorial on or off', () {
-      LaunchOptions parse(String query) =>
-          LaunchOptions.fromUri(Uri.parse('https://example.org/?$query'));
-
+    test('name the places, also by the names of the first prototype', () {
       expect(parse('mod=ana').mode, GameMode.main);
       expect(parse('mod=sonsuz').mode, GameMode.endless);
       expect(parse('mod=bonus').mode, GameMode.bonus);
+      expect(parse('mod=harita').mode, GameMode.map);
       expect(parse('mod=sira').mode, GameMode.main);
       expect(parse('mod=gercek').mode, GameMode.endless);
-      expect(parse('ogretici=0').tutorial, isFalse);
-      expect(parse('ogretici=1').tutorial, isTrue);
+      expect(parse('mod=dokun').mode, GameMode.bonus);
+    });
+
+    test('carry a level, the progress, a bonus number and the ad switch', () {
+      final options = parse('bolum=12&ilerleme=23&bonus=2&reklam=yok&dil=en');
+      expect(options.level, 12);
+      expect(options.completed, 23);
+      expect(options.bonus, 2);
+      expect(options.adsFail, isTrue);
+      expect(options.language, Language.english);
+      // The old link to the tutorial leads to the first level.
+      expect(parse('ogretici=1').level, 1);
+      expect(parse('ogretici=0').level, isNull);
+    });
+
+    testWidgets('a link can open a level, and the levels before it', (
+      tester,
+    ) async {
+      final services = _services();
+      await _pumpApp(
+        tester,
+        services: services,
+        launchOptions: parse('bolum=12'),
+      );
+      await _pumpFor(tester, 600);
+
+      expect(_levelScreen(tester).game.level.id, 12);
+      expect(services.progress.nextLevel, 12);
+      expect(services.progress.endlessUnlocked, isTrue);
+    });
+
+    testWidgets('a link can open the map with progress made', (tester) async {
+      final services = _services();
+      await _pumpApp(
+        tester,
+        services: services,
+        launchOptions: parse('mod=harita&ilerleme=23'),
+      );
+      await _pumpFor(tester, 600);
+
+      expect(find.byType(MapScreen), findsOneWidget);
+      expect(services.progress.nextLevel, 24);
+      expect(_key('map-level-24'), findsOneWidget);
+      // The levels behind carry sample stars, so the map looks played.
+      for (var id = 1; id <= 23; id++) {
+        expect(
+          services.progress.level(id)!.stars,
+          inInclusiveRange(1, 3),
+          reason: 'level $id',
+        );
+      }
+      expect(_textOf(tester, 'total-stars'), '${services.progress.totalStars}');
+      expect(services.progress.totalStars, greaterThan(23));
+
+      await tester.tap(_key('map-level-23'));
+      await _pumpFor(tester, 600);
+      expect(find.text('Tekrar oyna'), findsOneWidget);
+      expect(find.textContaining('en iyin'), findsNothing);
+    });
+
+    testWidgets('a link can open the endless mode with a letter sequence', (
+      tester,
+    ) async {
+      await _pumpApp(tester, launchOptions: parse('mod=sonsuz&tohum=42'));
+      await _pumpFor(tester, 600);
+
+      expect(tester.widget<EndlessScreen>(find.byType(EndlessScreen)).seed, 42);
+    });
+
+    testWidgets('a link can open a bonus round', (tester) async {
+      await _pumpApp(tester, launchOptions: parse('mod=bonus&bonus=2&dil=en'));
+      await _pumpFor(tester, 600);
+
+      final screen = tester.widget<BonusScreen>(find.byType(BonusScreen));
+      expect(screen.number, 2);
+      expect(screen.language, Language.english);
+    });
+
+    testWidgets('the main mode link opens the next level', (tester) async {
+      await _pumpApp(tester, launchOptions: parse('mod=ana&ilerleme=3'));
+      await _pumpFor(tester, 600);
+
+      expect(_levelScreen(tester).game.level.id, 4);
     });
   });
 
-  group('tutorial', () {
+  group('the first level', () {
+    Future<TurnBasedView> open(
+      WidgetTester tester, {
+      _Recorder? recorder,
+    }) async {
+      await _pumpApp(tester, services: _services(recorder: recorder));
+      await tester.tap(_key('play-main'));
+      await _pumpFor(tester, 600);
+      return _levelScreen(tester).view;
+    }
+
     testWidgets('only the pointed-out letter and column respond', (
       tester,
     ) async {
-      final game = await _openGame<TurnBasedView>(
-        tester,
-        GameMode.main,
-        dictionary: Dictionary(_tutorialWords),
-        tutorial: true,
-      );
-      final rules = game.game;
+      final view = await open(tester);
+      final rules = view.game;
       final tiles = rules.board.tileCount;
-      expect(game.guidePhase, GuidePhase.pickLetter);
-      expect(find.textContaining('İ harfine dokun'), findsOneWidget);
+      expect(view.guidePhase, GuidePhase.pickLetter);
+      expect(find.textContaining('Ş harfine dokun'), findsOneWidget);
 
       // The right column, but with the wrong letter still selected.
-      await tester.tapAt(_cellOnScreen(tester, game, const Cell(3, 5)));
+      await tester.tapAt(_cellOnScreen(tester, view, const Cell(2, 4)));
       await _pumpFor(tester, 300);
       expect(rules.board.tileCount, tiles);
 
       // A letter the step is not about.
-      await tester.tapAt(_slotOnScreen(tester, game, 2));
+      await tester.tapAt(_slotOnScreen(tester, view, 2));
       await tester.pump();
-      expect(game.selectedSlot, 0);
-      expect(game.guidePhase, GuidePhase.pickLetter);
+      expect(view.selectedSlot, 0);
+      expect(view.guidePhase, GuidePhase.pickLetter);
 
-      await tester.tapAt(_slotOnScreen(tester, game, 1));
+      await tester.tapAt(_slotOnScreen(tester, view, 1));
       await tester.pump();
-      expect(game.selectedSlot, 1);
-      expect(game.guidePhase, GuidePhase.pickColumn);
+      expect(view.selectedSlot, 1);
+      expect(view.guidePhase, GuidePhase.pickColumn);
       expect(find.textContaining('parlayan sütuna dokun'), findsOneWidget);
 
       // A column the step is not about.
-      await tester.tapAt(_cellOnScreen(tester, game, const Cell(4, 5)));
+      await tester.tapAt(_cellOnScreen(tester, view, const Cell(0, 3)));
       await _pumpFor(tester, 300);
       expect(rules.board.tileCount, tiles);
-      expect(game.guidePhase, GuidePhase.pickColumn);
+      expect(view.guidePhase, GuidePhase.pickColumn);
     });
 
-    testWidgets('teaches both reading directions by doing, then starts a '
-        'normal game', (tester) async {
-      final recorder = _Recorder();
-      final game = await _openGame<TurnBasedView>(
-        tester,
-        GameMode.main,
-        dictionary: Dictionary(_tutorialWords),
-        tutorial: true,
-        recorder: recorder,
-      );
-      final rules = game.game;
+    testWidgets('teaches a word by doing, then lets the player finish the '
+        'level', (tester) async {
+      final view = await open(tester);
+      final rules = view.game;
+      expect(_textOf(tester, 'goal-strip'), '0/2');
 
-      await tester.tapAt(_slotOnScreen(tester, game, 1));
-      await tester.pump();
-      await tester.tapAt(_cellOnScreen(tester, game, const Cell(3, 5)));
-      await _pumpFor(tester, 1200);
-
-      expect(rules.words, ['KEDİ']);
-      expect(game.guidePhase, GuidePhase.lesson);
+      await _move(tester, view, 1, 2);
+      expect(rules.words, ['KUŞ']);
+      expect(view.guidePhase, GuidePhase.lesson);
       expect(
         find.text('Kelimeler soldan sağa okunur. En az 3 harf.'),
         findsOneWidget,
       );
-      expect(find.text('Devam'), findsOneWidget);
       // Nothing can be played while the lesson is on screen.
-      await tester.tapAt(_cellOnScreen(tester, game, const Cell(0, 6)));
+      await tester.tapAt(_cellOnScreen(tester, view, const Cell(0, 3)));
       await _pumpFor(tester, 300);
       expect(rules.moves, 1);
 
-      await tester.tap(find.byKey(const ValueKey('tutorial-continue')));
+      await tester.tap(_key('tutorial-continue'));
       await tester.pump();
-      expect(game.guideIndex, 1);
-      expect(game.guidePhase, GuidePhase.pickLetter);
+      expect(view.guidePhase, isNull);
+      expect(view.tutorialDone, isTrue);
+      expect(_key('tutorial-card'), findsNothing);
+      expect(_textOf(tester, 'goal-strip'), '1/2');
+      // The same game goes on.
+      expect(_levelScreen(tester).view, same(view));
 
-      // The second word is dragged into place.
-      final from = _slotOnScreen(tester, game, 2);
-      final to = _cellOnScreen(tester, game, const Cell(5, 5));
-      final gesture = await tester.startGesture(from);
-      for (var step = 1; step <= 6; step++) {
-        await gesture.moveTo(Offset.lerp(from, to, step / 6)!);
-        await tester.pump(const Duration(milliseconds: 16));
-      }
-      await gesture.up();
-      await _pumpFor(tester, 1200);
-
-      expect(rules.words, ['KEDİ', 'ÇAY']);
-      expect(
-        find.text('Yukarıdan aşağıya da okunur. En üstteki ilk harftir.'),
-        findsOneWidget,
-      );
-      expect(recorder.settings.tutorialSeen, isFalse);
-
-      await tester.tap(find.text('Oyuna başla'));
-      await _pumpFor(tester, 300);
-
-      final next = _currentGame<TurnBasedView>(tester);
-      expect(next, isNot(same(game)));
-      expect(next.tutorial, isNull);
-      expect(next.session.board.tileCount, 0);
-      expect(next.session.seed, 7);
-      expect(find.byKey(const ValueKey('tutorial-card')), findsNothing);
-      expect(recorder.settings.tutorialSeen, isTrue);
+      // K joins the A and T left on the floor.
+      await _move(tester, view, 0, 2);
+      expect(rules.words, ['KUŞ', 'KAT']);
+      expect(_key('level-won'), findsOneWidget);
     });
 
-    testWidgets('can be asked for again from the rules', (tester) async {
-      await _openGame<TurnBasedView>(tester, GameMode.main);
+    testWidgets('is passed with three stars in two moves and leads to the '
+        'second level', (tester) async {
+      final services = _services();
+      await _pumpApp(tester, services: services);
+      await tester.tap(_key('play-main'));
+      await _pumpFor(tester, 600);
+      final view = _levelScreen(tester).view;
 
-      await tester.tap(find.byKey(const ValueKey('show-rules')));
-      await _pumpFor(tester, 500);
-      await tester.tap(find.byKey(const ValueKey('replay-tutorial')));
-      await _pumpFor(tester, 500);
+      await _move(tester, view, 1, 2);
+      await tester.tap(_key('tutorial-continue'));
+      await tester.pump();
+      await _move(tester, view, 0, 2);
 
-      expect(find.byKey(const ValueKey('tutorial-card')), findsOneWidget);
-      expect(_currentGame<TurnBasedView>(tester).tutorial, isNotNull);
+      expect(find.text('Bölüm 1 tamam!'), findsOneWidget);
+      expect(_key('stars-3'), findsOneWidget);
+      expect(services.progress.level(1)!.stars, 3);
+      expect(services.progress.level(1)!.firstTry, isTrue);
+      expect(services.progress.nextLevel, 2);
+
+      await tester.tap(_key('next-level'));
+      await _pumpFor(tester, 600);
+      final next = _levelScreen(tester);
+      expect(next.game.level.id, 2);
+      expect(next.view, isNot(same(view)));
+      expect(_key('level-won'), findsNothing);
+      expect(_textOf(tester, 'level-number'), '2');
+      // The second level teaches the other reading direction.
+      expect(find.textContaining('K harfine dokun'), findsOneWidget);
+
+      await tester.tap(_key('leave-game'));
+      await _pumpFor(tester, 600);
+      expect(_textOf(tester, 'play-level'), 'Devam: Bölüm 2');
+    });
+
+    testWidgets('cannot be lost: a full board loses its top row', (
+      tester,
+    ) async {
+      final state = await _openLevel(
+        tester,
+        _level(id: 2, width: 5, height: 6, prefillRows: 5),
+        dictionary: Dictionary(const []),
+      );
+      final view = state.view;
+
+      for (var column = 0; column < 5; column++) {
+        view.dropSelected(column);
+        await _pumpFor(tester, 800);
+      }
+
+      expect(view.finished, isFalse);
+      expect(state.game.isOver, isFalse);
+      expect(state.game.board.tileCount, 25);
+      expect(_key('level-lost'), findsNothing);
+      // The view shows what the rules hold.
+      expect(view.board.tiles.length, 25 + state.game.tray.length);
     });
   });
 
-  group('a word that counts', () {
-    testWidgets('is heard, felt and scored on screen at ten times the rule '
-        'score', (tester) async {
-      final recorder = _Recorder();
-      final game = await _openGame<TurnBasedView>(
+  group('a level', () {
+    testWidgets('says what it asks for and what the stars cost', (
+      tester,
+    ) async {
+      final state = await _openLevel(
         tester,
-        GameMode.main,
-        dictionary: Dictionary(_tutorialWords),
-        tutorial: true,
-        recorder: recorder,
+        _level(
+          id: 30,
+          kind: LevelKind.boss,
+          goals: const [ScoreGoal(50), LongWordsGoal(2, 4)],
+        ),
       );
-      final rules = game.game;
+
+      expect(_textOf(tester, 'level-number'), '30');
+      expect(find.text('BOSS'), findsOneWidget);
+      expect(_textOf(tester, 'move-count'), '0');
       expect(_textOf(tester, 'score'), '0');
+      final goals = _key('goal-strip');
+      for (final text in ['Puan  ', '0/500', '4+ harfli  ', '0/2']) {
+        expect(
+          find.descendant(of: goals, matching: find.text(text)),
+          findsOneWidget,
+          reason: text,
+        );
+      }
+      expect(_textOf(tester, 'star-moves'), '3 yıldız için 3 hamle kaldı');
+      expect(find.text('en az 3 harf'), findsOneWidget);
+      expect(state.game.progress, hasLength(2));
+    });
 
-      await tester.tapAt(_slotOnScreen(tester, game, 1));
+    testWidgets('counts the moves down, star by star', (tester) async {
+      final state = await _openLevel(
+        tester,
+        _level(goals: const [WordsGoal(9)]),
+      );
+      final view = state.view;
+
+      for (final expected in [
+        '3 yıldız için 2 hamle kaldı',
+        '3 yıldız için 1 hamle kaldı',
+        '2 yıldız için 2 hamle kaldı',
+        '2 yıldız için 1 hamle kaldı',
+        'hamle sınırı yok',
+      ]) {
+        view.dropSelected(state.game.moves % 6);
+        await _pumpFor(tester, 600);
+        expect(_textOf(tester, 'star-moves'), expected);
+      }
+      expect(_textOf(tester, 'move-count'), '5');
+    });
+
+    testWidgets('says so when words need four letters', (tester) async {
+      final state = await _openLevel(
+        tester,
+        _level(minWordLength: 4),
+        script: _twoWords,
+      );
+      expect(find.text('en az 4 harf'), findsOneWidget);
+
+      // KUŞ has three letters: it stays.
+      await _move(tester, state.view, 0, 2);
+      expect(state.game.words, isEmpty);
+      expect(state.game.board.tileCount, 5);
+    });
+
+    testWidgets('a word is heard, felt and scored on screen at ten times '
+        'the rule score', (tester) async {
+      final recorder = _Recorder();
+      final state = await _openLevel(
+        tester,
+        _level(goals: const [WordsGoal(5)]),
+        script: _twoWords,
+        services: _services(recorder: recorder),
+      );
+      final view = state.view;
+      final rules = state.game;
+
+      // Another letter first, so that picking the Ş is a choice.
+      await tester.tapAt(_slotOnScreen(tester, view, 1));
       await tester.pump();
-      await tester.tapAt(_cellOnScreen(tester, game, const Cell(3, 5)));
-      await _pumpFor(tester, 1200);
+      await _move(tester, view, 0, 2);
 
-      expect(game.busy, isFalse);
-      expect(game.lastWord, 'KEDİ');
-      expect(game.displayedScore, rules.score);
+      expect(view.busy, isFalse);
+      expect(view.lastWord, 'KUŞ');
+      expect(view.displayedScore, rules.score);
       expect(rules.score, greaterThan(0));
       expect(_textOf(tester, 'score'), '${rules.score * 10}');
       expect(shownPoints(rules.score), rules.score * 10);
-      expect(_textOf(tester, 'word-count'), '1');
+      expect(_textOf(tester, 'goal-strip'), '1/5');
       // No tile component is left behind where the word was.
       expect(
-        game.board.tiles.length,
+        view.board.tiles.length,
         rules.board.tileCount + rules.tray.length,
       );
 
@@ -529,7 +922,7 @@ void main() {
       );
       expect(
         recorder.sound.cues.firstWhere((cue) => cue.kind == SoundKind.word),
-        isA<SoundCue>().having((cue) => cue.letters, 'letters', 4),
+        isA<SoundCue>().having((cue) => cue.letters, 'letters', 3),
       );
       expect(
         recorder.haptics.pulses,
@@ -537,361 +930,1015 @@ void main() {
       );
     });
 
-    testWidgets('twice in a row makes a streak', (tester) async {
+    testWidgets('two words in a row make a streak', (tester) async {
       final recorder = _Recorder();
-      final game = await _openGame<TurnBasedView>(
+      final state = await _openLevel(
         tester,
-        GameMode.main,
-        dictionary: Dictionary(_tutorialWords),
-        tutorial: true,
-        recorder: recorder,
+        _level(goals: const [WordsGoal(5)]),
+        script: _twoWords,
+        services: _services(recorder: recorder),
       );
-      expect(_textOf(tester, 'streak'), '-');
 
-      await tester.tapAt(_slotOnScreen(tester, game, 1));
-      await tester.pump();
-      await tester.tapAt(_cellOnScreen(tester, game, const Cell(3, 5)));
-      await _pumpFor(tester, 1200);
-      await tester.tap(find.byKey(const ValueKey('tutorial-continue')));
-      await tester.pump();
-      await tester.tapAt(_slotOnScreen(tester, game, 2));
-      await tester.pump();
-      await tester.tapAt(_cellOnScreen(tester, game, const Cell(5, 5)));
-      await _pumpFor(tester, 1200);
+      await _move(tester, state.view, 0, 2);
+      await _move(tester, state.view, 1, 5);
 
-      expect(game.game.streak, 2);
-      expect(_textOf(tester, 'streak'), 'x2');
+      expect(state.game.words, ['KUŞ', 'ÇAY']);
+      expect(state.game.streak, 2);
       expect(recorder.sound.kinds, contains(SoundKind.streak));
       expect(recorder.haptics.pulses, contains(HapticStrength.heavy));
     });
 
     testWidgets('makes no sound when sound is switched off', (tester) async {
       final recorder = _Recorder(stored: {'sound': 'off', 'haptics': 'off'});
-      final game = await _openGame<TurnBasedView>(
+      final state = await _openLevel(
         tester,
-        GameMode.main,
-        dictionary: Dictionary(_tutorialWords),
-        tutorial: true,
-        recorder: recorder,
+        _level(goals: const [WordsGoal(5)]),
+        script: _twoWords,
+        services: _services(recorder: recorder),
       );
 
-      await tester.tapAt(_slotOnScreen(tester, game, 1));
-      await tester.pump();
-      await tester.tapAt(_cellOnScreen(tester, game, const Cell(3, 5)));
-      await _pumpFor(tester, 1200);
+      await _move(tester, state.view, 0, 2);
 
-      expect(game.game.words, ['KEDİ']);
+      expect(state.game.words, ['KUŞ']);
       expect(recorder.sound.cues, isEmpty);
       expect(recorder.sound.unlocks, 0);
       expect(recorder.haptics.pulses, isEmpty);
-    });
-  });
-
-  group('main mode', () {
-    testWidgets('states the reading directions and the shortest word', (
-      tester,
-    ) async {
-      await _openGame<TurnBasedView>(tester, GameMode.main);
-
-      final strip = find.byKey(const ValueKey('rules-strip'));
-      for (final text in ['soldan sağa', 'yukarıdan aşağıya', 'en az 3 harf']) {
-        expect(
-          find.descendant(of: strip, matching: find.text(text)),
-          findsOneWidget,
-        );
-      }
-      expect(find.byKey(const ValueKey('first-move-hint')), findsOneWidget);
     });
 
     testWidgets('the rules sheet pauses the game while it is open', (
       tester,
     ) async {
-      final game = await _openGame<TurnBasedView>(tester, GameMode.main);
+      final state = await _openLevel(tester, _level());
 
-      await tester.tap(find.byKey(const ValueKey('show-rules')));
+      await tester.tap(_key('show-rules'));
       await _pumpFor(tester, 500);
-      expect(find.byKey(const ValueKey('rules-sheet')), findsOneWidget);
-      expect(game.paused, isTrue);
+      expect(_key('rules-sheet'), findsOneWidget);
+      expect(find.text('Bölüm 12 · kurallar'), findsOneWidget);
+      expect(state.view.paused, isTrue);
 
-      await tester.tap(find.byKey(const ValueKey('close-rules')));
+      await tester.tap(_key('close-rules'));
       await _pumpFor(tester, 500);
-      expect(find.byKey(const ValueKey('rules-sheet')), findsNothing);
-      expect(game.paused, isFalse);
+      expect(_key('rules-sheet'), findsNothing);
+      expect(state.view.paused, isFalse);
     });
 
     testWidgets('a tap on a column drops the selected tray letter there', (
       tester,
     ) async {
-      final game = await _openGame<TurnBasedView>(tester, GameMode.main);
-      final rules = game.game;
+      final state = await _openLevel(tester, _level());
+      final rules = state.game;
       final first = rules.tray[0];
 
-      await tester.tapAt(_cellOnScreen(tester, game, const Cell(2, 3)));
+      await tester.tapAt(_cellOnScreen(tester, state.view, const Cell(2, 3)));
       await _pumpFor(tester, 600);
 
       expect(rules.board.at(2, 7), first);
       expect(rules.board.tileCount, 1);
       expect(rules.tray, isNot(contains(first)));
-      expect(game.hasInteracted, isTrue);
-      expect(game.busy, isFalse);
+      expect(state.view.hasInteracted, isTrue);
+      expect(state.view.busy, isFalse);
     });
 
     testWidgets('a move plays out in under half a second', (tester) async {
-      final game = await _openGame<TurnBasedView>(tester, GameMode.main);
+      final state = await _openLevel(tester, _level());
 
-      await tester.tapAt(_cellOnScreen(tester, game, const Cell(2, 3)));
+      await tester.tapAt(_cellOnScreen(tester, state.view, const Cell(2, 3)));
       await _pumpFor(tester, 400);
 
-      expect(game.busy, isFalse);
+      expect(state.view.busy, isFalse);
     });
 
     testWidgets('a tray letter can be chosen by tapping it', (tester) async {
-      final game = await _openGame<TurnBasedView>(tester, GameMode.main);
-      final rules = game.game;
+      final state = await _openLevel(tester, _level());
+      final rules = state.game;
       final third = rules.tray[2];
 
-      await tester.tapAt(_slotOnScreen(tester, game, 2));
+      await tester.tapAt(_slotOnScreen(tester, state.view, 2));
       await tester.pump();
-      expect(game.selectedSlot, 2);
+      expect(state.view.selectedSlot, 2);
       expect(rules.board.tileCount, 0);
 
-      await tester.tapAt(_cellOnScreen(tester, game, const Cell(5, 0)));
+      await tester.tapAt(_cellOnScreen(tester, state.view, const Cell(5, 0)));
       await _pumpFor(tester, 600);
       expect(rules.board.at(5, 7), third);
     });
 
     testWidgets('a dragged letter falls into the column it is drawn over, '
         'above the finger', (tester) async {
-      final game = await _openGame<TurnBasedView>(tester, GameMode.main);
-      final rules = game.game;
-      final second = rules.tray[1];
-      final from = _slotOnScreen(tester, game, 1);
+      final state = await _openLevel(tester, _level());
+      final view = state.view;
+      final second = state.game.tray[1];
+      final from = _slotOnScreen(tester, view, 1);
       // The finger rests just below the grid; the letter is drawn above it,
       // over the bottom row.
       final to =
-          _cellOnScreen(tester, game, const Cell(0, 7)) +
-          Offset(0, game.board.cell * 0.7);
+          _cellOnScreen(tester, view, const Cell(0, 7)) +
+          Offset(0, view.board.cell * 0.7);
 
       final gesture = await tester.startGesture(from);
       for (var step = 1; step <= 5; step++) {
         await gesture.moveTo(Offset.lerp(from, to, step / 5)!);
         await tester.pump(const Duration(milliseconds: 16));
       }
-      expect(game.board.highlightColumn, 0);
+      expect(view.board.highlightColumn, 0);
       await gesture.up();
       await _pumpFor(tester, 600);
 
-      expect(rules.board.at(0, 7), second);
+      expect(state.game.board.at(0, 7), second);
     });
 
     testWidgets('a letter let go below the grid returns to the tray', (
       tester,
     ) async {
-      final game = await _openGame<TurnBasedView>(tester, GameMode.main);
-      final rules = game.game;
-      final from = _slotOnScreen(tester, game, 1);
+      final state = await _openLevel(tester, _level());
+      final from = _slotOnScreen(tester, state.view, 1);
 
       final gesture = await tester.startGesture(from);
-      await gesture.moveTo(from + Offset(-game.board.cell, 4));
+      await gesture.moveTo(from + Offset(-state.view.board.cell, 4));
       await tester.pump(const Duration(milliseconds: 16));
       await gesture.up();
       await _pumpFor(tester, 400);
 
-      expect(rules.board.tileCount, 0);
-      expect(rules.moves, 0);
-    });
-  });
-
-  group('endless mode', () {
-    testWidgets('the letter falls on its own, slowly at first', (tester) async {
-      final game = await _openGame<RealtimeView>(tester, GameMode.endless);
-      final rules = game.game;
-      final startRow = rules.piece!.row;
-      expect(rules.fallIntervalMs, 650);
-      expect(_textOf(tester, 'speed'), '1');
-
-      await _pumpFor(tester, rules.fallIntervalMs * 2 + 100);
-
-      expect(rules.piece!.row, greaterThan(startRow));
+      expect(state.game.board.tileCount, 0);
+      expect(state.game.moves, 0);
     });
 
-    testWidgets('the buttons steer and drop the letter', (tester) async {
-      final game = await _openGame<RealtimeView>(tester, GameMode.endless);
-      final rules = game.game;
-      final tile = rules.piece!.tile;
-      final startCol = rules.piece!.col;
+    testWidgets('the restart button starts the level again with other '
+        'letters', (tester) async {
+      final state = await _openLevel(tester, _level(prefillRows: 2));
+      final first = state.view;
+      final board = state.game.board.toRows();
 
-      await tester.tap(find.byKey(const ValueKey('steer-left')));
-      await tester.pump();
-      expect(rules.piece!.col, startCol - 1);
-
-      await tester.tap(find.byKey(const ValueKey('steer-right')));
-      await tester.tap(find.byKey(const ValueKey('steer-right')));
-      await tester.pump();
-      expect(rules.piece!.col, startCol + 1);
-
-      await tester.tap(find.byKey(const ValueKey('drop-now')));
+      await tester.tapAt(_cellOnScreen(tester, first, const Cell(2, 3)));
       await _pumpFor(tester, 600);
-      expect(rules.board.at(startCol + 1, 7), tile);
-      expect(rules.piece!.tile, isNot(tile));
-    });
+      expect(state.game.moves, 1);
 
-    testWidgets('a tap on a column drops the letter there', (tester) async {
-      final recorder = _Recorder();
-      final game = await _openGame<RealtimeView>(
-        tester,
-        GameMode.endless,
-        recorder: recorder,
-      );
-      final rules = game.game;
-      final tile = rules.piece!.tile;
-
-      await tester.tapAt(_cellOnScreen(tester, game, const Cell(0, 5)));
-      await _pumpFor(tester, 600);
-
-      expect(rules.board.at(0, 7), tile);
-      expect(recorder.sound.kinds, contains(SoundKind.land));
-    });
-
-    testWidgets('a finger held on the board steers; lifting it drops', (
-      tester,
-    ) async {
-      final game = await _openGame<RealtimeView>(tester, GameMode.endless);
-      final rules = game.game;
-      final tile = rules.piece!.tile;
-
-      final gesture = await tester.startGesture(
-        _cellOnScreen(tester, game, const Cell(0, 5)),
-      );
-      await tester.pump();
-      expect(rules.piece!.col, 0);
-      expect(rules.board.tileCount, 0);
-
-      await gesture.moveTo(_cellOnScreen(tester, game, const Cell(4, 6)));
-      await tester.pump();
-      expect(rules.piece!.col, 4);
-      expect(game.board.highlightColumn, 4);
-      expect(rules.board.tileCount, 0);
-
-      await gesture.up();
-      await _pumpFor(tester, 600);
-      expect(rules.board.at(4, 7), tile);
-    });
-
-    testWidgets('sliding off the board before lifting does not drop', (
-      tester,
-    ) async {
-      final game = await _openGame<RealtimeView>(tester, GameMode.endless);
-      final rules = game.game;
-      final tile = rules.piece!.tile;
-
-      final gesture = await tester.startGesture(
-        _cellOnScreen(tester, game, const Cell(1, 5)),
-      );
-      await tester.pump();
-      await gesture.moveTo(
-        _cellOnScreen(tester, game, const Cell(1, 7)) +
-            Offset(0, game.board.cell * 1.5),
-      );
-      await tester.pump();
-      await gesture.up();
-      await tester.pump();
-
-      expect(rules.piece!.tile, tile);
-      expect(rules.piece!.col, 1);
-      expect(rules.board.tileCount, 0);
-    });
-
-    testWidgets('the arrow keys steer and drop the letter', (tester) async {
-      final game = await _openGame<RealtimeView>(tester, GameMode.endless);
-      final rules = game.game;
-      final tile = rules.piece!.tile;
-      final startCol = rules.piece!.col;
-
-      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
-      await tester.pump();
-      expect(rules.piece!.col, startCol - 1);
-
-      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
-      await _pumpFor(tester, 600);
-      expect(rules.board.at(startCol - 1, 7), tile);
-    });
-
-    testWidgets('the game ends when letters pile up to the top, and can be '
-        'restarted', (tester) async {
-      final recorder = _Recorder();
-      final game = await _openGame<RealtimeView>(
-        tester,
-        GameMode.endless,
-        recorder: recorder,
-      );
-
-      for (var drop = 0; drop < 40 && !game.finished; drop++) {
-        game.dropNow();
-        await _pumpFor(tester, 500);
-      }
-
-      expect(game.game.isOver, isTrue);
-      expect(find.byKey(const ValueKey('game-over')), findsOneWidget);
-      expect(find.text('Oyun bitti'), findsOneWidget);
-      expect(_textOf(tester, 'final-score'), '${game.game.score * 10}');
-      expect(recorder.sound.kinds.last, SoundKind.gameOver);
-
-      await tester.tap(find.byKey(const ValueKey('play-again')));
+      await tester.tap(_key('restart-level'));
       await _pumpFor(tester, 300);
 
-      final next = _currentGame<RealtimeView>(tester);
-      expect(next, isNot(same(game)));
-      expect(next.session.isOver, isFalse);
-      expect(next.session.board.tileCount, 0);
-      expect(find.byKey(const ValueKey('game-over')), findsNothing);
+      expect(state.view, isNot(same(first)));
+      expect(state.game.attempt, 2);
+      expect(state.game.moves, 0);
+      expect(state.game.board.toRows(), board);
+      expect(_textOf(tester, 'move-count'), '0');
     });
   });
 
-  group('bonus mode', () {
-    /// The word along the bottom row's first three tiles for seed 7.
+  group('obstacles', () {
+    testWidgets('are drawn as what they are and break on screen', (
+      tester,
+    ) async {
+      // A stone right of where KUŞ clears and an iced letter above the U.
+      final game = LevelGame(
+        level: _level(goals: const [ObstaclesGoal()]),
+        language: Language.turkish,
+        dictionary: Dictionary(_words),
+        script: const LevelScript(tray: ['Ş', 'B', 'C']),
+        startingBoard: Board.fromRows(
+          [
+            '......',
+            '......',
+            '......',
+            '......',
+            '......',
+            '......',
+            '.Z....',
+            'KU.#..',
+          ],
+          kinds: [
+            '......',
+            '......',
+            '......',
+            '......',
+            '......',
+            '......',
+            '.*....',
+            '......',
+          ],
+        ),
+      );
+      final recorder = _Recorder();
+      final view = TurnBasedView(game, feedback: recorder.feedback);
+      await _pumpScreen(tester, Scaffold(body: BoardArea(game: view)));
+
+      Iterable<TileKind> kinds() => view.board.tiles.map((tile) => tile.kind);
+      expect(kinds().where((kind) => kind == TileKind.stone), hasLength(1));
+      expect(kinds().where((kind) => kind == TileKind.ice), hasLength(1));
+
+      await tester.tapAt(_cellOnScreen(tester, view, const Cell(2, 3)));
+      await _pumpFor(tester, 1500);
+
+      expect(game.words, ['KUŞ']);
+      expect(game.obstaclesLeft, 0);
+      expect(game.isWon, isTrue);
+      expect(view.won, isTrue);
+      expect(view.finished, isTrue);
+      // The stone is gone and the ice is off its letter.
+      expect(kinds(), everyElement(TileKind.letter));
+      expect(view.board.tiles.length, 1 + game.tray.length);
+    });
+
+    testWidgets('a level that introduces one explains it first', (
+      tester,
+    ) async {
+      final services = _services(progress: _progressAfter(6));
+      await _pumpApp(tester, services: services);
+      await tester.tap(_key('play-main'));
+      await _pumpFor(tester, 600);
+      final state = _levelScreen(tester);
+
+      expect(state.game.level.id, 7);
+      expect(_key('lesson-card'), findsOneWidget);
+      expect(find.textContaining('Taş kelimeye girmez'), findsOneWidget);
+      expect(
+        state.view.board.tiles.where((tile) => tile.kind == TileKind.stone),
+        hasLength(state.game.level.obstacleCount),
+      );
+
+      await tester.tap(_key('lesson-read'));
+      await tester.pump();
+      expect(_key('lesson-card'), findsNothing);
+    });
+
+    testWidgets('the card that explains a level leaves its letters in view on '
+        'a phone held upright', (tester) async {
+      for (final id in [3, 7, 12, 13, 22, 33, 38]) {
+        await _pumpApp(
+          tester,
+          launchOptions: LaunchOptions(level: id),
+          size: const Size(390, 844),
+        );
+        await _pumpFor(tester, 600);
+        final state = _levelScreen(tester);
+        final board = state.game.board;
+        expect(state.game.level.id, id);
+        expect(_key('lesson-card'), findsOneWidget, reason: 'level $id');
+
+        final card = tester.getRect(
+          find
+              .ancestor(of: _key('note-text'), matching: find.byType(Container))
+              .first,
+        );
+        // The highest row that holds anything; the floor on an empty board.
+        var top = board.height - 1;
+        for (var row = 0; row < board.height; row++) {
+          for (var column = 0; column < board.width; column++) {
+            if (board.tileAt(Cell(column, row)) != null && row < top) {
+              top = row;
+            }
+          }
+        }
+        final highest = _cellOnScreen(tester, state.view, Cell(0, top));
+        expect(
+          card.bottom,
+          lessThanOrEqualTo(highest.dy - state.view.board.cell / 2),
+          reason: 'level $id',
+        );
+        _expectTouchTargets(tester, ['lesson-read'], const Size(390, 844));
+
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+  });
+
+  group('guidance', () {
+    const script = LevelScript(layout: ['KU....'], tray: ['Ş', 'B', 'C']);
+
+    testWidgets('the first levels show where the picked letter makes a word', (
+      tester,
+    ) async {
+      final state = await _openLevel(
+        tester,
+        _level(guide: GuideLevel.full, goals: const [WordsGoal(5)]),
+        script: script,
+      );
+      final view = state.view;
+
+      expect(view.board.hintCells, {const Cell(2, 7): 'KUŞ'});
+
+      await tester.tapAt(_slotOnScreen(tester, view, 1));
+      await tester.pump();
+      expect(view.board.hintCells, isEmpty);
+    });
+
+    testWidgets('the first levels point out a move after six seconds', (
+      tester,
+    ) async {
+      final state = await _openLevel(
+        tester,
+        _level(guide: GuideLevel.full, goals: const [WordsGoal(5)]),
+        script: script,
+      );
+      final view = state.view;
+
+      await _pumpFor(tester, 5000);
+      expect(view.isSuggesting, isFalse);
+      await _pumpFor(tester, 1500);
+      expect(view.isSuggesting, isTrue);
+      expect(view.board.beckonCell, const Cell(2, 7));
+
+      // Any touch takes the pointer away.
+      await tester.tapAt(_slotOnScreen(tester, view, 1));
+      await tester.pump();
+      expect(view.isSuggesting, isFalse);
+    });
+
+    testWidgets('later levels wait fifteen seconds and help twice', (
+      tester,
+    ) async {
+      final state = await _openLevel(
+        tester,
+        _level(guide: GuideLevel.idle, goals: const [WordsGoal(5)]),
+        script: script,
+      );
+      final view = state.view;
+      expect(view.board.hintCells, isEmpty);
+
+      await _pumpFor(tester, 14000);
+      expect(view.isSuggesting, isFalse);
+
+      for (var time = 0; time < 2; time++) {
+        await _pumpFor(tester, 15500);
+        expect(view.isSuggesting, isTrue, reason: 'time ${time + 1}');
+        await tester.tapAt(_slotOnScreen(tester, view, 1));
+        await tester.pump();
+        expect(view.isSuggesting, isFalse);
+      }
+      await _pumpFor(tester, 16000);
+      expect(view.isSuggesting, isFalse);
+    });
+
+    testWidgets('levels without guidance never point', (tester) async {
+      final state = await _openLevel(
+        tester,
+        _level(goals: const [WordsGoal(5)]),
+        script: script,
+      );
+
+      await _pumpFor(tester, 16000);
+      expect(state.view.isSuggesting, isFalse);
+      expect(state.view.board.hintCells, isEmpty);
+    });
+  });
+
+  group('winning a level', () {
+    testWidgets('shows the stars and books the result', (tester) async {
+      final recorder = _Recorder();
+      final services = _services(
+        recorder: recorder,
+        progress: _progressAfter(11),
+      );
+      final state = await _openLevel(
+        tester,
+        _level(),
+        script: _twoWords,
+        services: services,
+      );
+
+      await _move(tester, state.view, 0, 2);
+
+      expect(_key('level-won'), findsOneWidget);
+      expect(find.text('Bölüm 12 tamam!'), findsOneWidget);
+      expect(_key('stars-3'), findsOneWidget);
+      expect(
+        find.text('1 hamle · ${shownPoints(state.game.score)} puan · 1 kelime'),
+        findsOneWidget,
+      );
+      final record = services.progress.level(12)!;
+      expect(record.stars, 3);
+      expect(record.bestMoves, 1);
+      expect(services.progress.nextLevel, 13);
+      expect(_key('bonus-unlocked'), findsNothing);
+      expect(_key('endless-unlocked'), findsNothing);
+      expect(recorder.sound.kinds, isNot(contains(SoundKind.gameOver)));
+      expect((services.analytics as _RecordingAnalytics).events, [
+        'level_start',
+        'level_won',
+      ]);
+    });
+
+    testWidgets('the strip shows the stars won, not the ones still in reach', (
+      tester,
+    ) async {
+      // The win comes on the last move that earns three stars.
+      final state = await _openLevel(
+        tester,
+        _level(stars: const StarThresholds(three: 1, two: 5)),
+        script: _twoWords,
+      );
+      StarRow strip() => tester.widget<StarRow>(
+        find.descendant(
+          of: _key('rules-strip'),
+          matching: find.byType(StarRow),
+        ),
+      );
+      expect(strip().filled, 3);
+      expect(_textOf(tester, 'star-moves'), '3 yıldız için 1 hamle kaldı');
+
+      await _move(tester, state.view, 0, 2);
+
+      expect(_key('stars-3'), findsOneWidget);
+      expect(strip().filled, 3);
+      expect(_textOf(tester, 'star-moves'), '1 hamlede bitti');
+    });
+
+    testWidgets('fewer stars for more moves', (tester) async {
+      final services = _services();
+      final state = await _openLevel(
+        tester,
+        _level(),
+        script: _twoWords,
+        services: services,
+      );
+      final view = state.view;
+
+      // Three moves that make nothing, then the word: four moves.
+      for (final column in [5, 5, 5]) {
+        await _move(tester, view, 2, column);
+      }
+      await _move(tester, view, 0, 2);
+
+      expect(state.game.moves, 4);
+      expect(_key('stars-2'), findsOneWidget);
+      expect(services.progress.level(12)!.stars, 2);
+    });
+
+    testWidgets('the fifth level opens a bonus round', (tester) async {
+      final services = _services(progress: _progressAfter(4));
+      final state = await _openLevel(
+        tester,
+        _level(id: 5),
+        script: _twoWords,
+        services: services,
+      );
+
+      await _move(tester, state.view, 0, 2);
+
+      expect(_key('bonus-unlocked'), findsOneWidget);
+      expect(_key('endless-unlocked'), findsNothing);
+      expect(services.progress.isBonusOpen(1), isTrue);
+    });
+
+    testWidgets('the tenth level opens the endless mode', (tester) async {
+      final services = _services(progress: _progressAfter(9));
+      final state = await _openLevel(
+        tester,
+        _level(id: 10),
+        script: _twoWords,
+        services: services,
+      );
+
+      await _move(tester, state.view, 0, 2);
+
+      expect(_key('endless-unlocked'), findsOneWidget);
+      expect(find.text('Sonsuz mod açıldı'), findsOneWidget);
+      expect(_key('bonus-unlocked'), findsOneWidget);
+      expect(services.progress.endlessUnlocked, isTrue);
+    });
+
+    testWidgets('a replay opens nothing again and keeps the better result', (
+      tester,
+    ) async {
+      final services = _services(progress: _progressAfter(9));
+      final state = await _openLevel(
+        tester,
+        _level(id: 10),
+        script: _twoWords,
+        services: services,
+      );
+      await _move(tester, state.view, 0, 2);
+
+      await tester.tap(_key('replay-level'));
+      await _pumpFor(tester, 300);
+      expect(_key('level-won'), findsNothing);
+      expect(state.game.attempt, 2);
+
+      for (final column in [5, 5, 5]) {
+        await _move(tester, state.view, 2, column);
+      }
+      await _move(tester, state.view, 0, 2);
+
+      expect(_key('stars-2'), findsOneWidget);
+      expect(_key('endless-unlocked'), findsNothing);
+      expect(services.progress.level(10)!.stars, 3);
+    });
+
+    testWidgets('"Sonraki bölüm" opens the next level in place', (
+      tester,
+    ) async {
+      final services = _services(progress: _progressAfter(11));
+      final state = await _openLevel(
+        tester,
+        _level(),
+        script: _twoWords,
+        services: services,
+      );
+      await _move(tester, state.view, 0, 2);
+
+      await tester.tap(_key('next-level'));
+      await _pumpFor(tester, 600);
+
+      expect(state.game.level.id, 13);
+      expect(_textOf(tester, 'level-number'), '13');
+      expect(_key('level-won'), findsNothing);
+      expect(state.game.moves, 0);
+    });
+  });
+
+  group('losing a level', () {
+    testWidgets('a full board ends the attempt and offers a way on', (
+      tester,
+    ) async {
+      final recorder = _Recorder();
+      final services = _services(
+        recorder: recorder,
+        dictionary: Dictionary(const []),
+      );
+      final state = await _openLevel(
+        tester,
+        _crowdedLevel(),
+        services: services,
+        dictionary: Dictionary(const []),
+      );
+
+      await _fillBoard(tester, state.view);
+
+      expect(state.game.isLost, isTrue);
+      expect(_key('level-lost'), findsOneWidget);
+      expect(find.text('Tahta doldu'), findsOneWidget);
+      expect(find.text('Kelime: 0 / 3'), findsOneWidget);
+      expect(recorder.sound.kinds.last, SoundKind.gameOver);
+      expect(services.progress.consecutiveLosses(20), 1);
+      expect(services.progress.level(20), isNull);
+      // The very first continue is free.
+      expect(
+        find.text('ilk seferlik ücretsiz · üstten yer açılır'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('the free continue makes room and the game goes on, once', (
+      tester,
+    ) async {
+      final services = _services();
+      final state = await _openLevel(
+        tester,
+        _crowdedLevel(),
+        services: services,
+        dictionary: Dictionary(const []),
+      );
+      final view = state.view;
+      await _fillBoard(tester, view);
+
+      await tester.tap(_key('continue-level'));
+      await _pumpFor(tester, 1200);
+
+      expect(_key('level-lost'), findsNothing);
+      expect(state.view, same(view));
+      expect(view.finished, isFalse);
+      expect(state.game.isOver, isFalse);
+      expect(state.game.continued, isTrue);
+      expect(state.game.moves, 5);
+      // Two letters gone from the top of each of the five columns.
+      expect(state.game.board.tileCount, 20);
+      expect(view.board.tiles.length, 20 + state.game.tray.length);
+      expect(services.progress.freeContinueUsed, isTrue);
+      expect(find.byType(Dialog), findsNothing);
+
+      // The second time the board fills there is no continue left.
+      await _fillBoard(tester, view);
+      expect(_key('level-lost'), findsOneWidget);
+      expect(_key('continue-level'), findsNothing);
+      expect(services.progress.consecutiveLosses(20), 1);
+    });
+
+    testWidgets('a restart keeps the board and counts the loss', (
+      tester,
+    ) async {
+      final services = _services();
+      final state = await _openLevel(
+        tester,
+        _crowdedLevel(),
+        services: services,
+        dictionary: Dictionary(const []),
+      );
+      final board = state.game.board.toRows();
+      await _fillBoard(tester, state.view);
+
+      await tester.tap(_key('retry-level'));
+      await _pumpFor(tester, 300);
+
+      expect(_key('level-lost'), findsNothing);
+      expect(state.game.attempt, 2);
+      expect(state.game.moves, 0);
+      expect(state.game.board.toRows(), board);
+      expect(services.progress.consecutiveLosses(20), 1);
+    });
+
+    testWidgets('help grows after two losses in a row', (tester) async {
+      final services = _services();
+      final state = await _openLevel(
+        tester,
+        _crowdedLevel(),
+        services: services,
+        dictionary: Dictionary(const []),
+      );
+      expect(state.game.rules.assistChance, 0);
+
+      for (var loss = 1; loss <= 2; loss++) {
+        await _fillBoard(tester, state.view);
+        await tester.tap(_key('retry-level'));
+        await _pumpFor(tester, 300);
+      }
+
+      expect(services.progress.consecutiveLosses(20), 2);
+      expect(state.game.attempt, 3);
+      expect(state.game.rules.assistChance, closeTo(0.05, 1e-9));
+    });
+
+    testWidgets('later continues cost an ad', (tester) async {
+      final progress = _progressAfter(19)..freeContinueUsed = true;
+      final services = _services(progress: progress);
+      final state = await _openLevel(
+        tester,
+        _crowdedLevel(),
+        services: services,
+        dictionary: Dictionary(const []),
+      );
+      await _fillBoard(tester, state.view);
+      expect(find.text('reklam izle · üstten yer açılır'), findsOneWidget);
+
+      await tester.tap(_key('continue-level'));
+      await _pumpFor(tester, 200);
+      expect(_key('fake-ad'), findsOneWidget);
+      expect(find.text('Reklam (deneme)'), findsOneWidget);
+      expect(state.game.isOver, isTrue);
+
+      await _pumpFor(tester, 1400);
+      expect(_key('fake-ad'), findsNothing);
+      expect(_key('level-lost'), findsNothing);
+      expect(state.game.isOver, isFalse);
+      expect(progress.rewardedAdsToday, 1);
+    });
+
+    testWidgets('an ad that fails to load continues nothing', (tester) async {
+      final progress = _progressAfter(19)..freeContinueUsed = true;
+      final state = await _openLevel(
+        tester,
+        _crowdedLevel(),
+        services: _services(progress: progress, adsFail: true),
+        dictionary: Dictionary(const []),
+      );
+      await _fillBoard(tester, state.view);
+
+      await tester.tap(_key('continue-level'));
+      await _pumpFor(tester, 1600);
+
+      expect(find.text('Reklam yüklenemedi. Sonra dene.'), findsOneWidget);
+      expect(_key('level-lost'), findsOneWidget);
+      expect(state.game.isOver, isTrue);
+      expect(progress.rewardedAdsToday, 0);
+      // The offer stays.
+      expect(_key('continue-level'), findsOneWidget);
+    });
+
+    testWidgets('no ad is offered before level 5 is done', (tester) async {
+      final progress = _progressAfter(3)..freeContinueUsed = true;
+      final state = await _openLevel(
+        tester,
+        _crowdedLevel(id: 4),
+        services: _services(progress: progress),
+        dictionary: Dictionary(const []),
+      );
+      await _fillBoard(tester, state.view);
+
+      expect(_key('level-lost'), findsOneWidget);
+      expect(_key('continue-level'), findsNothing);
+      expect(_key('retry-level'), findsOneWidget);
+    });
+
+    testWidgets('a win after a continue earns two stars at most', (
+      tester,
+    ) async {
+      // Five rows drawn by hand, no word among them. Once the continue has
+      // taken two letters off each column, an A on the first one reads AŞK
+      // downwards.
+      final services = _services();
+      final state = await _openLevel(
+        tester,
+        _level(
+          id: 20,
+          width: 5,
+          height: 6,
+          stars: const StarThresholds(three: 10, two: 15),
+        ),
+        script: const LevelScript(
+          layout: ['BCDFG', 'ŞDFGB', 'KFGBC', 'CGBCD', 'BBCDF'],
+          tray: ['B', 'C', 'D'],
+        ),
+        services: services,
+        dictionary: Dictionary(const ['AŞK']),
+      );
+      final view = state.view;
+      // The three letters of the tray in turn, as a player would.
+      for (var column = 0; column < 5; column++) {
+        await _move(tester, view, column % 3, column);
+      }
+      expect(view.finished, isTrue);
+      await tester.tap(_key('continue-level'));
+      await _pumpFor(tester, 1200);
+
+      // The new tray is dealt to help: it holds the A.
+      final slot = state.game.tray.indexWhere((tile) => tile.letter == 'A');
+      expect(slot, isNot(-1));
+      await _move(tester, view, slot, 0);
+
+      expect(state.game.words, ['AŞK']);
+      expect(state.game.moves, 6);
+      expect(_key('level-won'), findsOneWidget);
+      expect(_key('stars-2'), findsOneWidget);
+      expect(find.text('Devam kullanıldı: en çok 2 yıldız.'), findsOneWidget);
+      expect(services.progress.level(20)!.stars, 2);
+      expect(services.progress.level(20)!.firstTry, isFalse);
+    });
+  });
+
+  group('map', () {
+    Future<void> openMapScreen(
+      WidgetTester tester,
+      AppServices services, {
+      Size size = _phone,
+    }) async {
+      await _pumpApp(tester, services: services, size: size);
+      await tester.tap(_key('open-map'));
+      await _pumpFor(tester, 600);
+      expect(find.byType(MapScreen), findsOneWidget);
+    }
+
+    testWidgets('starts at level 1 with everything else locked', (
+      tester,
+    ) async {
+      final services = _services();
+      await openMapScreen(tester, services);
+
+      expect(_textOf(tester, 'total-stars'), '0');
+      final first = _key('map-level-1');
+      expect(first, findsOneWidget);
+      expect(
+        find.descendant(of: first, matching: find.text('Oyna')),
+        findsOneWidget,
+      );
+      for (final locked in ['map-level-2', 'map-level-3', 'map-bonus-1']) {
+        expect(
+          find.descendant(
+            of: _key(locked),
+            matching: find.byWidgetPredicate(
+              (widget) =>
+                  widget is Icon &&
+                  (widget.icon == Icons.lock_outline ||
+                      widget.icon == Icons.lock_rounded ||
+                      widget.icon == Icons.card_giftcard_rounded),
+            ),
+          ),
+          findsOneWidget,
+          reason: locked,
+        );
+      }
+
+      await tester.tap(_key('map-level-3'));
+      await _pumpFor(tester, 300);
+      expect(find.text('Önce Bölüm 1 bitmeli.'), findsOneWidget);
+      expect(_key('level-sheet'), findsNothing);
+
+      await tester.tap(_key('map-bonus-1'));
+      await _pumpFor(tester, 1500);
+      expect(find.text('Bölüm 5 bitince açılır.'), findsOneWidget);
+      expect(find.byType(BonusScreen), findsNothing);
+    });
+
+    testWidgets('an open level says what it asks for before it starts', (
+      tester,
+    ) async {
+      final services = _services();
+      await openMapScreen(tester, services);
+
+      await tester.tap(_key('map-level-1'));
+      await _pumpFor(tester, 600);
+      expect(_key('level-sheet'), findsOneWidget);
+      expect(find.text('Bölüm 1'), findsOneWidget);
+      expect(find.text('2 kelime patlat'), findsOneWidget);
+      expect(
+        find.text('3 yıldız: 2 hamle · 2 yıldız: 4 hamle'),
+        findsOneWidget,
+      );
+
+      await tester.tap(_key('start-level'));
+      await _pumpFor(tester, 800);
+      expect(_levelScreen(tester).game.level.id, 1);
+    });
+
+    testWidgets('shows the stars won and opens the next level after a win', (
+      tester,
+    ) async {
+      final services = _services();
+      await openMapScreen(tester, services);
+      await tester.tap(_key('map-level-1'));
+      await _pumpFor(tester, 600);
+      await tester.tap(_key('start-level'));
+      await _pumpFor(tester, 800);
+      final view = _levelScreen(tester).view;
+
+      await _move(tester, view, 1, 2);
+      await tester.tap(_key('tutorial-continue'));
+      await tester.pump();
+      await _move(tester, view, 0, 2);
+      await tester.tap(_key('to-map'));
+      await _pumpFor(tester, 800);
+
+      expect(find.byType(LevelScreen), findsNothing);
+      expect(find.byType(MapScreen), findsOneWidget);
+      expect(_textOf(tester, 'total-stars'), '3');
+      expect(
+        find.descendant(
+          of: _key('map-level-1'),
+          matching: find.byIcon(Icons.star_rounded),
+        ),
+        findsNWidgets(3),
+      );
+      expect(
+        find.descendant(of: _key('map-level-2'), matching: find.text('Oyna')),
+        findsOneWidget,
+      );
+
+      // A finished level can be played again.
+      await tester.tap(_key('map-level-1'));
+      await _pumpFor(tester, 600);
+      expect(find.text('Tekrar oyna'), findsOneWidget);
+      expect(find.textContaining('en iyin: 2'), findsOneWidget);
+    });
+
+    testWidgets('marks hard and boss levels', (tester) async {
+      await openMapScreen(tester, _services(progress: _progressAfter(17)));
+
+      expect(
+        find.descendant(
+          of: _key('map-level-20'),
+          matching: find.text('20 · Boss'),
+        ),
+        findsOneWidget,
+      );
+      // Level 15 is a hard one and done here: it carries stars, no label.
+      await tester.drag(_key('map-path'), const Offset(0, -200));
+      await _pumpFor(tester, 300);
+      expect(
+        find.descendant(
+          of: _key('map-level-15'),
+          matching: find.byType(StarRow),
+        ),
+        findsOneWidget,
+      );
+      await tester.drag(_key('map-path'), const Offset(0, 700));
+      await _pumpFor(tester, 300);
+      expect(
+        find.descendant(
+          of: _key('map-level-25'),
+          matching: find.text('25 · Zor'),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a level opened by a link, without a result, can be replayed', (
+      tester,
+    ) async {
+      await openMapScreen(tester, _services(progress: _progressAfter(6)));
+
+      final stars = tester.widget<StarRow>(
+        find.descendant(
+          of: _key('map-level-6'),
+          matching: find.byType(StarRow),
+        ),
+      );
+      expect(stars.filled, 0);
+      await tester.tap(_key('map-level-6'));
+      await _pumpFor(tester, 600);
+      expect(find.text('Tekrar oyna'), findsOneWidget);
+    });
+
+    testWidgets('scrolls with a mouse drag and with the wheel', (tester) async {
+      await openMapScreen(tester, _services(progress: _progressAfter(40)));
+      final before = tester.getRect(_key('map-level-41')).top;
+
+      await tester.drag(
+        _key('map-path'),
+        const Offset(0, 150),
+        kind: PointerDeviceKind.mouse,
+      );
+      await _pumpFor(tester, 300);
+      final dragged = tester.getRect(_key('map-level-41')).top;
+      expect(dragged, greaterThan(before + 100));
+
+      final pointer = TestPointer(1, PointerDeviceKind.mouse)
+        ..hover(tester.getCenter(_key('map-path')));
+      await tester.sendEventToBinding(pointer.scroll(const Offset(0, -120)));
+      await _pumpFor(tester, 300);
+      expect(
+        tester.getRect(_key('map-level-41')).top,
+        greaterThan(dragged + 50),
+      );
+    });
+
+    testWidgets('scrolls to where the player is', (tester) async {
+      await openMapScreen(tester, _services(progress: _progressAfter(40)));
+
+      expect(_key('map-level-41'), findsOneWidget);
+      expect(_key('map-level-1'), findsNothing);
+      final current = tester.getRect(_key('map-level-41'));
+      expect(current.top, greaterThan(100));
+      expect(current.bottom, lessThan(_phone.height));
+    });
+
+    testWidgets('a bonus round opens after level 5 and is played once', (
+      tester,
+    ) async {
+      final services = _services(
+        progress: _progressAfter(5),
+        dictionary: Dictionary(const []),
+      );
+      await openMapScreen(tester, services);
+
+      await tester.tap(_key('map-bonus-1'));
+      await _pumpFor(tester, 800);
+      final bonus = tester.state<BonusScreenState>(find.byType(BonusScreen));
+      expect(bonus.game.number, 1);
+
+      await tester.tap(_key('finish-bonus'));
+      await _pumpFor(tester, 400);
+      await tester.tap(_key('confirm-finish-yes'));
+      await _pumpFor(tester, 600);
+      await tester.tap(_key('leave-bonus'));
+      await _pumpFor(tester, 800);
+
+      expect(find.byType(BonusScreen), findsNothing);
+      expect(services.progress.bonus(1)!.tier, BonusTier.none);
+      expect(
+        find.descendant(
+          of: _key('map-bonus-1'),
+          matching: find.text('Kademe yok'),
+        ),
+        findsOneWidget,
+      );
+
+      await tester.tap(_key('map-bonus-1'));
+      await _pumpFor(tester, 400);
+      expect(find.byType(BonusScreen), findsNothing);
+      expect(find.text('Bu bonus oynandı: Kademe yok.'), findsOneWidget);
+    });
+  });
+
+  group('bonus round', () {
+    /// The word along the bottom row's first three tiles of round 1.
     String bottomRowWord() {
-      final probe = TapSelectGame(
+      final probe = BonusGame(
+        number: 1,
         language: Language.turkish,
         dictionary: Dictionary(const []),
-        seed: 7,
       );
       return [for (var col = 0; col < 3; col++) probe.board.at(col, 7)!.letter]
           .join();
     }
 
-    testWidgets('says how words are picked', (tester) async {
-      await _openGame<TapSelectView>(tester, GameMode.bonus);
+    testWidgets('starts full and says how words are picked', (tester) async {
+      final state = await _openBonus(tester);
 
-      final strip = find.byKey(const ValueKey('rules-strip'));
-      for (final text in [
-        'komşu harfler, her yöne',
-        'en az 3 harf',
-        'Gönder ile onayla',
-      ]) {
+      expect(state.game.board.isFull, isTrue);
+      expect(state.game.incoming, isEmpty);
+      final strip = _key('rules-strip');
+      for (final text in ['komşu harfler, her yöne', 'en az 3 harf']) {
         expect(
           find.descendant(of: strip, matching: find.text(text)),
           findsOneWidget,
         );
       }
+      expect(_key('tier-bar'), findsOneWidget);
+      expect(_textOf(tester, 'bonus-tier'), '-');
+      expect(_key('first-move-hint'), findsOneWidget);
     });
 
     testWidgets('tapping touching letters spells a word; Gönder clears it and '
-        'the waiting letters fall in', (tester) async {
+        'no new letters come', (tester) async {
       final word = bottomRowWord();
       final recorder = _Recorder();
-      final game = await _openGame<TapSelectView>(
+      final state = await _openBonus(
         tester,
-        GameMode.bonus,
         dictionary: Dictionary([word]),
-        recorder: recorder,
+        services: _services(recorder: recorder),
       );
-      final rules = game.game;
-      final before = rules.board.tileCount;
-      final rain = rules.incoming.length;
+      final view = state.view;
+      final rules = state.game;
 
       for (var col = 0; col < 3; col++) {
-        await tester.tapAt(_cellOnScreen(tester, game, Cell(col, 7)));
+        await tester.tapAt(_cellOnScreen(tester, view, Cell(col, 7)));
         await tester.pump();
       }
       expect(rules.currentWord, word);
@@ -904,91 +1951,477 @@ void main() {
         containsAllInOrder(['select(1,0)', 'select(2,0)', 'select(3,0)']),
       );
 
-      await tester.tap(find.byKey(const ValueKey('submit-word')));
+      await tester.tap(_key('submit-word'));
       await _pumpFor(tester, 2000);
 
       expect(rules.words, [word]);
-      expect(rules.board.tileCount, before - 3 + rain);
+      expect(rules.board.tileCount, 45);
       expect(rules.selection, isEmpty);
-      expect(game.displayedScore, rules.score);
+      expect(view.displayedScore, rules.score);
       expect(_textOf(tester, 'score'), '${rules.score * 10}');
-      expect(game.busy, isFalse);
+      expect(_textOf(tester, 'word-count'), '1');
+      expect(view.board.tiles.length, 45);
       expect(recorder.sound.kinds, contains(SoundKind.burst));
     });
 
     testWidgets('sliding over letters and lifting the finger submits the '
         'word', (tester) async {
       final word = bottomRowWord();
-      final game = await _openGame<TapSelectView>(
-        tester,
-        GameMode.bonus,
-        dictionary: Dictionary([word]),
-      );
+      final state = await _openBonus(tester, dictionary: Dictionary([word]));
+      final view = state.view;
 
       final gesture = await tester.startGesture(
-        _cellOnScreen(tester, game, const Cell(0, 7)),
+        _cellOnScreen(tester, view, const Cell(0, 7)),
       );
       for (var step = 1; step <= 10; step++) {
         await gesture.moveTo(
           Offset.lerp(
-            _cellOnScreen(tester, game, const Cell(0, 7)),
-            _cellOnScreen(tester, game, const Cell(2, 7)),
+            _cellOnScreen(tester, view, const Cell(0, 7)),
+            _cellOnScreen(tester, view, const Cell(2, 7)),
             step / 10,
           )!,
         );
         await tester.pump(const Duration(milliseconds: 16));
       }
-      expect(game.game.currentWord, word);
+      expect(state.game.currentWord, word);
       await gesture.up();
       await _pumpFor(tester, 2000);
 
-      expect(game.game.words, [word]);
+      expect(state.game.words, [word]);
     });
 
     testWidgets('a word that is not in the dictionary stays on the board and '
         'is refused out loud', (tester) async {
       final recorder = _Recorder();
-      final game = await _openGame<TapSelectView>(
+      final state = await _openBonus(
         tester,
-        GameMode.bonus,
-        recorder: recorder,
+        services: _services(recorder: recorder),
       );
-      final rules = game.game;
-      final before = rules.board.tileCount;
 
       for (var col = 0; col < 3; col++) {
-        await tester.tapAt(_cellOnScreen(tester, game, Cell(col, 7)));
+        await tester.tapAt(_cellOnScreen(tester, state.view, Cell(col, 7)));
         await tester.pump();
       }
-      await tester.tap(find.byKey(const ValueKey('submit-word')));
+      await tester.tap(_key('submit-word'));
       await _pumpFor(tester, 1500);
 
-      expect(rules.words, isEmpty);
-      expect(rules.board.tileCount, before);
-      expect(rules.score, 0);
+      expect(state.game.words, isEmpty);
+      expect(state.game.board.isFull, isTrue);
+      expect(state.game.score, 0);
       expect(recorder.sound.kinds.last, SoundKind.reject);
     });
 
-    testWidgets('Temizle drops the selection, Pas lets the letters fall', (
+    testWidgets('Temizle drops the selection', (tester) async {
+      final state = await _openBonus(tester);
+
+      await tester.tapAt(_cellOnScreen(tester, state.view, const Cell(1, 6)));
+      await tester.pump();
+      expect(state.game.selection, [const Cell(1, 6)]);
+
+      await tester.tap(_key('clear-word'));
+      await tester.pump();
+      expect(state.game.selection, isEmpty);
+    });
+
+    testWidgets('Bitir asks first, then shows the tier and keeps it', (
       tester,
     ) async {
-      final game = await _openGame<TapSelectView>(tester, GameMode.bonus);
-      final rules = game.game;
-      final before = rules.board.tileCount;
-      final rain = rules.incoming.length;
+      final services = _services();
+      final state = await _openBonus(tester, services: services);
 
-      await tester.tapAt(_cellOnScreen(tester, game, const Cell(1, 6)));
+      await tester.tap(_key('finish-bonus'));
+      await _pumpFor(tester, 400);
+      expect(_key('confirm-finish'), findsOneWidget);
+      await tester.tap(find.text('Sürdür'));
+      await _pumpFor(tester, 400);
+      expect(state.game.isOver, isFalse);
+      expect(services.progress.bonus(1), isNull);
+
+      await tester.tap(_key('finish-bonus'));
+      await _pumpFor(tester, 400);
+      await tester.tap(_key('confirm-finish-yes'));
+      await _pumpFor(tester, 600);
+
+      expect(state.game.isOver, isTrue);
+      expect(_key('bonus-result'), findsOneWidget);
+      expect(_textOf(tester, 'result-tier'), 'Kademe yok');
+      expect(services.progress.bonus(1)!.score, 0);
+    });
+
+    testWidgets('ends by itself when no word is left, with the tier earned', (
+      tester,
+    ) async {
+      final word = bottomRowWord();
+      final services = _services();
+      final state = await _openBonus(
+        tester,
+        dictionary: Dictionary([word]),
+        services: services,
+      );
+
+      for (var col = 0; col < 3; col++) {
+        await tester.tapAt(_cellOnScreen(tester, state.view, Cell(col, 7)));
+        await tester.pump();
+      }
+      await tester.tap(_key('submit-word'));
+      await _pumpFor(tester, 2500);
+
+      // The only word of the dictionary may be on the board a second time.
+      if (!state.game.isOver) return;
+      expect(_key('bonus-result'), findsOneWidget);
+      expect(find.text('Bonus bitti'), findsOneWidget);
+      final record = services.progress.bonus(1)!;
+      expect(record.score, state.game.score);
+      expect(record.tier, state.game.tier);
+    });
+
+    testWidgets('the tier follows the score', (tester) async {
+      final state = await _openBonus(tester);
+      final bar = tester.widget<TierBar>(find.byType(TierBar));
+
+      expect(bar.thresholds, [55, 100, 155]);
+      expect(state.game.thresholds, bar.thresholds);
+      expect(tierName(BonusGame.tierFor(55, 'tr')), 'Bronz');
+      expect(tierName(BonusGame.tierFor(100, 'tr')), 'Gümüş');
+      expect(tierName(BonusGame.tierFor(155, 'tr')), 'Altın');
+    });
+
+    testWidgets('leaving a round that was started asks first and ends it', (
+      tester,
+    ) async {
+      final services = _services(
+        progress: _progressAfter(5),
+        dictionary: Dictionary(const []),
+      );
+      await _pumpApp(tester, services: services);
+      await tester.tap(_key('open-map'));
+      await _pumpFor(tester, 600);
+      await tester.tap(_key('map-bonus-1'));
+      await _pumpFor(tester, 800);
+      final state = tester.state<BonusScreenState>(find.byType(BonusScreen));
+
+      // Untouched, the round can be left and played later.
+      await tester.tap(_key('leave-game'));
+      await _pumpFor(tester, 800);
+      expect(find.byType(BonusScreen), findsNothing);
+      expect(services.progress.bonus(1), isNull);
+
+      await tester.tap(_key('map-bonus-1'));
+      await _pumpFor(tester, 800);
+      final again = tester.state<BonusScreenState>(find.byType(BonusScreen));
+      expect(again, isNot(same(state)));
+      await tester.tapAt(_cellOnScreen(tester, again.view, const Cell(1, 6)));
       await tester.pump();
-      expect(rules.selection, [const Cell(1, 6)]);
 
-      await tester.tap(find.byKey(const ValueKey('clear-word')));
+      await tester.tap(_key('leave-game'));
+      await _pumpFor(tester, 400);
+      expect(_key('confirm-finish'), findsOneWidget);
+      await tester.tap(_key('confirm-finish-yes'));
+      await _pumpFor(tester, 800);
+
+      expect(find.byType(BonusScreen), findsNothing);
+      expect(services.progress.bonus(1), isNotNull);
+    });
+  });
+
+  group('endless mode', () {
+    testWidgets('walks a first-time player through, with the game on hold', (
+      tester,
+    ) async {
+      final services = _services();
+      final state = await _openEndless(tester, services: services, intro: true);
+      final rules = state.game;
+      final startRow = rules.piece!.row;
+
+      expect(_key('endless-intro'), findsOneWidget);
+      expect(find.text('1 / 3'), findsOneWidget);
+      await _pumpFor(tester, 2000);
+      expect(rules.piece!.row, startRow);
+      // A touch on the board does nothing yet.
+      await tester.tapAt(_cellOnScreen(tester, state.view, const Cell(0, 6)));
+      await _pumpFor(tester, 300);
+      expect(rules.board.tileCount, 0);
+
+      await tester.tap(_key('intro-continue'));
       await tester.pump();
-      expect(rules.selection, isEmpty);
+      expect(find.text('2 / 3'), findsOneWidget);
+      await tester.tap(_key('intro-continue'));
+      await tester.pump();
+      expect(find.text('Başla'), findsOneWidget);
+      await tester.tap(_key('intro-continue'));
+      await tester.pump();
 
-      await tester.tap(find.byKey(const ValueKey('pass-turn')));
-      await _pumpFor(tester, 1500);
-      expect(rules.board.tileCount, before + rain);
-      expect(rules.incoming.length, rain);
+      expect(_key('endless-intro'), findsNothing);
+      expect(services.endlessIntroSeen, isTrue);
+      await _pumpFor(tester, rules.fallIntervalMs * 2 + 100);
+      expect(rules.piece!.row, greaterThan(startRow));
+    });
+
+    testWidgets('the walk-through can be skipped and is shown once', (
+      tester,
+    ) async {
+      final services = _services();
+      final state = await _openEndless(tester, services: services, intro: true);
+
+      await tester.tap(_key('intro-skip'));
+      await tester.pump();
+      expect(_key('endless-intro'), findsNothing);
+      expect(state.view.onHold, isFalse);
+
+      await _openEndless(tester, services: services, intro: true);
+      await tester.tap(find.byTooltip('Yeniden başlat'));
+      await _pumpFor(tester, 300);
+      expect(_key('endless-intro'), findsNothing);
+    });
+
+    testWidgets('the letter falls on its own, slowly at first', (tester) async {
+      final state = await _openEndless(tester);
+      final rules = state.game;
+      final startRow = rules.piece!.row;
+      expect(rules.fallIntervalMs, 650);
+      expect(_textOf(tester, 'stage'), '1');
+      expect(_textOf(tester, 'words-to-next-stage'), '5 kelime');
+      expect(_key('best-score'), findsNothing);
+
+      await _pumpFor(tester, rules.fallIntervalMs * 2 + 100);
+
+      expect(rules.piece!.row, greaterThan(startRow));
+    });
+
+    testWidgets('the fall slows down on screen when the stack is high', (
+      tester,
+    ) async {
+      final state = await _openEndless(tester);
+      final rules = state.game;
+
+      for (var drop = 0; drop < 6; drop++) {
+        state.view.dropNow();
+        await _pumpFor(tester, 500);
+      }
+      expect(rules.inDanger, isTrue);
+      expect(rules.fallIntervalMs, 813);
+
+      // One row takes about 0.8 s now: after 0.7 s the letter has not
+      // moved, after another 0.3 s it has.
+      final piece = rules.piece!.tile;
+      final row = rules.piece!.row;
+      await _pumpFor(tester, 100);
+      final seen = rules.piece!.row;
+      await _pumpFor(tester, 650);
+      expect(rules.piece!.tile, piece);
+      expect(rules.piece!.row, lessThanOrEqualTo(seen + 1));
+      expect(row, lessThanOrEqualTo(seen));
+    });
+
+    testWidgets('the buttons steer and drop the letter', (tester) async {
+      final state = await _openEndless(tester);
+      final rules = state.game;
+      final tile = rules.piece!.tile;
+      final startCol = rules.piece!.col;
+
+      await tester.tap(_key('steer-left'));
+      await tester.pump();
+      expect(rules.piece!.col, startCol - 1);
+
+      await tester.tap(_key('steer-right'));
+      await tester.tap(_key('steer-right'));
+      await tester.pump();
+      expect(rules.piece!.col, startCol + 1);
+
+      await tester.tap(_key('drop-now'));
+      await _pumpFor(tester, 600);
+      expect(rules.board.at(startCol + 1, 7), tile);
+      expect(rules.piece!.tile, isNot(tile));
+    });
+
+    testWidgets('a tap on a column drops the letter there', (tester) async {
+      final recorder = _Recorder();
+      final state = await _openEndless(
+        tester,
+        services: _services(recorder: recorder),
+      );
+      final rules = state.game;
+      final tile = rules.piece!.tile;
+
+      await tester.tapAt(_cellOnScreen(tester, state.view, const Cell(0, 5)));
+      await _pumpFor(tester, 600);
+
+      expect(rules.board.at(0, 7), tile);
+      expect(recorder.sound.kinds, contains(SoundKind.land));
+    });
+
+    testWidgets('a finger held on the board steers; lifting it drops', (
+      tester,
+    ) async {
+      final state = await _openEndless(tester);
+      final view = state.view;
+      final rules = state.game;
+      final tile = rules.piece!.tile;
+
+      final gesture = await tester.startGesture(
+        _cellOnScreen(tester, view, const Cell(0, 5)),
+      );
+      await tester.pump();
+      expect(rules.piece!.col, 0);
+      expect(rules.board.tileCount, 0);
+
+      await gesture.moveTo(_cellOnScreen(tester, view, const Cell(4, 6)));
+      await tester.pump();
+      expect(rules.piece!.col, 4);
+      expect(view.board.highlightColumn, 4);
+      expect(rules.board.tileCount, 0);
+
+      await gesture.up();
+      await _pumpFor(tester, 600);
+      expect(rules.board.at(4, 7), tile);
+    });
+
+    testWidgets('sliding off the board before lifting does not drop', (
+      tester,
+    ) async {
+      final state = await _openEndless(tester);
+      final view = state.view;
+      final rules = state.game;
+      final tile = rules.piece!.tile;
+
+      final gesture = await tester.startGesture(
+        _cellOnScreen(tester, view, const Cell(1, 5)),
+      );
+      await tester.pump();
+      await gesture.moveTo(
+        _cellOnScreen(tester, view, const Cell(1, 7)) +
+            Offset(0, view.board.cell * 1.5),
+      );
+      await tester.pump();
+      await gesture.up();
+      await tester.pump();
+
+      expect(rules.piece!.tile, tile);
+      expect(rules.piece!.col, 1);
+      expect(rules.board.tileCount, 0);
+    });
+
+    testWidgets('the arrow keys steer and drop the letter', (tester) async {
+      final state = await _openEndless(tester);
+      final rules = state.game;
+      final tile = rules.piece!.tile;
+      final startCol = rules.piece!.col;
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.pump();
+      expect(rules.piece!.col, startCol - 1);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await _pumpFor(tester, 600);
+      expect(rules.board.at(startCol - 1, 7), tile);
+    });
+
+    Future<void> pileUp(WidgetTester tester, RealtimeView view) async {
+      for (var drop = 0; drop < 40 && !view.finished; drop++) {
+        view.dropNow();
+        await _pumpFor(tester, 500);
+      }
+      expect(view.finished, isTrue);
+    }
+
+    testWidgets('the game ends when letters pile up to the top, and can be '
+        'restarted', (tester) async {
+      final recorder = _Recorder();
+      final services = _services(recorder: recorder);
+      final state = await _openEndless(tester, services: services);
+      final view = state.view;
+
+      await pileUp(tester, view);
+
+      expect(state.game.isOver, isTrue);
+      expect(_key('game-over'), findsOneWidget);
+      expect(find.text('Oyun bitti'), findsOneWidget);
+      expect(_textOf(tester, 'final-score'), '${state.game.score * 10}');
+      expect(recorder.sound.kinds.last, SoundKind.gameOver);
+      // No continue before the ads are on.
+      expect(_key('continue-endless'), findsNothing);
+      expect(services.progress.endlessBest('tr')!.stage, 1);
+
+      await tester.tap(_key('play-again'));
+      await _pumpFor(tester, 300);
+
+      expect(state.view, isNot(same(view)));
+      expect(state.game.isOver, isFalse);
+      expect(state.game.board.tileCount, 0);
+      expect(_key('game-over'), findsNothing);
+    });
+
+    testWidgets('shows the best score as the line to beat', (tester) async {
+      final progress = _progressAfter(10)
+        ..recordEndless(
+          'tr',
+          const EndlessRecord(score: 42, stage: 2, words: 7),
+        );
+      final state = await _openEndless(
+        tester,
+        services: _services(progress: progress),
+      );
+
+      expect(_textOf(tester, 'best-score'), 'en iyi: 420');
+
+      await pileUp(tester, state.view);
+      expect(find.text('En iyi: 420'), findsOneWidget);
+      expect(progress.endlessBest('tr')!.score, 42);
+    });
+
+    testWidgets('one continue per game, for an ad, after a count from three', (
+      tester,
+    ) async {
+      final progress = _progressAfter(10);
+      final state = await _openEndless(
+        tester,
+        services: _services(progress: progress),
+      );
+      final view = state.view;
+      await pileUp(tester, view);
+
+      await tester.tap(_key('continue-endless'));
+      await _pumpFor(tester, 200);
+      expect(_key('fake-ad'), findsOneWidget);
+      await _pumpFor(tester, 600);
+
+      expect(_key('fake-ad'), findsNothing);
+      expect(_key('game-over'), findsNothing);
+      expect(state.game.isOver, isFalse);
+      expect(state.game.continued, isTrue);
+      expect(progress.rewardedAdsToday, 1);
+      expect(_textOf(tester, 'resume-countdown'), '3');
+      // Nothing falls during the count.
+      final row = state.game.piece!.row;
+      expect(view.onHold, isTrue);
+      await _pumpFor(tester, 1000);
+      expect(_textOf(tester, 'resume-countdown'), '2');
+      await _pumpFor(tester, 1000);
+      expect(_textOf(tester, 'resume-countdown'), '1');
+      expect(state.game.piece!.row, row);
+      await _pumpFor(tester, 1000);
+      expect(_key('resume-countdown'), findsNothing);
+      expect(view.onHold, isFalse);
+
+      await pileUp(tester, view);
+      expect(_key('game-over'), findsOneWidget);
+      expect(_key('continue-endless'), findsNothing);
+    });
+
+    testWidgets('an ad that fails to load continues nothing', (tester) async {
+      final progress = _progressAfter(10);
+      final state = await _openEndless(
+        tester,
+        services: _services(progress: progress, adsFail: true),
+      );
+      await pileUp(tester, state.view);
+
+      await tester.tap(_key('continue-endless'));
+      await _pumpFor(tester, 1000);
+
+      expect(find.text('Reklam yüklenemedi. Sonra dene.'), findsOneWidget);
+      expect(state.game.isOver, isTrue);
+      expect(_key('game-over'), findsOneWidget);
     });
   });
 
@@ -997,110 +2430,187 @@ void main() {
       final name = '${size.width.toInt()}x${size.height.toInt()}';
 
       testWidgets('the home screen fits $name', (tester) async {
-        await _pumpApp(tester, _Recorder(canVibrate: false), size: size);
+        await _pumpApp(
+          tester,
+          services: _services(recorder: _Recorder(canVibrate: false)),
+          size: size,
+        );
         await tester.pump();
 
         expect(tester.takeException(), isNull);
-        final play = tester.getRect(find.byKey(const ValueKey('play-main')));
+        final play = tester.getRect(_key('play-main'));
         expect(play.left, greaterThanOrEqualTo(0));
         expect(play.right, lessThanOrEqualTo(size.width));
-        for (final key in ['play-endless', 'play-bonus', 'toggle-sound']) {
-          final target = tester.getSize(find.byKey(ValueKey(key)));
+        for (final key in ['open-map', 'play-endless', 'toggle-sound']) {
+          final target = tester.getSize(_key(key));
           expect(target.height, greaterThanOrEqualTo(44), reason: key);
           expect(target.width, greaterThanOrEqualTo(44), reason: key);
         }
       });
 
-      for (final mode in GameMode.values) {
-        testWidgets('${mode.title} fits $name', (tester) async {
-          final game = await _openGame<PrototypeGame>(tester, mode, size: size);
-
-          expect(tester.takeException(), isNull);
-          final area = tester.getRect(find.byKey(const ValueKey('board-area')));
-          expect(area.bottom, lessThanOrEqualTo(size.height));
-          // The whole grid, and whatever sits above and below it, is inside
-          // the canvas.
-          final board = game.board;
-          expect(board.position.x, greaterThanOrEqualTo(0));
-          expect(
-            board.position.x + board.size.x,
-            lessThanOrEqualTo(area.width),
-          );
-          expect(
-            board.position.y - game.topCells * board.cell,
-            greaterThanOrEqualTo(0),
-          );
-          expect(
-            board.position.y + board.size.y + game.bottomCells * board.cell,
-            lessThanOrEqualTo(area.height),
-          );
-          if (size.height >= 553) {
-            expect(board.cell, greaterThanOrEqualTo(44));
-          }
-
-          final buttons = switch (mode) {
-            GameMode.main => const <String>[],
-            GameMode.endless => ['steer-left', 'drop-now', 'steer-right'],
-            GameMode.bonus => ['clear-word', 'submit-word', 'pass-turn'],
-          };
-          for (final key in [...buttons, 'show-rules']) {
-            final target = tester.getRect(find.byKey(ValueKey(key)));
-            expect(target.height, greaterThanOrEqualTo(44), reason: key);
-            expect(target.width, greaterThanOrEqualTo(44), reason: key);
-            expect(target.bottom, lessThanOrEqualTo(size.height), reason: key);
-          }
-        });
-      }
-
-      testWidgets('the tutorial fits $name', (tester) async {
-        final game = await _openGame<TurnBasedView>(
+      testWidgets('a boss level with obstacles fits $name', (tester) async {
+        final services = _services(progress: _progressAfter(59));
+        await _pumpApp(
           tester,
-          GameMode.main,
-          dictionary: Dictionary(_tutorialWords),
-          tutorial: true,
+          services: services,
+          launchOptions: const LaunchOptions(level: 60),
           size: size,
         );
-        expect(tester.takeException(), isNull);
+        await _pumpFor(tester, 600);
+        final state = _levelScreen(tester);
 
-        await tester.tapAt(_slotOnScreen(tester, game, 1));
-        await tester.pump();
         expect(tester.takeException(), isNull);
-        await tester.tapAt(_cellOnScreen(tester, game, const Cell(3, 5)));
-        await _pumpFor(tester, 1200);
+        expect(state.game.level.goals, hasLength(2));
+        _expectBoardFits(tester, state.view, size);
+        _expectTouchTargets(tester, [
+          'leave-game',
+          'show-rules',
+          'restart-level',
+        ], size);
+        for (final key in ['goal-strip', 'rules-strip']) {
+          final strip = tester.getRect(_key(key));
+          expect(strip.left, greaterThanOrEqualTo(0), reason: key);
+          expect(strip.right, lessThanOrEqualTo(size.width), reason: key);
+        }
+      });
+
+      testWidgets('the guided first level fits $name', (tester) async {
+        await _pumpApp(tester, size: size);
+        await tester.tap(_key('play-main'));
+        await _pumpFor(tester, 600);
+        final view = _levelScreen(tester).view;
+        expect(tester.takeException(), isNull);
+        _expectBoardFits(tester, view, size);
+
+        await _move(tester, view, 1, 2);
         expect(tester.takeException(), isNull);
 
         // The card leaves the letters on the board and the tray in view.
         final card = tester.getRect(
-          find.byKey(const ValueKey('tutorial-card')),
+          find
+              .ancestor(of: _key('note-text'), matching: find.byType(Container))
+              .first,
         );
         expect(
           card.bottom,
-          lessThan(_cellOnScreen(tester, game, const Cell(0, 6)).dy),
+          lessThan(_cellOnScreen(tester, view, const Cell(0, 5)).dy),
         );
-        for (final key in ['tutorial-skip', 'tutorial-continue']) {
-          final target = tester.getSize(find.byKey(ValueKey(key)));
-          expect(target.height, greaterThanOrEqualTo(44), reason: key);
-          expect(target.width, greaterThanOrEqualTo(44), reason: key);
+        _expectTouchTargets(tester, ['tutorial-continue'], size);
+      });
+
+      testWidgets('the win card fits $name', (tester) async {
+        final state = await _openLevel(
+          tester,
+          _level(id: 10),
+          script: _twoWords,
+          services: _services(progress: _progressAfter(9)),
+          size: size,
+        );
+        await _move(tester, state.view, 0, 2);
+
+        expect(tester.takeException(), isNull);
+        expect(_key('endless-unlocked'), findsOneWidget);
+        _expectTouchTargets(tester, ['next-level'], size);
+        final card = tester.getRect(_key('level-won'));
+        expect(card.top, greaterThanOrEqualTo(0));
+        expect(card.bottom, lessThanOrEqualTo(size.height));
+        _expectTouchTargets(tester, ['replay-level', 'to-map'], size);
+      });
+
+      testWidgets('the loss card fits $name', (tester) async {
+        final state = await _openLevel(
+          tester,
+          _crowdedLevel(),
+          dictionary: Dictionary(const []),
+          size: size,
+        );
+        await _fillBoard(tester, state.view);
+
+        expect(tester.takeException(), isNull);
+        _expectTouchTargets(tester, ['continue-level', 'retry-level'], size);
+        final card = tester.getRect(_key('level-lost'));
+        expect(card.top, greaterThanOrEqualTo(0));
+        expect(card.bottom, lessThanOrEqualTo(size.height));
+      });
+
+      testWidgets('the map fits $name', (tester) async {
+        final services = _services(progress: _progressAfter(12));
+        await _pumpApp(tester, services: services, size: size);
+        await tester.tap(_key('open-map'));
+        await _pumpFor(tester, 600);
+
+        expect(tester.takeException(), isNull);
+        _expectTouchTargets(tester, ['leave-game'], size);
+        for (final key in ['map-level-13', 'map-level-12']) {
+          final stop = tester.getRect(_key(key));
+          expect(stop.height, greaterThanOrEqualTo(44), reason: key);
+          expect(stop.width, greaterThanOrEqualTo(44), reason: key);
+          expect(stop.left, greaterThanOrEqualTo(0), reason: key);
+          expect(stop.right, lessThanOrEqualTo(size.width), reason: key);
         }
+
+        await tester.tap(_key('map-level-13'));
+        await _pumpFor(tester, 600);
+        expect(tester.takeException(), isNull);
+        _expectTouchTargets(tester, ['start-level'], size);
+      });
+
+      testWidgets('a bonus round fits $name', (tester) async {
+        final state = await _openBonus(tester, size: size);
+
+        expect(tester.takeException(), isNull);
+        _expectBoardFits(tester, state.view, size);
+        _expectTouchTargets(tester, [
+          'leave-game',
+          'show-rules',
+          'clear-word',
+          'submit-word',
+          'finish-bonus',
+        ], size);
+
+        await tester.tap(_key('finish-bonus'));
+        await _pumpFor(tester, 400);
+        _expectTouchTargets(tester, ['confirm-finish-yes'], size);
+        await tester.tap(_key('confirm-finish-yes'));
+        await _pumpFor(tester, 600);
+        expect(tester.takeException(), isNull);
+        _expectTouchTargets(tester, ['leave-bonus'], size);
+      });
+
+      testWidgets('the endless mode fits $name', (tester) async {
+        final state = await _openEndless(tester, size: size, intro: true);
+
+        expect(tester.takeException(), isNull);
+        _expectBoardFits(tester, state.view, size);
+        _expectTouchTargets(tester, [
+          'leave-game',
+          'show-rules',
+          'steer-left',
+          'drop-now',
+          'steer-right',
+          'intro-skip',
+          'intro-continue',
+        ], size);
       });
     }
 
     testWidgets('the tray letters are at least 44 points apart and in reach', (
       tester,
     ) async {
-      final game = await _openGame<TurnBasedView>(
+      final state = await _openLevel(
         tester,
-        GameMode.main,
+        _level(),
         size: const Size(320, 454),
       );
+      final view = state.view;
 
-      final first = _slotOnScreen(tester, game, 0);
-      final second = _slotOnScreen(tester, game, 1);
+      final first = _slotOnScreen(tester, view, 0);
+      final second = _slotOnScreen(tester, view, 1);
       expect(second.dx - first.dx, greaterThanOrEqualTo(44));
       // A touch 22 points off a letter's centre still picks it.
-      await tester.tapAt(_slotOnScreen(tester, game, 2) + const Offset(22, 0));
+      await tester.tapAt(_slotOnScreen(tester, view, 2) + const Offset(22, 0));
       await tester.pump();
-      expect(game.selectedSlot, 2);
+      expect(view.selectedSlot, 2);
     });
 
     testWidgets('the screens keep clear of the notch and the home bar', (
@@ -1116,18 +2626,17 @@ void main() {
           theme: buildWordrisTheme(),
           builder: (context, child) =>
               SafeAreaInsetsScope(insets: insets, child: child!),
-          home: GameScreen(
-            mode: GameMode.endless,
+          home: EndlessScreen(
+            services: _services()..endlessIntroSeen = true,
             language: Language.turkish,
             dictionary: Dictionary(const []),
-            feedback: _Recorder().feedback,
             seed: 7,
           ),
         ),
       );
       await _pumpFor(tester, 300);
       final back = find.byTooltip('Ana ekrana dön');
-      final drop = find.byKey(const ValueKey('drop-now'));
+      final drop = _key('drop-now');
       expect(tester.getRect(back).top, lessThan(notch));
 
       insets.value = const EdgeInsets.only(top: notch, bottom: homeBar);

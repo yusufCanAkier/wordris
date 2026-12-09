@@ -22,11 +22,15 @@ bitmelidir.
 | --- | --- |
 | `packages/wordris_core/` | Oyun kuralları. Saf Dart; Flutter ya da Flame içe aktarılmaz. |
 | `lib/app/game/` | Flame ile çizim ve animasyon; kuralların ekrandaki görüntüsü. |
-| `lib/app/screens/` | Flutter ekranları: ana ekran, oyun ekranı. |
+| `lib/app/screens/` | Flutter ekranları: ana ekran, harita, bölüm, bonus, sonsuz mod. Ortak parçalar `play_widgets.dart` içinde. |
+| `lib/app/services/` | Ekranların paylaştığı servisler (`AppServices`): bölüm verisi, ilerleme, reklam, ölçüm. |
 | `lib/app/feedback/` | Ses, titreşim ve küçük ayarlar; her biri bir arayüzün arkasında. |
 | `lib/app/platform/` | Tarayıcıya özgü parçalar (güvenli alan). |
 | `assets/dict/` | Üretilmiş kelime listeleri. Elle düzenlenmez. |
+| `assets/levels/` | Bölüm verisi: `001.json` … `300.json`, `index.json`, `scripts.<dil>.json`. |
 | `tool/dict/` | Kelime listelerini üreten betik ve sabitlenmiş kaynaklar. |
+| `tool/sim/` | Bölümleri botla oynatan ölçüm ve ayar araçları. |
+| `tool/levels/` | 61–300 arası bölümleri üreten araç; bölüm dosyalarını okuyup yazan kod. |
 | `docs/` | Türkçe dokümanlar. |
 
 Kurallar:
@@ -37,10 +41,17 @@ Kurallar:
 - Çekirdek belirlenimci kalmalı: rastgelelik yalnızca `SeededRng` üzerinden,
   aynı tohum aynı oyunu verir. Tarayıcıda (JavaScript) da aynı sonucu vermeli;
   32 biti aşan tam sayı işlemi yazma.
-- Dokunma girdisi `GameScreen` içindeki `Listener` ile oyuna iletilir
+- Dokunma girdisi `PlayFrame` içindeki `Listener` ile oyuna iletilir
   (`pointerDown/Move/Up`). Flame'in jest sınıfları kullanılmıyor.
-- Üç mod ayrı oyun türleridir: ana mod `TurnBasedGame`, sonsuz mod
-  `RealtimeGame`, bonus `TapSelectGame` (`lib/app/game_mode.dart`).
+- Üç mekanik ayrı oyun türleridir: bölümler `LevelGame` (`TurnBasedGame`
+  üzerine), sonsuz mod `RealtimeGame`, bonus `BonusGame` (`TapSelectGame`
+  üzerine).
+- Ayarlanabilir bütün sayılar `GameConfig` içinde durur
+  (`packages/wordris_core/lib/src/config.dart`); koda dağıtma.
+- İlerleme `ProgressStore`, reklam `RewardedAds`, ölçüm `Analytics`
+  arayüzlerinin arkasındadır. Şu an bellekte tutulan ve sahte uygulamaları
+  var; kalıcı kayıt ve gerçek reklam sonraki adımlarda aynı arayüzlere
+  takılacak.
 - Ses ve titreşim yalnızca `GameFeedback` üzerinden çalınır. Tarayıcıya özgü
   kod (`package:web`) koşullu içe aktarmayla ayrı dosyada durur
   (`*_web.dart`); testler ve ileride gelecek mağaza uygulamaları öbür
@@ -57,6 +68,8 @@ Kurallar:
   `(cd packages/wordris_core && WORDRIS_SIM_GAMES=300 dart test test/dealing_measure_test.dart)`.
   `LetterDealing.bag` ilk prototipin dağıtımını aynen verir; karşılaştırma
   onunla yapılır.
+- Ekran testleri gerçek yazı tipini (Poppins) yükler; Flutter'ın test yazı
+  tipi çok daha geniş olduğu için kartlar onunla yapay olarak taşar.
 - Şimdilik yalnızca web platformu var. iOS ve Android klasörleri, mağaza adı
   ve paket kimliği belli olunca eklenecek; önce ekleme.
 
@@ -83,6 +96,23 @@ flutter build web --release --no-web-resources-cdn --base-href /wordris/
 Bir değişikliği bitmiş saymadan önce: biçim, analiz ve iki test takımı temiz
 olmalı; ekranı etkileyen değişiklikte web derlemesi tarayıcıda telefon
 boyutunda açılıp denenmeli.
+
+## Bölüm verisi ve denge
+
+- Bölüm dosyaları elle düzenlenebilir ama sayıları botla ölçülmeden
+  değiştirilmez. Bir bölümün sayıları iki dilde ortaktır; dile özgü olan
+  yalnızca yıldız eşikleri (`stars`) ve başlangıç tahtası seçimidir
+  (`layout`).
+- Kelime listesi, harf dağıtımı ya da bir oyun kuralı değişirse sırayla:
+  `dart run tool/sim/tune.dart --write` (ilk 60 bölümü tasarımdaki geçme
+  oranına getirir), `dart run tool/levels/generate.dart` (61–300; yaklaşık
+  25 dakika), `dart run tool/sim/sim.dart --write` (yıldız eşikleri), sonra
+  `docs/bolum-dengesi.md` güncellenir. `dart run tool/sim/sim.dart --bonus`
+  bonus kademe eşiklerini verir (`GameConfig.bonusThresholds`).
+- `test/levels_test.dart` her bölüm dosyasını iki dilde de kurar; yeni bir
+  hedef, engel ya da alan eklenince orası da güncellenir.
+- Kayıt henüz yok; ileri bir bölüm bağlantıyla açılır
+  (`?bolum=38`, `?mod=harita&ilerleme=23`; liste `docs/bolumler.md` içinde).
 
 ## Bu sürümde dikkat edilecekler
 

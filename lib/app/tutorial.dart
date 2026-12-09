@@ -1,6 +1,6 @@
 import 'package:wordris_core/wordris_core.dart';
 
-/// One guided move of the tutorial: drop [letter] into [column].
+/// One guided move: drop [letter] into [column].
 class TutorialStep {
   const TutorialStep({
     required this.letter,
@@ -19,74 +19,61 @@ class TutorialStep {
   final String lesson;
 }
 
-/// A short scripted game of the main mode that teaches the rules by doing:
-/// a fixed board, a fixed tray, and one move at a time pointed out.
+/// The guided opening of a level: one move at a time is pointed out, and
+/// what it showed is said in a sentence.
 class Tutorial {
-  const Tutorial({
-    required this.startingRows,
-    required this.openingLetters,
-    required this.steps,
-  });
+  const Tutorial(this.steps);
 
-  final List<String> startingRows;
-  final List<String> openingLetters;
+  /// The guided moves of [script], with the lessons of the level it
+  /// belongs to.
+  factory Tutorial.fromScript(LevelScript script, String scriptName) {
+    final lessons = LevelLessons.afterMove[scriptName] ?? const <String>[];
+    return Tutorial([
+      for (final (index, move) in script.moves.indexed)
+        TutorialStep(
+          letter: move.letter,
+          column: move.column,
+          word: move.word,
+          lesson: index < lessons.length ? lessons[index] : '${move.word}!',
+        ),
+    ]);
+  }
+
   final List<TutorialStep> steps;
+}
 
-  static Tutorial forLanguage(Language language) =>
-      language.code == 'tr' ? _turkish : _english;
-
-  /// A game set up for this tutorial. The real word list is used, so the
-  /// words clear by the same rules as in play.
-  TurnBasedGame newGame({
-    required Language language,
-    required Dictionary dictionary,
-  }) => TurnBasedGame(
-    language: language,
-    dictionary: dictionary,
-    seed: 1,
-    startingRows: startingRows,
-    openingLetters: openingLetters,
-  );
-
-  // Each board is one letter short of a word along the bottom row, and has
-  // two letters stacked in the last column that end a word read downwards.
-  // The letter each step needs sits in a tray slot that is not selected yet,
-  // so the player has to pick it.
-  static const _turkish = Tutorial(
-    startingRows: ['.....A', 'KED..Y'],
-    openingLetters: ['R', 'İ', 'Ç', 'L', 'N', 'T'],
-    steps: [
-      TutorialStep(
-        letter: 'İ',
-        column: 3,
-        word: 'KEDİ',
-        lesson: 'Kelimeler soldan sağa okunur. En az 3 harf.',
-      ),
-      TutorialStep(
-        letter: 'Ç',
-        column: 5,
-        word: 'ÇAY',
-        lesson: 'Yukarıdan aşağıya da okunur. En üstteki ilk harftir.',
-      ),
+/// What the levels that introduce something say about it. The key is the
+/// level's `script` name.
+abstract final class LevelLessons {
+  /// Said after each guided move of the level.
+  static const afterMove = <String, List<String>>{
+    'horizontal': ['Kelimeler soldan sağa okunur. En az 3 harf.'],
+    'vertical': ['Yukarıdan aşağıya da okunur. En üstteki ilk harftir.'],
+    'longWord': [
+      'Uzun kelime daha çok puan getirir: 4 harf 1,5 kat, 5 harf 2 kat.',
     ],
-  );
+  };
 
-  static const _english = Tutorial(
-    startingRows: ['.....U', 'DO...N'],
-    openingLetters: ['R', 'G', 'S', 'L', 'N', 'T'],
-    steps: [
-      TutorialStep(
-        letter: 'G',
-        column: 2,
-        word: 'DOG',
-        lesson: 'Kelimeler soldan sağa okunur. En az 3 harf.',
-      ),
-      TutorialStep(
-        letter: 'S',
-        column: 5,
-        word: 'SUN',
-        lesson: 'Yukarıdan aşağıya da okunur. En üstteki ilk harftir.',
-      ),
-    ],
-  );
+  /// Shown on a card when the level opens.
+  static const intro = <String, String>{
+    'score':
+        'Her harfin köşesinde puanı yazar. Az bulunan harfler daha çok puan '
+        'getirir.',
+    'stone':
+        'Taş kelimeye girmez. Yanındaki bir harf patlayınca kırılır. '
+        'Bütün taşları kır.',
+    'ice':
+        'Buzlu harf kelimeye girmez. Yanında bir kelime patlayınca buz '
+        'kırılır, harf serbest kalır.',
+    'longGoal':
+        'Bu bölümde hedefe yalnızca 4 ve daha çok harfli kelimeler sayılır. '
+        'Kısa kelimeler yine patlar, yer açar.',
+    'lock':
+        'Kilitli harf kelimeye girer. İçinde olduğu kelime patlayınca '
+        'kilit de gider.',
+    'ice2':
+        'Çift katlı buz iki kez kırılmalı: yanında iki ayrı patlama gerekir.',
+    'minLen4':
+        'Bu bölümde 3 harfli kelimeler patlamaz. En az 4 harfli kelime kur.',
+  };
 }

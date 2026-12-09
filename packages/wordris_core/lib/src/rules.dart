@@ -1,3 +1,4 @@
+import 'config.dart';
 import 'letter_generator.dart';
 
 /// Tunable numbers shared by the game modes. A level or a mode variant is a
@@ -12,13 +13,27 @@ class GameRules {
     this.assistChance = 0.5,
     this.crowdedBoardAssist = 1,
     this.previewCount = 2,
-    this.startFallMs = 650,
-    this.minFallMs = 350,
-    this.fallStepMs = 25,
-    this.wordsPerLevel = 5,
+    this.startFallMs = GameConfig.endlessStartFallMs,
+    this.minFallMs = GameConfig.endlessMinFallMs,
+    this.fallStepMs = GameConfig.endlessFallStepMs,
+    this.wordsPerLevel = GameConfig.endlessWordsPerStage,
+    this.dangerRows = GameConfig.endlessDangerRows,
+    this.dangerSlowdown = GameConfig.endlessDangerSlowdown,
+    this.stageScoreBonus = GameConfig.endlessStageBonus,
+    this.maxScoreMultiplier = GameConfig.endlessMaxMultiplier,
+    this.assistStepPerStage = 0,
+    this.minAssistChance = 0,
     this.initialRows = 4,
     this.rainPerTurn = 4,
   });
+
+  /// The endless mode as designed: the assist starts lower than in a free
+  /// turn-based game and thins out stage by stage.
+  static const endless = GameRules(
+    assistChance: GameConfig.endlessStartAssist,
+    assistStepPerStage: GameConfig.endlessAssistStep,
+    minAssistChance: GameConfig.endlessMinAssist,
+  );
 
   final int width;
   final int height;
@@ -51,8 +66,23 @@ class GameRules {
   final int minFallMs;
   final int fallStepMs;
 
-  /// Real-time: cleared words per speed level.
+  /// Real-time: cleared words per stage.
   final int wordsPerLevel;
+
+  /// Real-time: while a column is within [dangerRows] cells of the top, a
+  /// row takes [dangerSlowdown] times as long.
+  final int dangerRows;
+  final double dangerSlowdown;
+
+  /// Real-time: every stage after the first adds this much to the score
+  /// multiplier, up to [maxScoreMultiplier].
+  final double stageScoreBonus;
+  final double maxScoreMultiplier;
+
+  /// Real-time: every stage after the first takes this much off
+  /// [assistChance], down to [minAssistChance].
+  final double assistStepPerStage;
+  final double minAssistChance;
 
   /// Tap-select: rows filled at the start.
   final int initialRows;

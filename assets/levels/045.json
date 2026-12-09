@@ -1,0 +1,33 @@
+{
+  "id": 45,
+  "kind": "hard",
+  "board": {
+    "w": 6,
+    "h": 8
+  },
+  "prefillRows": 3,
+  "obstacles": [],
+  "goals": [
+    {
+      "type": "words",
+      "count": 8
+    }
+  ],
+  "assist": 0.2,
+  "minWordLen": 4,
+  "guide": "none",
+  "stars": {
+    "tr": {
+      "three": 43,
+      "two": 49
+    },
+    "en": {
+      "three": 41,
+      "two": 50
+    }
+  },
+  "layout": {
+    "tr": 1,
+    "en": 7
+  }
+}

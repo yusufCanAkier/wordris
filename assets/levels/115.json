@@ -1,0 +1,33 @@
+{
+  "id": 115,
+  "kind": "hard",
+  "board": {
+    "w": 6,
+    "h": 8
+  },
+  "prefillRows": 6,
+  "obstacles": [],
+  "goals": [
+    {
+      "type": "score",
+      "points": 130
+    }
+  ],
+  "assist": 0.05,
+  "minWordLen": 3,
+  "guide": "none",
+  "stars": {
+    "tr": {
+      "three": 47,
+      "two": 60
+    },
+    "en": {
+      "three": 50,
+      "two": 60
+    }
+  },
+  "layout": {
+    "en": 10
+  },
+  "template": "Z-puan"
+}

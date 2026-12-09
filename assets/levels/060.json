@@ -1,0 +1,53 @@
+{
+  "id": 60,
+  "kind": "boss",
+  "board": {
+    "w": 6,
+    "h": 8
+  },
+  "prefillRows": 6,
+  "obstacles": [
+    {
+      "type": "stone",
+      "count": 4,
+      "pattern": "buried"
+    },
+    {
+      "type": "ice2",
+      "count": 2,
+      "pattern": "buried"
+    },
+    {
+      "type": "lock",
+      "count": 3,
+      "pattern": "top"
+    }
+  ],
+  "goals": [
+    {
+      "type": "obstacles"
+    },
+    {
+      "type": "longWords",
+      "count": 2,
+      "minLen": 4
+    }
+  ],
+  "assist": 0.25,
+  "minWordLen": 3,
+  "guide": "none",
+  "stars": {
+    "tr": {
+      "three": 58,
+      "two": 108
+    },
+    "en": {
+      "three": 57,
+      "two": 86
+    }
+  },
+  "layout": {
+    "tr": 2,
+    "en": 2
+  }
+}

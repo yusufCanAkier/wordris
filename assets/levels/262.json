@@ -1,0 +1,34 @@
+{
+  "id": 262,
+  "kind": "normal",
+  "board": {
+    "w": 6,
+    "h": 8
+  },
+  "prefillRows": 5,
+  "obstacles": [],
+  "goals": [
+    {
+      "type": "longWords",
+      "count": 8,
+      "minLen": 4
+    }
+  ],
+  "assist": 0.4,
+  "minWordLen": 3,
+  "guide": "none",
+  "stars": {
+    "tr": {
+      "three": 40,
+      "two": 58
+    },
+    "en": {
+      "three": 50,
+      "two": 65
+    }
+  },
+  "layout": {
+    "tr": 4
+  },
+  "template": "N-uzun"
+}

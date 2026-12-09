@@ -1,0 +1,49 @@
+{
+  "id": 180,
+  "kind": "boss",
+  "board": {
+    "w": 6,
+    "h": 8
+  },
+  "prefillRows": 5,
+  "obstacles": [
+    {
+      "type": "stone",
+      "count": 8,
+      "pattern": "column"
+    },
+    {
+      "type": "ice2",
+      "count": 2,
+      "pattern": "top"
+    }
+  ],
+  "goals": [
+    {
+      "type": "obstacles"
+    },
+    {
+      "type": "longWords",
+      "count": 3,
+      "minLen": 4
+    }
+  ],
+  "assist": 0.15,
+  "minWordLen": 3,
+  "guide": "none",
+  "stars": {
+    "tr": {
+      "three": 66,
+      "two": 121
+    },
+    "en": {
+      "three": 79,
+      "two": 132
+    }
+  },
+  "layout": {
+    "tr": 2,
+    "en": 3
+  },
+  "template": "B-3"
+}

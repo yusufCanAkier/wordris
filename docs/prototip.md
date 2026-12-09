@@ -1,5 +1,10 @@
 # İkinci deneme sürümü
 
+> Bu belge ikinci deneme sürümünü anlatır. Üçüncü sürümde hedefsiz "ana mod"
+> ve ayrı öğretici yerini haritadaki bölümlere bıraktı; Bonus ve Sonsuz mod
+> haritaya bağlandı. Güncel durum: [bolumler.md](bolumler.md). Aşağıdaki
+> ortak kurallar, oyun hissi ve harf dağıtımı bölümleri hâlâ geçerlidir.
+
 İlk prototipte üç mekanik eşit seçenekler olarak duruyordu. Kullanıcı üçünü de
 telefonda oynadı; bu sürüm o denemenin şikâyetlerine yanıt veriyor ve üç
 mekaniğe ayrı roller veriyor. Karar deneme niteliğinde: bu sürüm oynanıp

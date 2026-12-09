@@ -1,0 +1,39 @@
+{
+  "id": 16,
+  "kind": "normal",
+  "board": {
+    "w": 6,
+    "h": 8
+  },
+  "prefillRows": 3,
+  "obstacles": [
+    {
+      "type": "stone",
+      "count": 4,
+      "pattern": "base"
+    },
+    {
+      "type": "ice",
+      "count": 3,
+      "pattern": "top"
+    }
+  ],
+  "goals": [
+    {
+      "type": "obstacles"
+    }
+  ],
+  "assist": 0.35,
+  "minWordLen": 3,
+  "guide": "idle",
+  "stars": {
+    "tr": {
+      "three": 33,
+      "two": 59
+    },
+    "en": {
+      "three": 18,
+      "two": 42
+    }
+  }
+}

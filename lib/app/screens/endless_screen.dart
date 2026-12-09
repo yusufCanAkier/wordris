@@ -1,0 +1,473 @@
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:wordris_core/wordris_core.dart';
+
+import '../feedback/haptics.dart';
+import '../feedback/sound.dart';
+import '../game/realtime_view.dart';
+import '../score_display.dart';
+import '../services/app_services.dart';
+import '../theme.dart';
+import 'play_widgets.dart';
+
+/// Loads the word list and opens the endless mode.
+Future<void> openEndless(
+  BuildContext context,
+  AppServices services,
+  Language language, {
+  int? seed,
+}) async {
+  final dictionary = await services.dictionaries.load(language);
+  if (!context.mounted) return;
+  await Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => EndlessScreen(
+        services: services,
+        language: language,
+        dictionary: dictionary,
+        seed: seed,
+      ),
+    ),
+  );
+}
+
+/// The endless mode: letters fall, the fall speeds up stage by stage, and
+/// the best score is the thing to beat.
+class EndlessScreen extends StatefulWidget {
+  const EndlessScreen({
+    super.key,
+    required this.services,
+    required this.language,
+    required this.dictionary,
+    this.seed,
+  });
+
+  final AppServices services;
+  final Language language;
+  final Dictionary dictionary;
+
+  /// Fixes the letter sequence of the first game; later games are random.
+  final int? seed;
+
+  @override
+  State<EndlessScreen> createState() => EndlessScreenState();
+}
+
+class EndlessScreenState extends State<EndlessScreen> {
+  static const _introSteps = [
+    'Harf yukarıdan düşer. Bir sütuna dokun ya da parmağını kaydır: harf o '
+        'sütuna geçer.',
+    'Parmağını kaldırınca harf hemen yerine oturur. Alttaki orta düğme de '
+        'aynı işi yapar.',
+    'Sağ üstte sıradaki iki harf görünür. Kelimeni onlara göre kur.',
+  ];
+
+  late RealtimeView view;
+
+  /// The best score before this game; the line to beat.
+  int _bestBefore = 0;
+  bool _recordCelebrated = false;
+  bool _booked = false;
+  bool _watchingAd = false;
+
+  /// Step of the first-visit walk-through on screen, or null.
+  int? _introStep;
+
+  /// Seconds left before a continued game resumes, or null.
+  int? _countdown;
+  Timer? _countdownTimer;
+
+  AppServices get _services => widget.services;
+  RealtimeGame get game => view.game;
+
+  @override
+  void initState() {
+    super.initState();
+    _start(widget.seed);
+    if (!_services.endlessIntroSeen) {
+      _introStep = 0;
+      view.onHold = true;
+    }
+  }
+
+  @override
+  void dispose() {
+    _countdownTimer?.cancel();
+    view.revision.removeListener(_onGameChanged);
+    super.dispose();
+  }
+
+  void _start(int? seed) {
+    view = RealtimeView(
+      RealtimeGame(
+        language: widget.language,
+        dictionary: widget.dictionary,
+        seed: seed ?? math.Random().nextInt(0x7FFFFFFF),
+      ),
+      feedback: _services.feedback,
+    )..revision.addListener(_onGameChanged);
+    _bestBefore =
+        _services.progress.endlessBest(widget.language.code)?.score ?? 0;
+    _recordCelebrated = false;
+    _booked = false;
+    _services.analytics.log('endless_start', {
+      'language': widget.language.code,
+    });
+  }
+
+  void _restart() {
+    _countdownTimer?.cancel();
+    view.revision.removeListener(_onGameChanged);
+    setState(() {
+      _countdown = null;
+      _start(null);
+    });
+  }
+
+  bool get _beatsRecord => _bestBefore > 0 && view.displayedScore > _bestBefore;
+
+  void _onGameChanged() {
+    if (_beatsRecord && !_recordCelebrated) {
+      _recordCelebrated = true;
+      _services.feedback
+        ..play(SoundKind.streak, step: 2)
+        ..buzz(HapticStrength.heavy);
+    }
+    if (view.finished && !_booked) {
+      _booked = true;
+      _services.progress.recordEndless(
+        widget.language.code,
+        EndlessRecord(
+          score: game.score,
+          stage: game.stage,
+          words: game.words.length,
+        ),
+      );
+      _services.analytics.log('endless_over', {
+        'score': game.score,
+        'stage': game.stage,
+        'words': game.words.length,
+      });
+    }
+  }
+
+  void _nextIntroStep({bool skip = false}) {
+    final step = _introStep;
+    if (step == null) return;
+    setState(() {
+      if (skip || step + 1 >= _introSteps.length) {
+        _introStep = null;
+        _services.endlessIntroSeen = true;
+        view.onHold = false;
+      } else {
+        _introStep = step + 1;
+      }
+    });
+  }
+
+  bool get _canContinue => game.canContinue && _services.progress.adsAllowed;
+
+  /// One "continue" per game, for an ad; the game resumes after a count
+  /// from three.
+  Future<void> _continue() async {
+    if (_watchingAd || !_canContinue) return;
+    setState(() => _watchingAd = true);
+    final rewarded = await _services.ads.show(
+      context,
+      placement: 'endless_continue',
+    );
+    if (!mounted) return;
+    setState(() => _watchingAd = false);
+    if (!rewarded) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Reklam yüklenemedi. Sonra dene.')),
+      );
+      return;
+    }
+    _services.progress.countRewardedAd();
+    if (!view.continueAfterLoss()) return;
+    _booked = false;
+    setState(() => _countdown = GameConfig.endlessResumeCountdown);
+    _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) return timer.cancel();
+      setState(() {
+        final left = _countdown! - 1;
+        if (left <= 0) {
+          timer.cancel();
+          _countdown = null;
+          view.onHold = false;
+        } else {
+          _countdown = left;
+        }
+      });
+    });
+  }
+
+  KeyEventResult _onKey(KeyEvent event) {
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.arrowLeft) {
+      view.steer(-1);
+    } else if (key == LogicalKeyboardKey.arrowRight) {
+      view.steer(1);
+    } else if (key == LogicalKeyboardKey.arrowDown ||
+        key == LogicalKeyboardKey.space) {
+      if (event is KeyDownEvent) view.dropNow();
+    } else {
+      return KeyEventResult.ignored;
+    }
+    return KeyEventResult.handled;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final introStep = _introStep;
+    final countdown = _countdown;
+    return PlayFrame(
+      game: view,
+      feedback: _services.feedback,
+      onKey: _onKey,
+      header: (context) => Row(
+        children: [
+          const BackToPrevious(tooltip: 'Ana ekrana dön'),
+          Expanded(
+            flex: 4,
+            child: Stat(
+              key: const ValueKey('score'),
+              label: 'PUAN',
+              value: '${shownPoints(view.displayedScore)}',
+              large: true,
+            ),
+          ),
+          Expanded(
+            flex: 3,
+            child: Stat(
+              key: const ValueKey('stage'),
+              label: 'KADEME',
+              value: '${game.stage}',
+            ),
+          ),
+          Expanded(
+            flex: 4,
+            child: Stat(
+              key: const ValueKey('words-to-next-stage'),
+              label: 'SONRAKİ KADEME',
+              value: '${game.wordsToNextStage} kelime',
+            ),
+          ),
+          IconButton(
+            key: const ValueKey('show-rules'),
+            tooltip: 'Kurallar',
+            onPressed: () => showRulesSheet(
+              context,
+              game: view,
+              title: 'Sonsuz mod · kurallar',
+              lines: [
+                'Harfler yukarıdan düşer. Bir sütuna dokun: harf oraya düşer.',
+                'Kelimeler soldan sağa ya da yukarıdan aşağıya okunur.',
+                'En az ${game.rules.minWordLength} harfli bir kelime oluşunca '
+                    'kendiliğinden patlar.',
+                'Her ${game.rules.wordsPerLevel} kelimede kademe artar: '
+                    'harfler hızlanır, kelimeler daha çok puan getirir.',
+                'Yığın tepeye yaklaşınca düşüş biraz yavaşlar.',
+                'Harfin çıktığı sütun tepeye kadar dolarsa oyun biter.',
+              ],
+            ),
+            icon: const Icon(Icons.help_outline_rounded),
+          ),
+          IconButton(
+            tooltip: 'Yeniden başlat',
+            onPressed: _restart,
+            icon: const Icon(Icons.refresh_rounded),
+          ),
+        ],
+      ),
+      strips: (context) => [
+        RulesStrip(
+          minWordLength: game.rules.minWordLength,
+          // Nothing to beat on the first game: the strip stays short enough
+          // to read at full size.
+          trailing: _beatsRecord || _bestBefore > 0
+              ? Text(
+                  _beatsRecord
+                      ? 'Yeni rekor!'
+                      : 'en iyi: ${shownPoints(_bestBefore)}',
+                  key: const ValueKey('best-score'),
+                  style: stripStyle.copyWith(
+                    color: _beatsRecord ? WordrisColors.matched : null,
+                  ),
+                )
+              : null,
+        ),
+      ],
+      overlays: (context) => [
+        if (introStep != null)
+          NoteCard(
+            key: const ValueKey('endless-intro'),
+            text: _introSteps[introStep],
+            progress: '${introStep + 1} / ${_introSteps.length}',
+            actions: [
+              TextButton(
+                key: const ValueKey('intro-skip'),
+                style: TextButton.styleFrom(minimumSize: const Size(56, 48)),
+                onPressed: () => _nextIntroStep(skip: true),
+                child: const Text('Geç'),
+              ),
+              const SizedBox(width: 4),
+              FilledButton(
+                key: const ValueKey('intro-continue'),
+                style: FilledButton.styleFrom(minimumSize: const Size(96, 48)),
+                onPressed: _nextIntroStep,
+                child: Text(
+                  introStep + 1 == _introSteps.length ? 'Başla' : 'Devam',
+                ),
+              ),
+            ],
+          )
+        else
+          FirstMoveHint(
+            text:
+                'Bir sütuna dokun: harf oraya düşer. '
+                'Parmağını kaydırarak yer seç, bırakınca düşer.',
+            visible: !view.hasInteracted && countdown == null,
+            height: 0.6,
+          ),
+        if (countdown != null)
+          IgnorePointer(
+            child: Center(
+              child: Text(
+                '$countdown',
+                key: const ValueKey('resume-countdown'),
+                style: const TextStyle(
+                  fontSize: 96,
+                  fontWeight: FontWeight.w700,
+                  color: WordrisColors.accent,
+                ),
+              ),
+            ),
+          ),
+        if (view.finished)
+          ResultCard(
+            key: const ValueKey('game-over'),
+            children: [
+              const ResultTitle('Oyun bitti'),
+              Text(
+                '${shownPoints(game.score)}',
+                key: const ValueKey('final-score'),
+                style: const TextStyle(
+                  fontSize: 50,
+                  fontWeight: FontWeight.w700,
+                  height: 1.15,
+                  color: WordrisColors.accent,
+                ),
+              ),
+              if (game.score > _bestBefore && game.score > 0)
+                const ResultNote('Yeni rekor!', color: WordrisColors.matched)
+              else if (_bestBefore > 0)
+                ResultNote('En iyi: ${shownPoints(_bestBefore)}'),
+              ResultNote(
+                [
+                  '${game.words.length} kelime',
+                  'kademe ${game.stage}',
+                  if (game.longestWord case final longest?) 'en uzun: $longest',
+                  if (game.bestChain > 1) 'en iyi zincir: x${game.bestChain}',
+                ].join(' · '),
+              ),
+              if (_canContinue)
+                CardButton(
+                  key: const ValueKey('continue-endless'),
+                  label: 'Devam et',
+                  detail: 'reklam izle · üstten yer açılır',
+                  onPressed: _watchingAd ? null : _continue,
+                ),
+              CardButton(
+                key: const ValueKey('play-again'),
+                label: 'Tekrar oyna',
+                primary: !_canContinue,
+                onPressed: _watchingAd ? null : _restart,
+              ),
+              CardLink(
+                label: 'Ana ekrana dön',
+                onPressed: () => Navigator.of(context).maybePop(),
+              ),
+            ],
+          ),
+      ],
+      controls: (context) => Row(
+        children: [
+          Expanded(
+            child: _PadButton(
+              key: const ValueKey('steer-left'),
+              icon: Icons.chevron_left_rounded,
+              tooltip: 'Sola',
+              onPressed: () => view.steer(-1),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: _PadButton(
+              key: const ValueKey('drop-now'),
+              icon: Icons.keyboard_double_arrow_down_rounded,
+              tooltip: 'Hemen bırak',
+              highlighted: true,
+              onPressed: view.dropNow,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: _PadButton(
+              key: const ValueKey('steer-right'),
+              icon: Icons.chevron_right_rounded,
+              tooltip: 'Sağa',
+              onPressed: () => view.steer(1),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PadButton extends StatelessWidget {
+  const _PadButton({
+    super.key,
+    required this.icon,
+    required this.tooltip,
+    required this.onPressed,
+    this.highlighted = false,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onPressed;
+  final bool highlighted;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: tooltip,
+      child: Material(
+        color: highlighted ? WordrisColors.accent : WordrisColors.panel,
+        borderRadius: BorderRadius.circular(16),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          // Fires on contact: in a falling game the release is too late.
+          onTapDown: (_) => onPressed(),
+          child: SizedBox(
+            height: 52,
+            child: Icon(
+              icon,
+              size: 34,
+              color: highlighted
+                  ? WordrisColors.tileText
+                  : WordrisColors.textPrimary,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

@@ -112,31 +112,86 @@ class LetterGenerator {
   ///   that towards certain as the board fills;
   /// - otherwise, of a few letters from the bag, the one that best continues
   ///   the letters already on the board is dealt.
+  ///
+  /// [helpfulTiers] replaces "completes a word" with the caller's own idea
+  /// of a helpful letter: sets of letters, most wanted first. The first set
+  /// that is not empty is the one the hand is checked against; the letter
+  /// comes from the first set that has one the vowel band allows.
+  ///
+  /// The vowel band can leave no helpful letter to deal (a run of vowels,
+  /// then only a vowel helps). With [mustHelp] the band gives way in that
+  /// case; pass an [assistChance] of 1 with it.
   String nextFor(
     Board board,
     WordFinder finder, {
     required double assistChance,
     double crowdedBoardAssist = 1,
     List<String> hand = const [],
+    Iterable<List<String>> Function()? helpfulTiers,
+    bool mustHelp = false,
   }) {
     if (dealing == LetterDealing.bag) {
       return _nextWithFlatAssist(board, finder, assistChance);
     }
 
     final wantVowel = _bandConstraint() ?? _handConstraint(hand);
-    final handCanScore = hand.any(
-      (letter) => _completesWord(board, finder, letter),
-    );
-    if (!handCanScore && assistChance > 0) {
+    if (assistChance > 0) {
       final fill = board.tileCount / (board.width * board.height);
       final chance =
           assistChance + (1 - assistChance) * fill * crowdedBoardAssist;
-      if (_rng.nextDouble() < chance) {
-        final helpful = _matching(helpfulLetters(board, finder), wantVowel);
-        if (helpful.isNotEmpty) return _remember(_pickWeighted(helpful));
+      final helpful = helpfulTiers == null
+          ? _wordTier(board, finder, hand, chance)
+          : _firstUsableTier(
+              helpfulTiers(),
+              hand,
+              chance,
+              wantVowel,
+              mustHelp: mustHelp,
+            );
+      final matching = _matching(helpful, wantVowel);
+      if (matching.isNotEmpty) return _remember(_pickWeighted(matching));
+      if (mustHelp && helpful.isNotEmpty) {
+        return _remember(_pickWeighted(helpful));
       }
     }
     return _remember(_drawBestFit(board, finder.dictionary, wantVowel, hand));
+  }
+
+  /// The letters that complete a word, or nothing when the hand already
+  /// holds one or the dice say no.
+  List<String> _wordTier(
+    Board board,
+    WordFinder finder,
+    List<String> hand,
+    double chance,
+  ) {
+    if (hand.any((letter) => _completesWord(board, finder, letter))) {
+      return const [];
+    }
+    if (_rng.nextDouble() >= chance) return const [];
+    return helpfulLetters(board, finder);
+  }
+
+  List<String> _firstUsableTier(
+    Iterable<List<String>> tiers,
+    List<String> hand,
+    double chance,
+    bool? wantVowel, {
+    bool mustHelp = false,
+  }) {
+    var decided = false;
+    List<String>? first;
+    for (final tier in tiers) {
+      if (tier.isEmpty) continue;
+      if (!decided) {
+        if (hand.any(tier.contains)) return const [];
+        if (_rng.nextDouble() >= chance) return const [];
+        decided = true;
+        first = tier;
+      }
+      if (_matching(tier, wantVowel).isNotEmpty) return tier;
+    }
+    return mustHelp && first != null ? first : const [];
   }
 
   String _nextWithFlatAssist(
@@ -186,6 +241,22 @@ class LetterGenerator {
       if (_completesWord(board, finder, letter)) helpful.add(letter);
     }
     return helpful;
+  }
+
+  /// Bag letter chosen in proportion to the bag counts, without taking it
+  /// from the bag; for filling a level's board. [pool] narrows the choice.
+  static String weightedLetter(
+    SeededRng rng,
+    Map<String, int> counts,
+    List<String> pool,
+  ) {
+    final total = pool.fold(0, (sum, letter) => sum + counts[letter]!);
+    var pick = rng.nextInt(total);
+    for (final letter in pool) {
+      pick -= counts[letter]!;
+      if (pick < 0) return letter;
+    }
+    return pool.last;
   }
 
   bool _completesWord(Board board, WordFinder finder, String letter) {
@@ -263,17 +334,17 @@ class LetterGenerator {
 
     // The row: the letters touching the cell on either side.
     var from = cell.col;
-    while (from > 0 && board.at(from - 1, cell.row) != null) {
+    while (board.letterAt(from - 1, cell.row) != null) {
       from--;
     }
     var to = cell.col;
-    while (to + 1 < board.width && board.at(to + 1, cell.row) != null) {
+    while (board.letterAt(to + 1, cell.row) != null) {
       to++;
     }
     if (to > from) {
       final run = StringBuffer();
       for (var col = from; col <= to; col++) {
-        run.write(col == cell.col ? letter : board.at(col, cell.row)!.letter);
+        run.write(col == cell.col ? letter : board.letterAt(col, cell.row)!);
       }
       final letters = run.toString();
       final roomRight = _canBeFilledNext(board, to + 1, cell.row);
@@ -296,7 +367,9 @@ class LetterGenerator {
         row < board.height && stack.length < 4;
         row++
       ) {
-        stack.write(board.at(cell.col, row)!.letter);
+        final below = board.letterAt(cell.col, row);
+        if (below == null) break;
+        stack.write(below);
         final letters = stack.toString();
         if (dictionary.isOneShortAtStart(letters)) {
           fit += 3;

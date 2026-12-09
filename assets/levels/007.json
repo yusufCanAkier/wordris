@@ -1,0 +1,35 @@
+{
+  "id": 7,
+  "kind": "tutorial",
+  "board": {
+    "w": 6,
+    "h": 7
+  },
+  "prefillRows": 0,
+  "obstacles": [
+    {
+      "type": "stone",
+      "count": 3,
+      "pattern": "base"
+    }
+  ],
+  "goals": [
+    {
+      "type": "obstacles"
+    }
+  ],
+  "assist": 0.5,
+  "minWordLen": 3,
+  "guide": "full",
+  "stars": {
+    "tr": {
+      "three": 13,
+      "two": 27
+    },
+    "en": {
+      "three": 12,
+      "two": 29
+    }
+  },
+  "script": "stone"
+}

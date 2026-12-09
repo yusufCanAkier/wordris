@@ -1,0 +1,35 @@
+{
+  "id": 29,
+  "kind": "normal",
+  "board": {
+    "w": 6,
+    "h": 8
+  },
+  "prefillRows": 4,
+  "obstacles": [
+    {
+      "type": "stone",
+      "count": 6,
+      "pattern": "column"
+    }
+  ],
+  "goals": [
+    {
+      "type": "score",
+      "points": 100
+    }
+  ],
+  "assist": 0.25,
+  "minWordLen": 3,
+  "guide": "none",
+  "stars": {
+    "tr": {
+      "three": 51,
+      "two": 58
+    },
+    "en": {
+      "three": 44,
+      "two": 52
+    }
+  }
+}

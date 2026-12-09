@@ -1,0 +1,39 @@
+{
+  "id": 205,
+  "kind": "hard",
+  "board": {
+    "w": 6,
+    "h": 8
+  },
+  "prefillRows": 6,
+  "obstacles": [
+    {
+      "type": "stone",
+      "count": 9,
+      "pattern": "buried"
+    }
+  ],
+  "goals": [
+    {
+      "type": "obstacles"
+    }
+  ],
+  "assist": 0.13,
+  "minWordLen": 3,
+  "guide": "none",
+  "stars": {
+    "tr": {
+      "three": 48,
+      "two": 91
+    },
+    "en": {
+      "three": 38,
+      "two": 86
+    }
+  },
+  "layout": {
+    "tr": 4,
+    "en": 5
+  },
+  "template": "Z-engel"
+}

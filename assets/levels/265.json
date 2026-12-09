@@ -1,0 +1,33 @@
+{
+  "id": 265,
+  "kind": "hard",
+  "board": {
+    "w": 6,
+    "h": 8
+  },
+  "prefillRows": 6,
+  "obstacles": [],
+  "goals": [
+    {
+      "type": "words",
+      "count": 19
+    }
+  ],
+  "assist": 0.0,
+  "minWordLen": 3,
+  "guide": "none",
+  "stars": {
+    "tr": {
+      "three": 46,
+      "two": 55
+    },
+    "en": {
+      "three": 49,
+      "two": 56
+    }
+  },
+  "layout": {
+    "en": 5
+  },
+  "template": "Z-kelime"
+}

@@ -1,0 +1,29 @@
+{
+  "id": 18,
+  "kind": "normal",
+  "board": {
+    "w": 6,
+    "h": 8
+  },
+  "prefillRows": 5,
+  "obstacles": [],
+  "goals": [
+    {
+      "type": "score",
+      "points": 75
+    }
+  ],
+  "assist": 0.3,
+  "minWordLen": 3,
+  "guide": "idle",
+  "stars": {
+    "tr": {
+      "three": 28,
+      "two": 36
+    },
+    "en": {
+      "three": 22,
+      "two": 32
+    }
+  }
+}

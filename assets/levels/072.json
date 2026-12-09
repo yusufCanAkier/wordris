@@ -1,0 +1,30 @@
+{
+  "id": 72,
+  "kind": "normal",
+  "board": {
+    "w": 6,
+    "h": 8
+  },
+  "prefillRows": 2,
+  "obstacles": [],
+  "goals": [
+    {
+      "type": "words",
+      "count": 7
+    }
+  ],
+  "assist": 0.35,
+  "minWordLen": 4,
+  "guide": "none",
+  "stars": {
+    "tr": {
+      "three": 36,
+      "two": 46
+    },
+    "en": {
+      "three": 35,
+      "two": 43
+    }
+  },
+  "template": "N-dört"
+}

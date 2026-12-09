@@ -1,0 +1,43 @@
+{
+  "id": 49,
+  "kind": "normal",
+  "board": {
+    "w": 6,
+    "h": 8
+  },
+  "prefillRows": 4,
+  "obstacles": [
+    {
+      "type": "ice2",
+      "count": 3,
+      "pattern": "buried"
+    },
+    {
+      "type": "stone",
+      "count": 3,
+      "pattern": "base"
+    }
+  ],
+  "goals": [
+    {
+      "type": "obstacles"
+    }
+  ],
+  "assist": 0.2,
+  "minWordLen": 3,
+  "guide": "none",
+  "stars": {
+    "tr": {
+      "three": 31,
+      "two": 88
+    },
+    "en": {
+      "three": 42,
+      "two": 102
+    }
+  },
+  "layout": {
+    "tr": 1,
+    "en": 10
+  }
+}

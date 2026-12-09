@@ -1,0 +1,31 @@
+{
+  "id": 13,
+  "kind": "tutorial",
+  "board": {
+    "w": 6,
+    "h": 8
+  },
+  "prefillRows": 3,
+  "obstacles": [],
+  "goals": [
+    {
+      "type": "longWords",
+      "count": 2,
+      "minLen": 4
+    }
+  ],
+  "assist": 0.4,
+  "minWordLen": 3,
+  "guide": "idle",
+  "stars": {
+    "tr": {
+      "three": 8,
+      "two": 14
+    },
+    "en": {
+      "three": 5,
+      "two": 9
+    }
+  },
+  "script": "longGoal"
+}

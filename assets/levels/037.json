@@ -1,0 +1,42 @@
+{
+  "id": 37,
+  "kind": "normal",
+  "board": {
+    "w": 6,
+    "h": 8
+  },
+  "prefillRows": 4,
+  "obstacles": [
+    {
+      "type": "ice2",
+      "count": 3,
+      "pattern": "top"
+    },
+    {
+      "type": "lock",
+      "count": 4,
+      "pattern": "top"
+    }
+  ],
+  "goals": [
+    {
+      "type": "obstacles"
+    }
+  ],
+  "assist": 0.25,
+  "minWordLen": 3,
+  "guide": "none",
+  "stars": {
+    "tr": {
+      "three": 17,
+      "two": 41
+    },
+    "en": {
+      "three": 45,
+      "two": 82
+    }
+  },
+  "layout": {
+    "tr": 2
+  }
+}
