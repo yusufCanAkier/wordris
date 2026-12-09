@@ -9,6 +9,7 @@ import 'ad_consent.dart';
 import 'analytics.dart';
 import 'interstitial_ads.dart';
 import 'level_repository.dart';
+import 'links.dart';
 import 'rewarded_ads.dart';
 
 /// Everything the screens share: the word lists, the levels, the player's
@@ -31,6 +32,7 @@ class AppServices {
     JokerInventory? jokers,
     PlayerStats? stats,
     DateTime Function()? clock,
+    this.openLink = openInBrowser,
     this.vault,
   }) : dictionaries = dictionaries ?? DictionaryRepository(),
        levels = levels ?? LevelRepository(),
@@ -75,6 +77,9 @@ class AppServices {
 
   /// Where the events go. Nothing leaves the device yet.
   final Analytics analytics;
+
+  /// Opens a web page outside the game.
+  final LinkOpener openLink;
 
   /// Where the save is kept on the device; null keeps it in memory.
   final SaveVault? vault;

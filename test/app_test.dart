@@ -29,6 +29,7 @@ import 'package:wordris/app/services/analytics.dart';
 import 'package:wordris/app/services/app_services.dart';
 import 'package:wordris/app/services/interstitial_ads.dart';
 import 'package:wordris/app/services/level_repository.dart';
+import 'package:wordris/app/services/links.dart';
 import 'package:wordris/app/services/rewarded_ads.dart';
 import 'package:wordris/app/theme.dart';
 import 'package:wordris/app/tutorial.dart';
@@ -127,6 +128,7 @@ AppServices _services({
   Analytics? analytics,
   InterstitialAds? interstitials,
   AdConsent? adConsent,
+  LinkOpener? openLink,
 }) => AppServices(
   feedback: (recorder ?? _Recorder()).feedback,
   dictionaries:
@@ -140,6 +142,7 @@ AppServices _services({
   analytics: analytics ?? _RecordingAnalytics(),
   interstitials: interstitials,
   adConsent: adConsent,
+  openLink: openLink ?? (_) async => true,
   jokers: jokers,
   clock: clock,
   vault: vault,
@@ -498,6 +501,21 @@ void main() {
   });
 
   group('home screen', () {
+    testWidgets('shows the address of the privacy policy when the browser '
+        'does not open', (tester) async {
+      await _pumpApp(tester, services: _services(openLink: (_) async => false));
+      await tester.pump();
+
+      await tester.ensureVisible(_key('privacy-policy'));
+      await tester.tap(_key('privacy-policy'));
+      await tester.pump();
+
+      expect(
+        find.textContaining('https://yusufcanakier.github.io/wordris/privacy/'),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('leads with the next level and offers the map and the '
         'endless mode beside it', (tester) async {
       await _pumpApp(tester);
@@ -4728,6 +4746,38 @@ void main() {
 
         await tester.tap(_key('privacy-options'));
         expect(consent.calls.last, 'options');
+      });
+
+      testWidgets('the privacy policy is one tap from the home screen and '
+          'opens in the browser $name', (tester) async {
+        final opened = <Uri>[];
+        await _pumpApp(
+          tester,
+          services: _services(
+            openLink: (address) async {
+              opened.add(address);
+              return true;
+            },
+          ),
+          size: size,
+        );
+        await tester.pump();
+
+        await tester.ensureVisible(_key('privacy-policy'));
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+        expect(_textOf(tester, 'privacy-policy'), 'Gizlilik politikası');
+        final target = tester.getRect(_key('privacy-policy'));
+        expect(target.height, greaterThanOrEqualTo(44));
+        expect(target.left, greaterThanOrEqualTo(0));
+        expect(target.right, lessThanOrEqualTo(size.width));
+
+        await tester.tap(_key('privacy-policy'));
+        await tester.pump();
+        expect(opened, [
+          Uri.parse('https://yusufcanakier.github.io/wordris/privacy/'),
+        ]);
+        expect(find.byType(SnackBar), findsNothing);
       });
 
       testWidgets('a boss level with obstacles fits $name', (tester) async {

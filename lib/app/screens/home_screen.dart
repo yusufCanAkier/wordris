@@ -9,6 +9,7 @@ import '../build_info.dart';
 import '../game_mode.dart';
 import '../launch_options.dart';
 import '../services/app_services.dart';
+import '../services/links.dart';
 import '../theme.dart';
 import 'bonus_screen.dart';
 import 'endless_screen.dart';
@@ -198,6 +199,20 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _openMap() =>
       _open(_Opening.map, () => openMap(context, _services, _language));
+
+  /// The policy opens in the browser; where that fails the address is
+  /// shown, so it can still be read and typed.
+  Future<void> _openPrivacyPolicy() async {
+    if (await _services.openLink(privacyPolicyAddress) || !mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          duration: const Duration(seconds: 10),
+          content: Text('Sayfa açılamadı. Adres: $privacyPolicyAddress'),
+        ),
+      );
+  }
 
   /// The endless mode opens once level 10 is done; a link gets in anyway.
   Future<void> _openEndless({int? seed, bool fromLink = false}) async {
@@ -432,15 +447,15 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                     const SizedBox(height: 6),
                     Wrap(
-                      alignment: WrapAlignment.spaceBetween,
-                      crossAxisAlignment: WrapCrossAlignment.center,
+                      alignment: WrapAlignment.spaceEvenly,
                       children: [
-                        const Text(
-                          'Sürüm: $buildLabel',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: WordrisColors.textMuted,
+                        TextButton(
+                          key: const ValueKey('privacy-policy'),
+                          style: TextButton.styleFrom(
+                            minimumSize: const Size(0, 48),
                           ),
+                          onPressed: _openPrivacyPolicy,
+                          child: const Text('Gizlilik politikası'),
                         ),
                         TextButton(
                           style: TextButton.styleFrom(
@@ -453,6 +468,14 @@ class _HomeScreenState extends State<HomeScreen> {
                           child: const Text('Sözlük ve lisanslar'),
                         ),
                       ],
+                    ),
+                    const Text(
+                      'Sürüm: $buildLabel',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: WordrisColors.textMuted,
+                      ),
                     ),
                   ],
                 ),
