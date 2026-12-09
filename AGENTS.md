@@ -79,9 +79,19 @@ Kurallar:
   yalnızca `failed` ile çıkar.
 - Ses ve titreşim yalnızca `GameFeedback` üzerinden çalınır. Tarayıcıya özgü
   kod (`package:web`) koşullu içe aktarmayla ayrı dosyada durur
-  (`*_web.dart`); testler ve ileride gelecek mağaza uygulamaları öbür
-  uygulamayı kullanır. Sonraki adımların getireceği parçalar (kayıt, reklam,
-  ölçüm) da aynı biçimde bir arayüzün arkasına konur.
+  (`*_web.dart`); testler ve mağaza uygulamaları öbür dosyayı kullanır
+  (`*_native.dart`). Sonraki adımların getireceği parçalar (reklam, ölçüm) da
+  aynı biçimde bir arayüzün arkasına konur.
+- Seslerin notaları tek yerdedir: `soundScore` (`sound_score.dart`). Tarayıcı
+  bu notaları Web Audio ile çalar; iOS aynı notalardan ses dosyası üretir
+  (`sound_synth.dart`) ve `audioplayers` ile çalar (`sound_clips.dart`,
+  `sound_native.dart`). Bir sesi değiştirirken yalnızca notayı değiştir; iki
+  platform birlikte değişir. iOS ses kategorisi "ambient" kalmalı (sessiz
+  anahtarı, ses düğmeleri, oyuncunun müziği). Android uygulaması gelene kadar
+  ses yalnızca iOS hedefinde açıktır; testlerde sessizdir.
+- Ses ve titreşim bu makinede cihazda denenemez; bu alanda değişiklik yapınca
+  PR'da neyin dinlenmediğini yaz ve [docs/ios.md](docs/ios.md) içindeki "İlk
+  derlemede bakılacaklar" listesini güncelle.
 - Ekranda gösterilen puan kural puanının 10 katıdır; çarpma yalnızca
   `lib/app/score_display.dart` içinde yapılır. Çekirdek ham puanı tutar.
 - Ekranlar şu görünüm boyutlarında taşmamalı: 320×454, 375×553, 390×664,
