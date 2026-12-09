@@ -2,7 +2,7 @@ import 'package:web/web.dart' as web;
 
 import 'key_value_store.dart';
 
-KeyValueStore createPlatformKeyValueStore() => LocalStorageStore();
+Future<KeyValueStore> openPlatformKeyValueStore() async => LocalStorageStore();
 
 /// Browser local storage. Private browsing can refuse access; the settings
 /// then simply last for the visit.

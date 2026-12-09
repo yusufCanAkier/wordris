@@ -14,10 +14,14 @@ import 'services/rewarded_ads.dart';
 import 'theme.dart';
 
 class WordrisApp extends StatefulWidget {
-  const WordrisApp({super.key, this.services, this.launchOptions});
+  const WordrisApp({super.key, this.services, this.store, this.launchOptions});
 
   /// Overridable for tests.
   final AppServices? services;
+
+  /// Where the settings and the save are kept when [services] is not given;
+  /// see `openKeyValueStore`. Without one they last until the app is closed.
+  final KeyValueStore? store;
   final LaunchOptions? launchOptions;
 
   @override
@@ -32,7 +36,7 @@ class _WordrisAppState extends State<WordrisApp> {
 
   /// The services with the settings and the save kept on the device.
   AppServices _deviceServices() {
-    final store = createKeyValueStore();
+    final store = widget.store ?? MemoryKeyValueStore();
     return AppServices(
       feedback: GameFeedback(settings: AppSettings(store)),
       ads: FakeRewardedAds(fails: _options.adsFail),
