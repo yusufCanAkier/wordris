@@ -6,8 +6,8 @@ olduğu için **iOS derlemesi henüz hiç çalıştırılmadı**; ilk derleme, a
 kurulum bittikten sonra Codemagic'te yapılacak.
 
 Kullanıcının Apple ve Codemagic tarafında yapacağı işler ayrı bir kılavuzda
-adım adım yazılıdır (proje belgeleri: `docs/ios-kurulum-adimlari.md`). Bu
-belge deponun içindekileri anlatır.
+adım adım yazılıdır; o kılavuz bu depoda değil, proje belgeleri arasındadır
+(`ios-kurulum-adimlari.md`). Bu belge deponun içindekileri anlatır.
 
 ## Kimlik tek yerde durur
 
