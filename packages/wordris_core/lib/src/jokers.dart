@@ -1,4 +1,5 @@
 import 'config.dart';
+import 'days.dart';
 import 'modes/bonus_game.dart';
 
 /// The three jokers. Their order is the order in which a joker that does
@@ -55,9 +56,16 @@ class DailyGift {
 /// The player's jokers: how many of each are in stock, and the counters
 /// and limits by which more are earned.
 ///
-/// Kept in memory for now. Days are whole numbers that grow by one per
-/// calendar day (see [dayNumber]); the caller says what day it is.
+/// Days are whole numbers that grow by one per calendar day (see
+/// [dayNumber]); the caller says what day it is. [onChange] hears of every
+/// change, so that the app can save it.
 class JokerInventory {
+  JokerInventory();
+
+  void Function()? onChange;
+
+  void _changed() => onChange?.call();
+
   final Map<JokerKind, int> _stock = {};
   final Set<JokerKind> _lessonGifts = {};
   final Set<int> _threeStarLevels = {};
@@ -74,9 +82,7 @@ class JokerInventory {
   int _adWilds = 0;
 
   /// The number of the calendar day [date] falls on, in its own time zone.
-  static int dayNumber(DateTime date) =>
-      DateTime.utc(date.year, date.month, date.day).millisecondsSinceEpoch ~/
-      Duration.millisecondsPerDay;
+  static int dayNumber(DateTime date) => calendarDay(date);
 
   int stock(JokerKind kind) => _stock[kind] ?? 0;
 
@@ -97,6 +103,7 @@ class JokerInventory {
       }
     }
     if (given != null) _stock[given] = stock(given) + 1;
+    _changed();
     return JokerGrant(kind, given, source);
   }
 
@@ -104,6 +111,7 @@ class JokerInventory {
   bool spend(JokerKind kind) {
     if (stock(kind) == 0) return false;
     _stock[kind] = stock(kind) - 1;
+    _changed();
     return true;
   }
 
@@ -112,6 +120,7 @@ class JokerInventory {
     for (final kind in JokerKind.values) {
       _stock[kind] = count.clamp(0, GameConfig.jokerStockLimit);
     }
+    _changed();
   }
 
   // ---- Earning -----------------------------------------------------------
@@ -163,6 +172,7 @@ class JokerInventory {
         }
       }
     }
+    _changed();
     return grants;
   }
 
@@ -170,6 +180,7 @@ class JokerInventory {
   /// ends the streak; levels played again do not count either way.
   void levelLost({required bool alreadyPassed}) {
     if (!alreadyPassed) _streak = 0;
+    _changed();
   }
 
   /// Books the long word of a level attempt or an endless game: one per
@@ -177,6 +188,7 @@ class JokerInventory {
   /// ([GameSession.earnedLongWord]).
   JokerGrant? longWordMade() {
     _longWords++;
+    _changed();
     if (_longWords < GameConfig.longWordsPerJoker) return null;
     _longWords = 0;
     return grant(JokerKind.wild, JokerSource.longWord);
@@ -221,6 +233,7 @@ class JokerInventory {
     final inARow = _giftDay != null && today == _giftDay! + 1;
     _giftCycleDay = inARow ? _giftCycleDay % GameConfig.giftCycleDays + 1 : 1;
     _giftDay = today;
+    _changed();
     return DailyGift(_giftCycleDay, [
       for (final kind in giftFor(_giftCycleDay))
         grant(kind, JokerSource.dailyGift),
@@ -234,6 +247,7 @@ class JokerInventory {
     _adDay = today;
     _adJokers = 0;
     _adWilds = 0;
+    _changed();
   }
 
   /// Jokers an ad has paid for today.
@@ -258,5 +272,54 @@ class JokerInventory {
     _adJokers++;
     if (kind == JokerKind.wild) _adWilds++;
     return grant(kind, JokerSource.ad);
+  }
+
+  // ---- Saving ------------------------------------------------------------
+
+  Map<String, Object?> toJson() => {
+    'stock': {for (final kind in JokerKind.values) kind.name: stock(kind)},
+    'lessonGifts': [for (final kind in _lessonGifts) kind.name],
+    'threeStarLevels': _threeStarLevels.toList()..sort(),
+    'bonusRewards': _bonusRewards.toList()..sort(),
+    'threeStarCount': _threeStars,
+    'winStreak': _streak,
+    'longWordCount': _longWords,
+    'gift': {'lastDay': _giftDay, 'cycleDay': _giftCycleDay},
+    'ads': {'day': _adDay, 'jokers': _adJokers, 'wilds': _adWilds},
+  };
+
+  /// Reads what [toJson] wrote. Fields that are missing start from zero;
+  /// fields of the wrong type throw.
+  factory JokerInventory.fromJson(Map<String, Object?> json) {
+    final inventory = JokerInventory();
+    final stock = (json['stock'] as Map?) ?? const {};
+    for (final kind in JokerKind.values) {
+      final count = (stock[kind.name] as int?) ?? 0;
+      inventory._stock[kind] = count.clamp(0, GameConfig.jokerStockLimit);
+    }
+    for (final name in (json['lessonGifts'] as List?) ?? const []) {
+      final kind = JokerKind.values.asNameMap()[name as String];
+      if (kind != null) inventory._lessonGifts.add(kind);
+    }
+    inventory._threeStarLevels.addAll(
+      ((json['threeStarLevels'] as List?) ?? const []).cast<int>(),
+    );
+    inventory._bonusRewards.addAll(
+      ((json['bonusRewards'] as List?) ?? const []).cast<int>(),
+    );
+    inventory
+      .._threeStars = (json['threeStarCount'] as int?) ?? 0
+      .._streak = (json['winStreak'] as int?) ?? 0
+      .._longWords = (json['longWordCount'] as int?) ?? 0;
+    final gift = (json['gift'] as Map?) ?? const {};
+    inventory
+      .._giftDay = gift['lastDay'] as int?
+      .._giftCycleDay = (gift['cycleDay'] as int?) ?? 0;
+    final ads = (json['ads'] as Map?) ?? const {};
+    inventory
+      .._adDay = ads['day'] as int?
+      .._adJokers = (ads['jokers'] as int?) ?? 0
+      .._adWilds = (ads['wilds'] as int?) ?? 0;
+    return inventory;
   }
 }

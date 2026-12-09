@@ -49,9 +49,16 @@ Kurallar:
 - Ayarlanabilir bütün sayılar `GameConfig` içinde durur
   (`packages/wordris_core/lib/src/config.dart`); koda dağıtma.
 - İlerleme `ProgressStore`, reklam `RewardedAds`, ölçüm `Analytics`
-  arayüzlerinin arkasındadır. Şu an bellekte tutulan ve sahte uygulamaları
-  var; kalıcı kayıt ve gerçek reklam sonraki adımlarda aynı arayüzlere
-  takılacak.
+  arayüzlerinin arkasındadır. Kayıt tek JSON belgesidir (`SaveGame`,
+  `src/save.dart`): `MemoryProgressStore`, `JokerInventory` ve `PlayerStats`
+  her değişiklikte `onChange` ile haber verir, `AppServices` belgeyi
+  `SaveVault` ile cihaza yazar. Kayda yeni alan eklerken eksik alanı sıfır
+  oku; anlamı değiştirirsen `SaveGame.version`'ı artırıp geçiş adımı yaz
+  ([docs/kayit-ve-olcum.md](docs/kayit-ve-olcum.md)). Olaylar
+  `AppServices.logEvent` ile gider (ortak `mode` ve `lang`); olay adları ve
+  alanları o belgedeki tabloyla aynı kalmalı, kelime metni olaya girmez.
+  Ödüllü reklam `AppServices.showRewardedAd` ile gösterilir: günlük sayacı
+  ve `rewarded_ad` olayı orada.
 - Mixer'in kuralı çekirdektedir (`src/mixer.dart`, `GameSession.planMix` /
   `applyMix`): plan önce hesaplanır, reklam varsa ondan sonra uygulanır; aynı
   durum aynı planı verir. Ekranlar `MixerHost` karışımını kullanır ve
@@ -62,7 +69,7 @@ Kurallar:
   `TurnBasedGame.takeHint` / `RealtimeGame.takeHint`; oyun başına sınır
   `GameSession.canUseJoker`. Stok, kazanım sayaçları, günlük hediye ve
   reklamlı joker sınırları `JokerInventory` içindedir (`src/jokers.dart`;
-  şimdilik bellekte, `AppServices.jokers`). Ekranlar `JokerHost` karışımını
+  `AppServices.jokers`, kayıtla birlikte saklanır). Ekranlar `JokerHost` karışımını
   kullanır (`lib/app/screens/joker_bar.dart`): çekmece, düğmeler, reklam ve
   `joker_used` / `joker_earned` ölçümleri orada tek yerdedir.
 - `RewardedAds.show` üç sonuçtan birini döndürür (`AdResult`: ödül, yarıda

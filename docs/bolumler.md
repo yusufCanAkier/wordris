@@ -214,15 +214,17 @@ sonuna eklenir:
 | `reklam=yok` | Deneme reklamı "yüklenemedi" durumuna düşer; Karıştır düğmesi "reklam yok" görünür. |
 | `joker=2` | Her jokerden o kadar (0–3) ile başlar. |
 
+Bağlantının açtığı ya da doldurduğu şey de kayda geçer: `ilerleme=23` ile
+açılan bölümler sonraki ziyarette de açık kalır. Baştan başlamak için ana
+ekrandaki **İlerlemeyi sıfırla**.
+
 Örnek: `…/wordris/?mod=harita&ilerleme=23`, `…/wordris/?bolum=60&dil=en`.
 
 ## Bu sürümde olmayanlar
 
-- **Kayıt yok.** İlerleme, yıldızlar ve rekor sayfa yenilenince sıfırlanır
-  (Adım 5).
-- **Kayıt olmadığı için joker stoğu ve sayaçlar da** sayfa yenilenince
-  sıfırlanır; her açılış ilk gün sayılır ve günlük hediyenin 1. günü (1 ipucu)
-  verilir.
+- **Süren deneme kaydedilmez.** İlerleme, yıldızlar, rekorlar ve jokerler
+  cihazda saklanır ([kayit-ve-olcum.md](kayit-ve-olcum.md)); ama sayfa bir
+  bölümün ortasında yenilenirse o deneme biter.
 - **Gerçek reklam yok.** "Devam et", reklamlı Karıştır ve reklamlı joker bir
   deneme kartı gösterir.
 - Yalnızca tarayıcıda çalışır; mağaza uygulaması yok.

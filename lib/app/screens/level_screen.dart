@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:wordris_core/wordris_core.dart';
@@ -99,6 +100,9 @@ class LevelScreenState extends State<LevelScreen>
   JokerKind? _afterJoker;
   int _afterJokerMoves = 0;
 
+  /// When the attempt started, for the analytics.
+  DateTime _startedAt = DateTime.now();
+
   /// True for a moment after a hint found no word: the Mixer is the way
   /// out, so its button draws the eye.
   bool _mixerBeckons = false;
@@ -115,7 +119,7 @@ class LevelScreenState extends State<LevelScreen>
   PrototypeGame get mixerView => view;
 
   @override
-  String get mixerMode => 'level';
+  String get mixerMode => EventMode.map;
 
   @override
   Map<String, Object?> get mixerDetails => {'level': _level.id};
@@ -137,7 +141,7 @@ class LevelScreenState extends State<LevelScreen>
   PrototypeGame get jokerView => view;
 
   @override
-  String get jokerMode => 'level';
+  String get jokerMode => EventMode.map;
 
   @override
   Map<String, Object?> get jokerDetails => {'level': _level.id};
@@ -180,10 +184,8 @@ class LevelScreenState extends State<LevelScreen>
 
   @override
   void onJokerUsed(JokerKind kind) {
-    if (kind != _lessonJoker || _services.jokerLessonsDone.contains(kind)) {
-      return;
-    }
-    _services.jokerLessonsDone.add(kind);
+    if (kind != _lessonJoker || _services.jokerLessonDone(kind)) return;
+    _services.markJokerLessonDone(kind);
     _endJokerLesson();
     if (LevelLessons.afterJoker.containsKey(kind)) {
       _afterJoker = kind;
@@ -206,7 +208,7 @@ class LevelScreenState extends State<LevelScreen>
     final kind = _lessonJoker;
     return kind != null &&
         !_jokerLessonTried &&
-        !_services.jokerLessonsDone.contains(kind) &&
+        !_services.jokerLessonDone(kind) &&
         _services.jokers.stock(kind) > 0;
   }
 
@@ -243,6 +245,7 @@ class LevelScreenState extends State<LevelScreen>
   void dispose() {
     _mixerBeckonTimer?.cancel();
     view.revision.removeListener(_onGameChanged);
+    _leaveAttempt();
     super.dispose();
   }
 
@@ -258,11 +261,7 @@ class LevelScreenState extends State<LevelScreen>
       final gift = _services.jokers.giveLessonGift(lessonJoker);
       if (gift != null) {
         _gifted = true;
-        _services.analytics.log('joker_earned', {
-          'type': gift.earned.name,
-          'source': gift.source.name,
-          'overflow': gift.given != gift.earned,
-        });
+        logJokerEarned(_services, gift);
       }
     }
     _jokerLessonTried = false;
@@ -297,15 +296,44 @@ class LevelScreenState extends State<LevelScreen>
     _earned = const [];
     _longWordBooked = false;
     _lossBooked = false;
-    _services.analytics.log('level_start', {
-      'level': level.id,
-      'attempt': attempt,
-      'language': widget.language.code,
-    });
+    _startedAt = _services.clock();
+    _log('level_start', {'attempt': attempt, 'kind': level.kind.name});
+  }
+
+  void _log(String event, [Map<String, Object?> parameters = const {}]) =>
+      _services.logEvent(
+        event,
+        mode: EventMode.map,
+        language: widget.language,
+        parameters: {'level': _level.id, ...parameters},
+      );
+
+  /// What the end of an attempt tells the analytics, whichever way it went.
+  Map<String, Object?> get _attemptDetails {
+    final freeMixes = math.min(game.mixesUsed, GameConfig.freeMixes);
+    return {
+      'attempt': _attempt,
+      'moves': game.moves,
+      'duration_s': _services.clock().difference(_startedAt).inSeconds,
+      'mixer_free': freeMixes,
+      'mixer_ad': game.mixesUsed - freeMixes,
+      'jokers': game.jokersUsed,
+    };
+  }
+
+  int get _goalPercent => (100 * game.goalFraction).floor();
+
+  /// Books what an attempt that is being left behind did: its words, and
+  /// the leaving itself when it was still under way.
+  void _leaveAttempt() {
+    _services.bookPlay(game, widget.language);
+    if (view.finished) return;
+    _log('level_quit', {'moves': game.moves, 'goal_pct': _goalPercent});
   }
 
   void _restart() {
     view.revision.removeListener(_onGameChanged);
+    _leaveAttempt();
     setState(_start);
   }
 
@@ -349,20 +377,26 @@ class LevelScreenState extends State<LevelScreen>
         ..._bookLongWord(),
       ];
       reportJokerGrants(context, _services, _earned);
-      _outcome = _progress.completeLevel(
+      final outcome = _outcome = _progress.completeLevel(
         level.id,
         stars: stars,
         moves: game.moves,
         score: game.score,
         continued: game.continued,
       );
-      _services.analytics.log('level_won', {
-        'level': level.id,
+      _services.bookPlay(game, widget.language, finished: true);
+      _log('level_complete', {
+        ..._attemptDetails,
         'stars': stars,
-        'moves': game.moves,
+        'score': game.score,
+        'words': game.words.length,
+        'longest': game.longestWord?.runes.length ?? 0,
         'continued': game.continued,
-        'jokers': game.jokersUsed,
       });
+      if (level.script case final script?) {
+        _log('tutorial_step', {'step': script});
+      }
+      if (outcome.openedEndless) _log('endless_unlocked');
     } else if (!_lossBooked) {
       _lossBooked = true;
       _services.jokers.levelLost(
@@ -370,10 +404,14 @@ class LevelScreenState extends State<LevelScreen>
       );
       reportJokerGrants(context, _services, _bookLongWord());
       _progress.recordLoss(level.id);
-      _services.analytics.log('level_lost', {
-        'level': level.id,
-        'moves': game.moves,
-      });
+      _services.bookPlay(game, widget.language);
+      _log('level_fail', {..._attemptDetails, 'goal_pct': _goalPercent});
+      if (_canContinue) {
+        _log('continue_offer', {
+          'ad_ready': _services.ads.isReady,
+          'free': !_progress.freeContinueUsed,
+        });
+      }
     }
   }
 
@@ -386,19 +424,21 @@ class LevelScreenState extends State<LevelScreen>
     if (_watchingAd || !_canContinue) return;
     if (_progress.freeContinueUsed) {
       setState(() => _watchingAd = true);
-      final result = await _services.ads.show(
+      final result = await _services.showRewardedAd(
         context,
-        placement: 'level_continue',
+        placement: 'continue',
+        mode: EventMode.map,
+        language: widget.language,
       );
       if (!mounted) return;
       setState(() => _watchingAd = false);
       if (result == AdResult.failed) showAdFailed(context);
       if (result != AdResult.rewarded) return;
-      _progress.countRewardedAd();
+      _log('continue_used', {'free': false});
     } else {
       _progress.freeContinueUsed = true;
+      _log('continue_used', {'free': true});
     }
-    _services.analytics.log('level_continue', {'level': _level.id});
     view.continueAfterLoss();
   }
 
@@ -409,6 +449,7 @@ class LevelScreenState extends State<LevelScreen>
     final script = await _services.levels.script(level, widget.language);
     if (!mounted) return;
     view.revision.removeListener(_onGameChanged);
+    _leaveAttempt();
     setState(() {
       _level = level;
       _script = script;

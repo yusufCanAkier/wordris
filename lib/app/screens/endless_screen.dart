@@ -83,6 +83,13 @@ class EndlessScreenState extends State<EndlessScreen>
   bool _booked = false;
   bool _longWordBooked = false;
   bool _watchingAd = false;
+  bool _endLogged = false;
+
+  /// True once this game set a new best score.
+  bool _newBest = false;
+
+  /// When the game started, for the analytics.
+  DateTime _startedAt = DateTime.now();
 
   /// Step of the first-visit walk-through on screen, or null.
   int? _introStep;
@@ -101,7 +108,7 @@ class EndlessScreenState extends State<EndlessScreen>
   PrototypeGame get mixerView => view;
 
   @override
-  String get mixerMode => 'endless';
+  String get mixerMode => EventMode.endless;
 
   @override
   bool get mixerBlocked =>
@@ -119,7 +126,7 @@ class EndlessScreenState extends State<EndlessScreen>
   PrototypeGame get jokerView => view;
 
   @override
-  String get jokerMode => 'endless';
+  String get jokerMode => EventMode.endless;
 
   @override
   bool get jokerBlocked =>
@@ -184,6 +191,7 @@ class EndlessScreenState extends State<EndlessScreen>
     _countdownTimer?.cancel();
     _mixerBeckonTimer?.cancel();
     view.revision.removeListener(_onGameChanged);
+    _leaveGame();
     super.dispose();
   }
 
@@ -205,14 +213,44 @@ class EndlessScreenState extends State<EndlessScreen>
         _services.progress.endlessBest(widget.language.code)?.score ?? 0;
     _recordCelebrated = false;
     _booked = false;
-    _services.analytics.log('endless_start', {
-      'language': widget.language.code,
+    _endLogged = false;
+    _newBest = false;
+    _startedAt = _services.clock();
+    _log('endless_start');
+  }
+
+  void _log(String event, [Map<String, Object?> parameters = const {}]) =>
+      _services.logEvent(
+        event,
+        mode: EventMode.endless,
+        language: widget.language,
+        parameters: parameters,
+      );
+
+  /// Logs the end of the game once: when it is over and no "continue" is
+  /// left, or when the player leaves a game that is over.
+  void _logEnd() {
+    if (_endLogged || !game.isOver) return;
+    _endLogged = true;
+    _log('endless_end', {
+      'score': game.score,
+      'stage': game.stage,
+      'words': game.words.length,
+      'duration_s': _services.clock().difference(_startedAt).inSeconds,
+      'continued': game.continued,
+      'best': _newBest,
     });
+  }
+
+  void _leaveGame() {
+    _services.bookPlay(game, widget.language);
+    _logEnd();
   }
 
   void _restart() {
     _countdownTimer?.cancel();
     view.revision.removeListener(_onGameChanged);
+    _leaveGame();
     setState(() {
       _countdown = null;
       _start(null);
@@ -230,7 +268,7 @@ class EndlessScreenState extends State<EndlessScreen>
     }
     if (view.finished && !_booked) {
       _booked = true;
-      _services.progress.recordEndless(
+      final best = _services.progress.recordEndless(
         widget.language.code,
         EndlessRecord(
           score: game.score,
@@ -238,12 +276,13 @@ class EndlessScreenState extends State<EndlessScreen>
           words: game.words.length,
         ),
       );
-      _services.analytics.log('endless_over', {
-        'score': game.score,
-        'stage': game.stage,
-        'words': game.words.length,
-        'jokers': game.jokersUsed,
-      });
+      _newBest = _newBest || best;
+      _services.bookPlay(game, widget.language, finished: true);
+      if (_canContinue) {
+        _log('continue_offer', {'ad_ready': _services.ads.isReady});
+      } else {
+        _logEnd();
+      }
       // One long word a game counts towards a wild letter.
       if (!_longWordBooked && game.earnedLongWord) {
         _longWordBooked = true;
@@ -274,16 +313,18 @@ class EndlessScreenState extends State<EndlessScreen>
   Future<void> _continue() async {
     if (_watchingAd || !_canContinue) return;
     setState(() => _watchingAd = true);
-    final result = await _services.ads.show(
+    final result = await _services.showRewardedAd(
       context,
-      placement: 'endless_continue',
+      placement: 'continue',
+      mode: EventMode.endless,
+      language: widget.language,
     );
     if (!mounted) return;
     setState(() => _watchingAd = false);
     if (result == AdResult.failed) showAdFailed(context);
     if (result != AdResult.rewarded) return;
-    _services.progress.countRewardedAd();
     if (!view.continueAfterLoss()) return;
+    _log('continue_used', {'free': false});
     _booked = false;
     setState(() => _countdown = GameConfig.endlessResumeCountdown);
     _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {

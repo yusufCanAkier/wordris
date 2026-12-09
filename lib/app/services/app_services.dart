@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:wordris_core/wordris_core.dart';
 
 import '../dictionary_repository.dart';
@@ -7,46 +10,188 @@ import 'level_repository.dart';
 import 'rewarded_ads.dart';
 
 /// Everything the screens share: the word lists, the levels, the player's
-/// progress, and the things that stand in for services still to come.
+/// save, and the things that stand in for services still to come.
+///
+/// With a [SaveVault] the save is read from it at the start and written
+/// back after every change; without one (the tests) it lasts as long as
+/// the services do.
 class AppServices {
   AppServices({
     required this.feedback,
     DictionaryRepository? dictionaries,
     LevelRepository? levels,
-    ProgressStore? progress,
+    MemoryProgressStore? progress,
     RewardedAds? ads,
     Analytics? analytics,
     JokerInventory? jokers,
+    PlayerStats? stats,
     DateTime Function()? clock,
+    this.vault,
   }) : dictionaries = dictionaries ?? DictionaryRepository(),
        levels = levels ?? LevelRepository(),
-       progress = progress ?? MemoryProgressStore(),
        ads = ads ?? FakeRewardedAds(),
        analytics = analytics ?? DebugAnalytics(),
-       jokers = jokers ?? JokerInventory(),
-       clock = clock ?? DateTime.now;
+       clock = clock ?? DateTime.now {
+    final vault = this.vault;
+    if (vault != null) {
+      final load = vault.load(today: () => today);
+      _save = load.game;
+      if (load.problem case final problem?) {
+        this.analytics.log('save_reset', {
+          'reason': problem.name,
+          'backup': load.fromBackup,
+        });
+      }
+    } else {
+      _save = SaveGame(
+        progress: progress ?? MemoryProgressStore(today: () => today),
+        jokers: jokers ?? JokerInventory(),
+        stats: stats ?? PlayerStats(),
+        createdDay: today,
+      );
+    }
+    _save.onChange = _saveSoon;
+  }
 
   final GameFeedback feedback;
   final DictionaryRepository dictionaries;
   final LevelRepository levels;
-
-  /// Kept in memory for now: it lasts until the page is closed.
-  final ProgressStore progress;
   final RewardedAds ads;
+
+  /// Where the events go. Nothing leaves the device yet.
   final Analytics analytics;
 
-  /// The player's jokers. Kept in memory for now, like the progress.
-  final JokerInventory jokers;
+  /// Where the save is kept on the device; null keeps it in memory.
+  final SaveVault? vault;
+
+  late SaveGame _save;
+  bool _saveDue = false;
+
+  /// Which levels are open, the best results, the daily ad count.
+  MemoryProgressStore get progress => _save.progress;
+
+  /// The player's jokers and the counters that earn more.
+  JokerInventory get jokers => _save.jokers;
+
+  /// Words made, the longest word, the days played in a row.
+  PlayerStats get stats => _save.stats;
 
   /// What time it is; the daily gift and the daily limits go by its day.
   final DateTime Function() clock;
 
   /// The number of today's calendar day.
-  int get today => JokerInventory.dayNumber(clock());
+  int get today => calendarDay(clock());
 
-  /// The jokers whose lesson has been played through.
-  final Set<JokerKind> jokerLessonsDone = {};
+  void _saveSoon() {
+    if (vault == null || _saveDue) return;
+    _saveDue = true;
+    scheduleMicrotask(saveNow);
+  }
+
+  /// Writes the save now, e.g. as the app goes into the background.
+  void saveNow() {
+    _saveDue = false;
+    vault?.store(_save);
+  }
+
+  /// Forgets all progress, jokers and records; the settings stay.
+  void resetProgress() {
+    _save.onChange = null;
+    _save = SaveGame.fresh(today: () => today)..onChange = _saveSoon;
+    _saveDue = false;
+    vault?.reset(_save);
+    _booked = Expando();
+    _gamesEnded = Expando();
+  }
+
+  // ---- Lessons -------------------------------------------------------------
+
+  /// True once the lesson or walk-through [step] has been shown.
+  bool hasSeen(String step) => _save.tutorialSeen.contains(step);
+
+  void markSeen(String step) {
+    if (_save.tutorialSeen.add(step)) _saveSoon();
+  }
+
+  /// True once the joker lesson of [kind] has been played through.
+  bool jokerLessonDone(JokerKind kind) => hasSeen('joker_${kind.name}');
+
+  void markJokerLessonDone(JokerKind kind) => markSeen('joker_${kind.name}');
 
   /// True once the endless mode's first-visit walk-through has been shown.
-  bool endlessIntroSeen = false;
+  bool get endlessIntroSeen => hasSeen('endless_intro');
+
+  set endlessIntroSeen(bool value) {
+    if (value) markSeen('endless_intro');
+  }
+
+  // ---- Records -------------------------------------------------------------
+
+  Expando<int> _booked = Expando();
+  Expando<bool> _gamesEnded = Expando();
+
+  /// Adds the words of [game] made since it was last booked to the
+  /// player's records. With [finished], also books today as a day played
+  /// (and, for the endless mode, a game played: once a game).
+  void bookPlay(GameSession game, Language language, {bool finished = false}) {
+    final words = game.words;
+    final from = _booked[game] ?? 0;
+    if (words.length > from) {
+      _booked[game] = words.length;
+      stats.wordsMade(words.skip(from), language.code);
+    }
+    stats.chainMade(game.bestChain);
+    if (!finished) return;
+    stats.dayPlayed(today);
+    if (game is RealtimeGame && _gamesEnded[game] != true) {
+      _gamesEnded[game] = true;
+      stats.endlessGameEnded();
+    }
+  }
+
+  // ---- Events and ads ------------------------------------------------------
+
+  /// Logs [event] with the parameters every event carries: the mode (`map`,
+  /// `bonus` or `endless`) and the word language.
+  void logEvent(
+    String event, {
+    required String mode,
+    required Language language,
+    Map<String, Object?> parameters = const {},
+  }) => analytics.log(event, {
+    'mode': mode,
+    'lang': language.code,
+    ...parameters,
+  });
+
+  /// Shows a rewarded ad for [placement] (`mixer`, `continue` or `joker`),
+  /// counts it towards the day's limit when it was watched, and logs how it
+  /// ended.
+  Future<AdResult> showRewardedAd(
+    BuildContext context, {
+    required String placement,
+    required String mode,
+    required Language language,
+  }) async {
+    final result = await ads.show(context, placement: placement);
+    if (result == AdResult.rewarded) progress.countRewardedAd();
+    logEvent(
+      'rewarded_ad',
+      mode: mode,
+      language: language,
+      parameters: {'placement': placement, 'result': result.name},
+    );
+    return result;
+  }
 }
+
+/// The mode code of the events for a screen's game.
+abstract final class EventMode {
+  static const map = 'map';
+  static const bonus = 'bonus';
+  static const endless = 'endless';
+}
+
+/// How much of [board] is filled, in percent, for the events.
+int fillPercent(Board board) =>
+    100 * board.tileCount ~/ (board.width * board.height);

@@ -11,6 +11,7 @@ import 'endless_screen.dart';
 import 'joker_bar.dart';
 import 'level_screen.dart';
 import 'map_screen.dart';
+import 'stats_screen.dart';
 
 /// Start screen: one big way into the next level, the map and the endless
 /// mode beneath it, and the few settings.
@@ -32,14 +33,17 @@ class HomeScreen extends StatefulWidget {
 enum _Opening { level, map, endless, other }
 
 class _HomeScreenState extends State<HomeScreen> {
-  late Language _language = widget.launchOptions.language ?? Language.turkish;
+  late Language _language =
+      widget.launchOptions.language ??
+      Language.byCode(_services.feedback.settings.gameLanguage ?? '') ??
+      Language.turkish;
   _Opening? _opening;
 
   /// The day's gift, when this visit was the one that brought it.
   DailyGift? _gift;
 
   AppServices get _services => widget.services;
-  ProgressStore get _progress => _services.progress;
+  MemoryProgressStore get _progress => _services.progress;
 
   @override
   void initState() {
@@ -66,12 +70,12 @@ class _HomeScreenState extends State<HomeScreen> {
     _gift = _services.jokers.claimDailyGift(_services.today);
     final gift = _gift;
     if (gift != null) {
+      _services.analytics.log('daily_gift', {
+        'cycle_day': gift.cycleDay,
+        'streak': _services.stats.streakOn(_services.today),
+      });
       for (final grant in gift.grants) {
-        _services.analytics.log('joker_earned', {
-          'type': grant.earned.name,
-          'source': grant.source.name,
-          'overflow': grant.given != grant.earned,
-        });
+        logJokerEarned(_services, grant);
       }
     }
     if (level == null && options.mode == null) return;
@@ -103,6 +107,55 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _onSettingsChanged() => setState(() {});
+
+  void _chooseLanguage(Language language) {
+    if (language == _language) return;
+    _services.analytics.log('lang_changed', {
+      'from': _language.code,
+      'to': language.code,
+    });
+    _services.feedback.settings.gameLanguage = language.code;
+    setState(() => _language = language);
+  }
+
+  Future<void> _confirmReset() async {
+    final reset = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        key: const ValueKey('confirm-reset'),
+        backgroundColor: WordrisColors.panel,
+        title: const Text('İlerleme sıfırlansın mı?'),
+        content: const Text(
+          'Bölümler, yıldızlar, en iyi puanlar, jokerler ve istatistikler '
+          'silinir; oyun 1. bölümden başlar. Ses, titreşim ve dil ayarları '
+          'kalır. Bu geri alınamaz.',
+        ),
+        actions: [
+          TextButton(
+            key: const ValueKey('confirm-reset-no'),
+            style: TextButton.styleFrom(minimumSize: const Size(0, 48)),
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Vazgeç'),
+          ),
+          FilledButton(
+            key: const ValueKey('confirm-reset-yes'),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(0, 48),
+              backgroundColor: WordrisColors.danger,
+            ),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Sıfırla'),
+          ),
+        ],
+      ),
+    );
+    if (reset != true || !mounted) return;
+    _services.resetProgress();
+    setState(() => _gift = null);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(const SnackBar(content: Text('İlerleme sıfırlandı.')));
+  }
 
   /// Runs [open] with the buttons locked; the screen is rebuilt when the
   /// player comes back, since progress may have changed.
@@ -251,7 +304,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         minimumSize: WidgetStatePropertyAll(Size(0, 48)),
                       ),
                       onSelectionChanged: (selection) =>
-                          setState(() => _language = selection.single),
+                          _chooseLanguage(selection.single),
                     ),
                     const SizedBox(height: 12),
                     Row(
@@ -293,17 +346,56 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ],
                     const SizedBox(height: 8),
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      children: [
+                        TextButton.icon(
+                          key: const ValueKey('open-stats'),
+                          style: TextButton.styleFrom(
+                            minimumSize: const Size(0, 48),
+                          ),
+                          onPressed: () async {
+                            await openStats(context, _services);
+                            if (mounted) setState(() {});
+                          },
+                          icon: const Icon(Icons.bar_chart_rounded),
+                          label: const Text('İstatistikler'),
+                        ),
+                        TextButton.icon(
+                          key: const ValueKey('how-to-play'),
+                          style: TextButton.styleFrom(
+                            minimumSize: const Size(0, 48),
+                          ),
+                          onPressed: () => _openLevel(1),
+                          icon: const Icon(Icons.school_rounded),
+                          label: const Text('Nasıl oynanır?'),
+                        ),
+                      ],
+                    ),
                     Align(
                       child: TextButton.icon(
-                        key: const ValueKey('how-to-play'),
+                        key: const ValueKey('reset-progress'),
                         style: TextButton.styleFrom(
                           minimumSize: const Size(0, 48),
+                          foregroundColor: WordrisColors.textMuted,
                         ),
-                        onPressed: () => _openLevel(1),
-                        icon: const Icon(Icons.school_rounded),
-                        label: const Text('Nasıl oynanır?'),
+                        onPressed: _confirmReset,
+                        icon: const Icon(Icons.restart_alt_rounded),
+                        label: const Text('İlerlemeyi sıfırla'),
                       ),
                     ),
+                    const Text(
+                      'İlerleme yalnızca bu cihazda, bu tarayıcıda saklanır. '
+                      'Tarayıcı verileri silinirse ya da uygulama kaldırılırsa '
+                      'kayıt da gider.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 12,
+                        height: 1.35,
+                        color: WordrisColors.textMuted,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
                     Wrap(
                       alignment: WrapAlignment.spaceBetween,
                       crossAxisAlignment: WrapCrossAlignment.center,

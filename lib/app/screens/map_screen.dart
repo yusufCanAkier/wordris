@@ -630,7 +630,7 @@ class _LevelSheet extends StatelessWidget {
                         '${record == null || record.bestMoves == 0 ? '' : ' · en iyin: ${record.bestMoves}'}',
                   ),
                 const SizedBox(height: 4),
-                JokerShelf(services: services),
+                JokerShelf(services: services, language: language),
                 const SizedBox(height: 12),
                 FilledButton(
                   key: const ValueKey('start-level'),
