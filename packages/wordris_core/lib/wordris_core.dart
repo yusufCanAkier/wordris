@@ -7,6 +7,7 @@
 library;
 
 export 'src/board.dart';
+export 'src/ad_pacing.dart';
 export 'src/advisor.dart';
 export 'src/cell.dart';
 export 'src/config.dart';

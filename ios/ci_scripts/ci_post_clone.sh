@@ -21,6 +21,10 @@ if [ -z "$TEAM_ID" ]; then
   exit 1
 fi
 
+# The real ad identifiers, when they are set as environment variables of the
+# Xcode Cloud workflow; trial ads otherwise.
+sh ios/ci_scripts/write_ad_identity.sh ios/AdIdentity.xcconfig
+
 FLUTTER_VERSION="$(tr -d '[:space:]' < .flutter-version)"
 git clone https://github.com/flutter/flutter.git --depth 1 --branch "$FLUTTER_VERSION" "$HOME/flutter"
 export PATH="$PATH:$HOME/flutter/bin"

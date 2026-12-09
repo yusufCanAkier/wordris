@@ -257,6 +257,32 @@ class EndlessScreenState extends State<EndlessScreen>
     });
   }
 
+  /// Leaves the card of a finished game by one of its buttons: what comes
+  /// between two games comes now. False when the screen has gone
+  /// meanwhile.
+  Future<bool> _leaveGameOver(String placement) async {
+    if (_watchingAd) return false;
+    setState(() => _watchingAd = true);
+    await _services.betweenGames(
+      context,
+      placement: placement,
+      mode: EventMode.endless,
+      language: widget.language,
+    );
+    if (!mounted) return false;
+    setState(() => _watchingAd = false);
+    return true;
+  }
+
+  Future<void> _playAgain() async {
+    if (await _leaveGameOver('endless_again')) _restart();
+  }
+
+  Future<void> _toHome() async {
+    if (!await _leaveGameOver('endless_home') || !mounted) return;
+    await Navigator.of(context).maybePop();
+  }
+
   bool get _beatsRecord => _bestBefore > 0 && view.displayedScore > _bestBefore;
 
   void _onGameChanged() {
@@ -364,6 +390,7 @@ class EndlessScreenState extends State<EndlessScreen>
     return PlayFrame(
       game: view,
       feedback: _services.feedback,
+      refresh: _services.ads.readiness,
       onKey: _onKey,
       header: (context) => Row(
         children: [
@@ -557,11 +584,11 @@ class EndlessScreenState extends State<EndlessScreen>
                 key: const ValueKey('play-again'),
                 label: 'Tekrar oyna',
                 primary: !_canContinue,
-                onPressed: _watchingAd ? null : _restart,
+                onPressed: _watchingAd ? null : _playAgain,
               ),
               CardLink(
                 label: 'Ana ekrana dön',
-                onPressed: () => Navigator.of(context).maybePop(),
+                onPressed: _watchingAd ? null : _toHome,
               ),
             ],
           ),

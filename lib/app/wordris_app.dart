@@ -9,7 +9,10 @@ import 'feedback/settings.dart';
 import 'launch_options.dart';
 import 'platform/safe_area.dart';
 import 'screens/home_screen.dart';
+import 'services/ad_network.dart';
 import 'services/app_services.dart';
+import 'services/interstitial_ads.dart';
+import 'services/network_ads.dart';
 import 'services/rewarded_ads.dart';
 import 'theme.dart';
 
@@ -34,13 +37,46 @@ class _WordrisAppState extends State<WordrisApp> {
   late final AppServices _services = widget.services ?? _deviceServices();
   final _safeArea = createSafeAreaInsets();
 
-  /// The services with the settings and the save kept on the device.
+  /// The services with the settings and the save kept on the device, and
+  /// the ads of the platform: the network's on the iPhone, trial cards in
+  /// the browser.
   AppServices _deviceServices() {
     final store = widget.store ?? MemoryKeyValueStore();
-    return AppServices(
-      feedback: GameFeedback(settings: AppSettings(store)),
-      ads: FakeRewardedAds(fails: _options.adsFail),
-      vault: SaveVault(read: store.read, write: store.write),
+    final feedback = GameFeedback(settings: AppSettings(store));
+    final vault = SaveVault(read: store.read, write: store.write);
+    final network = createAdNetwork();
+    if (network == null) {
+      return AppServices(
+        feedback: feedback,
+        ads: FakeRewardedAds(fails: _options.adsFail),
+        interstitials: _options.trialInterstitials
+            ? const FakeInterstitialAds()
+            : null,
+        adPacer: _options.interstitialsAtOnce
+            ? InterstitialPacer(
+                clock: DateTime.now,
+                firstAfter: Duration.zero,
+                gap: Duration.zero,
+              )
+            : null,
+        vault: vault,
+      );
+    }
+    late final AppServices services;
+    final ads = NetworkAds(
+      network,
+      enabled: () =>
+          services.progress.completedLevels >= GameConfig.adsAfterLevel,
+      muted: () => !feedback.settings.soundOn,
+      onAdClosed: feedback.sound.restore,
+    );
+    feedback.settings.addListener(ads.soundChanged);
+    return services = AppServices(
+      feedback: feedback,
+      ads: ads,
+      interstitials: ads,
+      adConsent: ads,
+      vault: vault,
     );
   }
 

@@ -83,6 +83,7 @@ class BonusScreenState extends State<BonusScreen> with MixerHost<BonusScreen> {
   )..revision.addListener(_onGameChanged);
 
   bool _booked = false;
+  bool _leavingResult = false;
 
   /// The joker the round's tier earned.
   JokerGrant? _reward;
@@ -193,6 +194,19 @@ class BonusScreenState extends State<BonusScreen> with MixerHost<BonusScreen> {
     navigator.pop();
   }
 
+  /// Leaves the result card: what comes between two games comes now.
+  Future<void> _leaveResult() async {
+    if (_leavingResult) return;
+    setState(() => _leavingResult = true);
+    await widget.services.betweenGames(
+      context,
+      placement: 'bonus_end',
+      mode: EventMode.bonus,
+      language: widget.language,
+    );
+    if (mounted) Navigator.of(context).pop();
+  }
+
   KeyEventResult _onKey(KeyEvent event) {
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
     if (event.logicalKey == LogicalKeyboardKey.enter) {
@@ -216,6 +230,7 @@ class BonusScreenState extends State<BonusScreen> with MixerHost<BonusScreen> {
       child: PlayFrame(
         game: view,
         feedback: widget.services.feedback,
+        refresh: widget.services.ads.readiness,
         onKey: _onKey,
         header: (context) => Row(
           children: [
@@ -355,7 +370,7 @@ class BonusScreenState extends State<BonusScreen> with MixerHost<BonusScreen> {
                 CardButton(
                   key: const ValueKey('leave-bonus'),
                   label: 'Haritaya dön',
-                  onPressed: () => Navigator.of(context).pop(),
+                  onPressed: _leavingResult ? null : _leaveResult,
                 ),
                 const SizedBox(height: 8),
               ],

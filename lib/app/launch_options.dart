@@ -13,6 +13,8 @@ import 'game_mode.dart';
 /// `&bonus=2` which bonus round `mod=bonus` opens,
 /// `&tohum=123` the letter sequence of the endless mode,
 /// `&reklam=yok` makes the trial ads fail to load,
+/// `&gecis=dene` shows a trial card where an ad comes between two games;
+/// `&gecis=hemen` does so without the waits before and between such ads,
 /// `&joker=2` starts with that many of every joker (0 to 3).
 class LaunchOptions {
   const LaunchOptions({
@@ -23,6 +25,8 @@ class LaunchOptions {
     this.completed,
     this.bonus,
     this.adsFail = false,
+    this.trialInterstitials = false,
+    this.interstitialsAtOnce = false,
     this.jokers,
   });
 
@@ -43,6 +47,9 @@ class LaunchOptions {
       completed: positive('ilerleme'),
       bonus: positive('bonus'),
       adsFail: parameters['reklam'] == 'yok',
+      trialInterstitials:
+          parameters['gecis'] == 'dene' || parameters['gecis'] == 'hemen',
+      interstitialsAtOnce: parameters['gecis'] == 'hemen',
       jokers: int.tryParse(parameters['joker'] ?? ''),
     );
   }
@@ -58,6 +65,13 @@ class LaunchOptions {
   final int? completed;
   final int? bonus;
   final bool adsFail;
+
+  /// Whether trial cards stand in for the ads between two games.
+  final bool trialInterstitials;
+
+  /// Whether those come without waiting for the app to have been open a
+  /// while, or for the last ad to be a while ago.
+  final bool interstitialsAtOnce;
 
   /// How many of every joker to start with.
   final int? jokers;

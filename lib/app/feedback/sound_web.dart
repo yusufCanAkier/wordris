@@ -41,6 +41,10 @@ class WebSoundPlayer implements SoundPlayer {
     }
   }
 
+  // Nothing takes the browser's sound away from the page.
+  @override
+  void restore() {}
+
   @override
   void play(SoundCue cue) {
     final context = _context;

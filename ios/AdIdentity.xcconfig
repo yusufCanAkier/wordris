@@ -1,0 +1,22 @@
+// The one place where the ad identifiers of the iOS app are set. Info.plist
+// reads the app identifier from here; the file is also bundled with the app,
+// and the game reads the two ad units from that copy
+// (lib/app/services/ad_ids.dart).
+//
+// The values below are Google's public test identifiers: they show trial
+// ads, pay nothing and may be tapped freely. The repository holds only
+// these. The real identifiers of the AdMob account are entered in Codemagic
+// (WORDRIS_ADMOB_APP_ID, WORDRIS_AD_REWARDED, WORDRIS_AD_INTERSTITIAL), and
+// codemagic.yaml writes them into this file for that build alone.
+//
+// How to get and enter them: docs/ios.md, "Reklamlar".
+
+// AdMob app identifier: ca-app-pub-<16 digits>~<10 digits>. The app does
+// not start without a well-formed one.
+WORDRIS_ADMOB_APP_ID = ca-app-pub-3940256099942544~1458002511
+
+// Rewarded ad unit: ca-app-pub-<16 digits>/<10 digits>.
+WORDRIS_AD_REWARDED = ca-app-pub-3940256099942544/1712485313
+
+// Interstitial ad unit, for the ads between two games.
+WORDRIS_AD_INTERSTITIAL = ca-app-pub-3940256099942544/4411468910

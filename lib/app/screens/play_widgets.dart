@@ -21,10 +21,15 @@ class PlayFrame extends StatelessWidget {
     required this.overlays,
     this.controls,
     this.onKey,
+    this.refresh,
   });
 
   final PrototypeGame game;
   final GameFeedback feedback;
+
+  /// What else the screen shows that can change while the game stands
+  /// still: whether an ad is ready.
+  final Listenable? refresh;
 
   /// Built anew whenever the game reports a change.
   final WidgetBuilder header;
@@ -49,9 +54,9 @@ class PlayFrame extends StatelessWidget {
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 520),
-                child: ValueListenableBuilder<int>(
-                  valueListenable: game.revision,
-                  builder: (context, _, _) => Column(
+                child: ListenableBuilder(
+                  listenable: Listenable.merge([game.revision, ?refresh]),
+                  builder: (context, _) => Column(
                     children: [
                       SizedBox(height: 48, child: header(context)),
                       ...strips(context),
@@ -533,8 +538,10 @@ class CardButton extends StatelessWidget {
 class CardLink extends StatelessWidget {
   const CardLink({super.key, required this.label, required this.onPressed});
 
+  /// Null while the link rests.
+
   final String label;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) => TextButton(

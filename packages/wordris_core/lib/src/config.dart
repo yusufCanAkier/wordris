@@ -200,4 +200,14 @@ abstract final class GameConfig {
 
   /// "Continue" uses per attempt (and per endless game).
   static const continuesPerAttempt = 1;
+
+  // ---- Ads between games -------------------------------------------------
+
+  /// No ad comes between two games before the app has been open this long,
+  /// nor before [adsAfterLevel].
+  static const interstitialFirstAfter = Duration(minutes: 4);
+
+  /// The least time between two ads that come between games; a rewarded ad
+  /// that was watched starts this wait anew.
+  static const interstitialGap = Duration(seconds: 90);
 }

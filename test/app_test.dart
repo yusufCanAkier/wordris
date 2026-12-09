@@ -24,8 +24,10 @@ import 'package:wordris/app/screens/joker_bar.dart';
 import 'package:wordris/app/screens/level_screen.dart';
 import 'package:wordris/app/screens/map_screen.dart';
 import 'package:wordris/app/screens/play_widgets.dart';
+import 'package:wordris/app/services/ad_consent.dart';
 import 'package:wordris/app/services/analytics.dart';
 import 'package:wordris/app/services/app_services.dart';
+import 'package:wordris/app/services/interstitial_ads.dart';
 import 'package:wordris/app/services/level_repository.dart';
 import 'package:wordris/app/services/rewarded_ads.dart';
 import 'package:wordris/app/theme.dart';
@@ -75,6 +77,9 @@ class _RecordingSound implements SoundPlayer {
 
   @override
   void play(SoundCue cue) => cues.add(cue);
+
+  @override
+  void restore() {}
 }
 
 class _RecordingHaptics implements Haptics {
@@ -120,6 +125,8 @@ AppServices _services({
   DateTime Function()? clock,
   SaveVault? vault,
   Analytics? analytics,
+  InterstitialAds? interstitials,
+  AdConsent? adConsent,
 }) => AppServices(
   feedback: (recorder ?? _Recorder()).feedback,
   dictionaries:
@@ -131,10 +138,52 @@ AppServices _services({
     duration: const Duration(milliseconds: 400),
   ),
   analytics: analytics ?? _RecordingAnalytics(),
+  interstitials: interstitials,
+  adConsent: adConsent,
   jokers: jokers,
   clock: clock,
   vault: vault,
 );
+
+/// Counts the ads shown between games; one is always loaded.
+class _CountingInterstitials implements InterstitialAds {
+  int shown = 0;
+
+  @override
+  Future<InterstitialResult> showIfReady(BuildContext context) async {
+    shown++;
+    return InterstitialResult.shown;
+  }
+}
+
+/// Stands in for what ads have to ask first, and for the way back to it.
+class _FakeConsent implements AdConsent {
+  _FakeConsent({this.asks = false, this.hasPrivacyOptions = false});
+
+  /// Whether something is still to be asked.
+  bool asks;
+  final calls = <String>[];
+
+  @override
+  bool hasPrivacyOptions;
+
+  @override
+  final Listenable changes = Listenable.merge(const []);
+
+  @override
+  Future<void> prepare() async => calls.add('prepare');
+
+  @override
+  Future<bool> settle(BuildContext context) async {
+    calls.add('settle');
+    final asked = asks;
+    asks = false;
+    return asked;
+  }
+
+  @override
+  Future<void> showPrivacyOptions() async => calls.add('options');
+}
 
 SaveVault _vaultIn(KeyValueStore store) =>
     SaveVault(read: store.read, write: store.write);
@@ -634,6 +683,14 @@ void main() {
       expect(parse('mod=sira').mode, GameMode.main);
       expect(parse('mod=gercek').mode, GameMode.endless);
       expect(parse('mod=dokun').mode, GameMode.bonus);
+    });
+
+    test('can turn on the trial ads between games', () {
+      expect(parse('bolum=3').trialInterstitials, isFalse);
+      expect(parse('gecis=dene').trialInterstitials, isTrue);
+      expect(parse('gecis=dene').interstitialsAtOnce, isFalse);
+      expect(parse('gecis=hemen').trialInterstitials, isTrue);
+      expect(parse('gecis=hemen').interstitialsAtOnce, isTrue);
     });
 
     test('carry a level, the progress, a bonus number and the ad switch', () {
@@ -1480,6 +1537,195 @@ void main() {
       expect(_textOf(tester, 'level-number'), '13');
       expect(_key('level-won'), findsNothing);
       expect(state.game.moves, 0);
+    });
+  });
+
+  group('ads between games', () {
+    late DateTime now;
+    late _CountingInterstitials interstitials;
+
+    setUp(() {
+      now = DateTime(2026, 12, 9, 14);
+      interstitials = _CountingInterstitials();
+    });
+
+    AppServices services({
+      int completed = 11,
+      Dictionary? dictionary,
+      AdConsent? adConsent,
+    }) => _services(
+      progress: _progressAfter(completed),
+      dictionary: dictionary,
+      clock: () => now,
+      interstitials: interstitials,
+      adConsent: adConsent,
+    );
+
+    Future<LevelScreenState> win(
+      WidgetTester tester,
+      AppServices all, {
+      int level = 12,
+    }) async {
+      final state = await _openLevel(
+        tester,
+        _level(id: level),
+        script: _twoWords,
+        services: all,
+      );
+      await _move(tester, state.view, 0, 2);
+      expect(_key('level-won'), findsOneWidget);
+      return state;
+    }
+
+    testWidgets('come when a won level is left, and are logged', (
+      tester,
+    ) async {
+      final all = services();
+      now = now.add(const Duration(minutes: 5));
+      final state = await win(tester, all);
+
+      await tester.tap(_key('next-level'));
+      await _pumpFor(tester, 600);
+
+      expect(interstitials.shown, 1);
+      expect(state.game.level.id, 13);
+      expect(
+        (all.analytics as _RecordingAnalytics).events,
+        contains('interstitial_ad'),
+      );
+    });
+
+    testWidgets('wait four minutes after the app was opened, and ninety '
+        'seconds after another', (tester) async {
+      final all = services();
+      now = now.add(const Duration(minutes: 3));
+      final state = await win(tester, all);
+
+      await tester.tap(_key('replay-level'));
+      await _pumpFor(tester, 300);
+      expect(interstitials.shown, 0);
+      expect(state.game.attempt, 2);
+
+      now = now.add(const Duration(minutes: 2));
+      await _move(tester, state.view, 0, 2);
+      await tester.tap(_key('replay-level'));
+      await _pumpFor(tester, 300);
+      expect(interstitials.shown, 1);
+
+      now = now.add(const Duration(seconds: 60));
+      await _move(tester, state.view, 0, 2);
+      await tester.tap(_key('replay-level'));
+      await _pumpFor(tester, 300);
+      expect(interstitials.shown, 1);
+    });
+
+    testWidgets('do not come in the first levels', (tester) async {
+      final all = services(completed: 3);
+      now = now.add(const Duration(minutes: 30));
+      await win(tester, all, level: 4);
+      expect(all.progress.completedLevels, lessThan(GameConfig.adsAfterLevel));
+
+      await tester.tap(_key('replay-level'));
+      await _pumpFor(tester, 300);
+
+      expect(interstitials.shown, 0);
+    });
+
+    testWidgets('do not come after a lost level', (tester) async {
+      final all = services(completed: 19, dictionary: Dictionary(const []));
+      now = now.add(const Duration(minutes: 30));
+      final state = await _openLevel(
+        tester,
+        _crowdedLevel(),
+        services: all,
+        dictionary: Dictionary(const []),
+      );
+      await _fillBoard(tester, state.view);
+
+      await tester.tap(_key('retry-level'));
+      await _pumpFor(tester, 300);
+
+      expect(state.game.attempt, 2);
+      expect(interstitials.shown, 0);
+    });
+
+    testWidgets('are put off by an ad that was watched for a reward', (
+      tester,
+    ) async {
+      final all = services();
+      now = now.add(const Duration(minutes: 30));
+      final state = await win(tester, all);
+      final watched = all.showRewardedAd(
+        tester.element(find.byType(LevelScreen)),
+        placement: 'joker',
+        mode: EventMode.map,
+        language: Language.turkish,
+      );
+      await _pumpFor(tester, 1000);
+      expect(await watched, AdResult.rewarded);
+
+      await tester.tap(_key('replay-level'));
+      await _pumpFor(tester, 300);
+
+      expect(state.game.attempt, 2);
+      expect(interstitials.shown, 0);
+    });
+
+    testWidgets('give way to what has to be asked before any ad', (
+      tester,
+    ) async {
+      final consent = _FakeConsent(asks: true);
+      final all = services(adConsent: consent);
+      now = now.add(const Duration(minutes: 30));
+      final state = await win(tester, all);
+
+      await tester.tap(_key('replay-level'));
+      await _pumpFor(tester, 300);
+
+      expect(consent.calls, ['settle']);
+      expect(interstitials.shown, 0);
+      expect(state.game.attempt, 2);
+    });
+
+    testWidgets('come after an endless game', (tester) async {
+      final all = services();
+      now = now.add(const Duration(minutes: 30));
+      final state = await _openEndless(tester, services: all);
+      for (var drop = 0; drop < 40 && !state.view.finished; drop++) {
+        state.view.dropNow();
+        await _pumpFor(tester, 500);
+      }
+      expect(_key('game-over'), findsOneWidget);
+
+      await tester.tap(_key('play-again'));
+      await _pumpFor(tester, 300);
+
+      expect(interstitials.shown, 1);
+      expect(state.game.isOver, isFalse);
+    });
+
+    testWidgets('the trial card of the browser closes and lets the game on', (
+      tester,
+    ) async {
+      final all = _services(
+        progress: _progressAfter(11),
+        clock: () => now,
+        interstitials: const FakeInterstitialAds(),
+      );
+      now = now.add(const Duration(minutes: 30));
+      final state = await win(tester, all);
+
+      await tester.tap(_key('replay-level'));
+      await _pumpFor(tester, 400);
+      expect(_key('fake-interstitial'), findsOneWidget);
+      expect(state.game.attempt, 1);
+      _expectTouchTargets(tester, ['close-interstitial'], _phone);
+
+      await tester.tap(_key('close-interstitial'));
+      await _pumpFor(tester, 400);
+
+      expect(_key('fake-interstitial'), findsNothing);
+      expect(state.game.attempt, 2);
     });
   });
 
@@ -4456,6 +4702,31 @@ void main() {
           expect(target.height, greaterThanOrEqualTo(44), reason: key);
           expect(target.width, greaterThanOrEqualTo(44), reason: key);
         }
+      });
+
+      testWidgets('the home screen with the privacy options fits $name', (
+        tester,
+      ) async {
+        final consent = _FakeConsent(hasPrivacyOptions: true);
+        await _pumpApp(
+          tester,
+          services: _services(adConsent: consent),
+          size: size,
+        );
+        await tester.pump();
+        // What ads have to ask is asked on the start screen.
+        expect(consent.calls, ['prepare', 'settle']);
+
+        await tester.ensureVisible(_key('privacy-options'));
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+        final target = tester.getRect(_key('privacy-options'));
+        expect(target.height, greaterThanOrEqualTo(44));
+        expect(target.left, greaterThanOrEqualTo(0));
+        expect(target.right, lessThanOrEqualTo(size.width));
+
+        await tester.tap(_key('privacy-options'));
+        expect(consent.calls.last, 'options');
       });
 
       testWidgets('a boss level with obstacles fits $name', (tester) async {

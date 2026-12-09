@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:wordris_core/wordris_core.dart';
@@ -50,6 +52,8 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _services.feedback.settings.addListener(_onSettingsChanged);
+    _services.adConsent.changes.addListener(_onSettingsChanged);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _settleAds());
     final options = widget.launchOptions;
     final completed = options.completed;
     if (completed != null) {
@@ -104,10 +108,20 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void dispose() {
     _services.feedback.settings.removeListener(_onSettingsChanged);
+    _services.adConsent.changes.removeListener(_onSettingsChanged);
     super.dispose();
   }
 
   void _onSettingsChanged() => setState(() {});
+
+  /// The start screen is a quiet place to ask what ads have to ask first.
+  /// It is asked only while this screen is the one in front.
+  Future<void> _settleAds() async {
+    final consent = _services.adConsent;
+    await consent.prepare();
+    if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? false)) return;
+    await consent.settle(context);
+  }
 
   void _chooseLanguage(Language language) {
     if (language == _language) return;
@@ -166,7 +180,10 @@ class _HomeScreenState extends State<HomeScreen> {
     try {
       return await open();
     } finally {
-      if (mounted) setState(() => _opening = null);
+      if (mounted) {
+        setState(() => _opening = null);
+        unawaited(_settleAds());
+      }
     }
   }
 
@@ -385,6 +402,19 @@ class _HomeScreenState extends State<HomeScreen> {
                         label: const Text('İlerlemeyi sıfırla'),
                       ),
                     ),
+                    if (_services.adConsent.hasPrivacyOptions)
+                      Align(
+                        child: TextButton.icon(
+                          key: const ValueKey('privacy-options'),
+                          style: TextButton.styleFrom(
+                            minimumSize: const Size(0, 48),
+                            foregroundColor: WordrisColors.textMuted,
+                          ),
+                          onPressed: _services.adConsent.showPrivacyOptions,
+                          icon: const Icon(Icons.privacy_tip_rounded),
+                          label: const Text('Reklam gizlilik seçenekleri'),
+                        ),
+                      ),
                     const Text(
                       kIsWeb
                           ? 'İlerleme yalnızca bu cihazda, bu tarayıcıda '

@@ -76,6 +76,7 @@ class LevelScreenState extends State<LevelScreen>
   bool _lossBooked = false;
   bool _lessonRead = false;
   bool _loadingNext = false;
+  bool _leavingWin = false;
   bool _watchingAd = false;
 
   /// Which attempt at the level this is, from 1.
@@ -442,8 +443,34 @@ class LevelScreenState extends State<LevelScreen>
     view.continueAfterLoss();
   }
 
+  /// Leaves the card of a won level by one of its buttons: what comes
+  /// between two games comes now. False when the screen has gone
+  /// meanwhile, or the card is being left already.
+  Future<bool> _leaveWin(String placement) async {
+    if (_leavingWin || _loadingNext) return false;
+    setState(() => _leavingWin = true);
+    await _services.betweenGames(
+      context,
+      placement: placement,
+      mode: EventMode.map,
+      language: widget.language,
+    );
+    if (!mounted) return false;
+    setState(() => _leavingWin = false);
+    return true;
+  }
+
+  Future<void> _replay() async {
+    if (await _leaveWin('level_replay')) _restart();
+  }
+
+  Future<void> _toMap() async {
+    if (!await _leaveWin('level_map') || !mounted) return;
+    Navigator.of(context).pop(LevelExit.map);
+  }
+
   Future<void> _next() async {
-    if (_loadingNext) return;
+    if (!await _leaveWin('level_next')) return;
     setState(() => _loadingNext = true);
     final level = await _services.levels.level(_level.id + 1);
     final script = await _services.levels.script(level, widget.language);
@@ -474,6 +501,7 @@ class LevelScreenState extends State<LevelScreen>
     return PlayFrame(
       game: view,
       feedback: _services.feedback,
+      refresh: _services.ads.readiness,
       header: (context) => _LevelHeader(
         level: _level,
         game: game,
@@ -599,8 +627,10 @@ class LevelScreenState extends State<LevelScreen>
             outcome: _outcome,
             earned: _earned,
             loadingNext: _loadingNext,
+            busy: _leavingWin || _loadingNext,
             onNext: _next,
-            onReplay: _restart,
+            onReplay: _replay,
+            onMap: _toMap,
           )
         else if (view.finished)
           _LossCard(
@@ -930,8 +960,10 @@ class _WinCard extends StatelessWidget {
     required this.outcome,
     required this.earned,
     required this.loadingNext,
+    required this.busy,
     required this.onNext,
     required this.onReplay,
+    required this.onMap,
   });
 
   final LevelSpec level;
@@ -941,8 +973,12 @@ class _WinCard extends StatelessWidget {
   /// The jokers the win earned.
   final List<JokerGrant> earned;
   final bool loadingNext;
+
+  /// True while the card is being left: its buttons rest.
+  final bool busy;
   final VoidCallback onNext;
   final VoidCallback onReplay;
+  final VoidCallback onMap;
 
   @override
   Widget build(BuildContext context) {
@@ -987,7 +1023,7 @@ class _WinCard extends StatelessWidget {
         CardButton(
           key: const ValueKey('next-level'),
           label: loadingNext ? 'Yükleniyor…' : 'Sonraki bölüm',
-          onPressed: loadingNext ? null : onNext,
+          onPressed: busy ? null : onNext,
         ),
         Wrap(
           alignment: WrapAlignment.center,
@@ -995,12 +1031,12 @@ class _WinCard extends StatelessWidget {
             CardLink(
               key: const ValueKey('replay-level'),
               label: 'Tekrar',
-              onPressed: onReplay,
+              onPressed: busy ? null : onReplay,
             ),
             CardLink(
               key: const ValueKey('to-map'),
               label: 'Harita',
-              onPressed: () => Navigator.of(context).pop(LevelExit.map),
+              onPressed: busy ? null : onMap,
             ),
           ],
         ),
