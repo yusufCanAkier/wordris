@@ -111,10 +111,12 @@ AppServices _services({
   _Recorder? recorder,
   Dictionary? dictionary,
   DictionaryRepository? dictionaries,
-  ProgressStore? progress,
+  MemoryProgressStore? progress,
   bool adsFail = false,
   JokerInventory? jokers,
   DateTime Function()? clock,
+  SaveVault? vault,
+  Analytics? analytics,
 }) => AppServices(
   feedback: (recorder ?? _Recorder()).feedback,
   dictionaries:
@@ -125,10 +127,14 @@ AppServices _services({
     fails: adsFail,
     duration: const Duration(milliseconds: 400),
   ),
-  analytics: _RecordingAnalytics(),
+  analytics: analytics ?? _RecordingAnalytics(),
   jokers: jokers,
   clock: clock,
+  vault: vault,
 );
+
+SaveVault _vaultIn(KeyValueStore store) =>
+    SaveVault(read: store.read, write: store.write);
 
 /// The Turkish word list of the game, for the levels that are played as
 /// they ship.
@@ -1342,7 +1348,7 @@ void main() {
       expect(recorder.sound.kinds, isNot(contains(SoundKind.gameOver)));
       expect((services.analytics as _RecordingAnalytics).events, [
         'level_start',
-        'level_won',
+        'level_complete',
       ]);
     });
 
@@ -2737,7 +2743,7 @@ void main() {
       expect(_textOf(tester, 'mixer-free'), '1');
       expect(
         (services.analytics as _RecordingAnalytics).events,
-        contains('mixer_useless'),
+        contains('mixer_used'),
       );
     });
 
@@ -3925,7 +3931,7 @@ void main() {
         expect(rules.jokersUsed, 1);
         expect(rules.moves, 0);
         expect(services.jokers.stock(JokerKind.eraser), 0);
-        expect(services.jokerLessonsDone, contains(JokerKind.eraser));
+        expect(services.jokerLessonDone(JokerKind.eraser), isTrue);
         expect(_key('joker-lesson'), findsNothing);
         expect(
           _textOf(tester, 'note-text'),
@@ -3979,7 +3985,7 @@ void main() {
         expect(rules.moves, 1);
         expect(rules.jokersUsed, 1);
         expect(services.jokers.stock(JokerKind.wild), 0);
-        expect(services.jokerLessonsDone, contains(JokerKind.wild));
+        expect(services.jokerLessonDone(JokerKind.wild), isTrue);
         expect(
           _textOf(tester, 'note-text'),
           LevelLessons.afterMove['wild']!.single,
@@ -4022,7 +4028,7 @@ void main() {
         expect(view.hint, isNotNull);
         expect(rules.jokersUsed, 1);
         expect(rules.moves, 2);
-        expect(services.jokerLessonsDone, contains(JokerKind.hint));
+        expect(services.jokerLessonDone(JokerKind.hint), isTrue);
         expect(
           _textOf(tester, 'note-text'),
           LevelLessons.afterJoker[JokerKind.hint],
@@ -4039,7 +4045,7 @@ void main() {
         final services = _services(
           progress: _progressAfter(13),
           dictionary: _turkish,
-        )..jokerLessonsDone.add(JokerKind.eraser);
+        )..markJokerLessonDone(JokerKind.eraser);
         services.jokers.giveLessonGift(JokerKind.eraser);
         final state = await openLesson(tester, 14, services: services);
 
@@ -4269,6 +4275,161 @@ void main() {
         expect(mixer.left - slots.last.dx, greaterThanOrEqualTo(22));
       });
     }
+  });
+
+  group('the save', () {
+    testWidgets('progress, jokers, records and lessons come back after a '
+        'reload', (tester) async {
+      final recorder = _Recorder();
+      final first = _services(
+        recorder: recorder,
+        vault: _vaultIn(recorder.store),
+      );
+      for (var id = 1; id <= 3; id++) {
+        first.progress.startAttempt(id);
+        first.progress.completeLevel(id, stars: 3, moves: 5, score: 20);
+      }
+      first.jokers.grant(JokerKind.eraser, JokerSource.ad);
+      first.stats.wordsMade(['KAR', 'MASA'], 'tr');
+      first.markJokerLessonDone(JokerKind.hint);
+      first.endlessIntroSeen = true;
+      await tester.pump();
+
+      final again = _services(
+        recorder: recorder,
+        vault: _vaultIn(recorder.store),
+      );
+      expect(again.progress.nextLevel, 4);
+      expect(again.progress.totalStars, 9);
+      expect(again.jokers.stock(JokerKind.eraser), 1);
+      expect(again.stats.longestWord, 'MASA');
+      expect(again.jokerLessonDone(JokerKind.hint), isTrue);
+      expect(again.endlessIntroSeen, isTrue);
+
+      await _pumpApp(tester, services: again);
+      expect(_textOf(tester, 'play-level'), 'Devam: Bölüm 4');
+    });
+
+    testWidgets('the daily gift is taken once a day, across reloads', (
+      tester,
+    ) async {
+      final recorder = _Recorder();
+      var now = DateTime(2026, 12, 9, 10);
+      AppServices load() => _services(
+        recorder: recorder,
+        vault: _vaultIn(recorder.store),
+        clock: () => now,
+      );
+
+      await _pumpApp(tester, services: load());
+      expect(_key('daily-gift'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+
+      await _pumpApp(tester, services: load());
+      expect(_key('daily-gift'), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+
+      now = DateTime(2026, 12, 10, 9);
+      final next = load();
+      await _pumpApp(tester, services: next);
+      expect(_key('daily-gift'), findsOneWidget);
+      expect(next.jokers.giftCycleDay, 2);
+    });
+
+    testWidgets('a broken save starts over and says so', (tester) async {
+      final store = MemoryKeyValueStore({'save.v1': '{"v":1,"progress":'});
+      final analytics = DebugAnalytics();
+      final services = _services(vault: _vaultIn(store), analytics: analytics);
+      expect(services.progress.nextLevel, 1);
+      expect(analytics.events.single, contains('save_reset'));
+      expect(analytics.events.single, contains('corrupt'));
+
+      await _pumpApp(tester, services: services);
+      expect(_textOf(tester, 'play-level'), 'Bölüm 1');
+    });
+
+    testWidgets('the progress can be reset; the settings stay', (tester) async {
+      final recorder = _Recorder();
+      recorder.settings.soundOn = false;
+      final services = _services(
+        recorder: recorder,
+        vault: _vaultIn(recorder.store),
+      );
+      services.progress.unlockThrough(7);
+      services.stats.wordsMade(['KAR'], 'tr');
+      await _pumpApp(tester, services: services);
+      expect(_textOf(tester, 'play-level'), 'Devam: Bölüm 7');
+
+      await tester.ensureVisible(_key('reset-progress'));
+      await tester.tap(_key('reset-progress'));
+      await tester.pumpAndSettle();
+      await tester.tap(_key('confirm-reset-no'));
+      await tester.pumpAndSettle();
+      expect(services.progress.nextLevel, 7);
+
+      await tester.tap(_key('reset-progress'));
+      await tester.pumpAndSettle();
+      await tester.tap(_key('confirm-reset-yes'));
+      await tester.pumpAndSettle();
+      expect(_textOf(tester, 'play-level'), 'Bölüm 1');
+      expect(services.stats.totalWords, 0);
+
+      final again = _services(
+        recorder: recorder,
+        vault: _vaultIn(recorder.store),
+      );
+      expect(again.progress.nextLevel, 1);
+      expect(again.stats.totalWords, 0);
+      expect(recorder.settings.soundOn, isFalse);
+    });
+
+    testWidgets('the word language is remembered', (tester) async {
+      final recorder = _Recorder();
+      await _pumpApp(tester, services: _services(recorder: recorder));
+      await tester.tap(find.text(Language.english.name));
+      await tester.pump();
+      expect(recorder.settings.gameLanguage, 'en');
+
+      await tester.pumpWidget(const SizedBox());
+      await _pumpApp(tester, services: _services(recorder: recorder));
+      final languages = tester.widget<SegmentedButton<Language>>(
+        find.byType(SegmentedButton<Language>),
+      );
+      expect(languages.selected, {Language.english});
+    });
+
+    testWidgets('the statistics show the records', (tester) async {
+      final services = _services(clock: () => DateTime(2026, 12, 9, 12));
+      services.stats
+        ..wordsMade(['KAR', 'MASA', 'KALEMLİK'], 'tr')
+        ..dayPlayed(services.today - 1)
+        ..dayPlayed(services.today);
+      await _pumpApp(tester, services: services);
+      await tester.ensureVisible(_key('open-stats'));
+      await tester.tap(_key('open-stats'));
+      await tester.pumpAndSettle();
+
+      expect(_textOf(tester, 'stat-total-words'), '3');
+      expect(_textOf(tester, 'stat-longest-word'), 'KALEMLİK');
+      expect(_textOf(tester, 'stat-daily-streak'), '2 gün');
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a level played to the end counts its words and the day', (
+      tester,
+    ) async {
+      final services = _services(progress: _progressAfter(11));
+      final state = await _openLevel(
+        tester,
+        _level(),
+        script: _twoWords,
+        services: services,
+      );
+      await _move(tester, state.view, 0, 2);
+      expect(_key('level-won'), findsOneWidget);
+      expect(services.stats.totalWords, 1);
+      expect(services.stats.streakOn(services.today), 1);
+    });
   });
 
   group('on a phone', () {

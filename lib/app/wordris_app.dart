@@ -1,6 +1,7 @@
 import 'dart:ui' show PointerDeviceKind;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:wordris_core/wordris_core.dart';
 
 import 'feedback/game_feedback.dart';
 import 'feedback/key_value_store.dart';
@@ -26,13 +27,37 @@ class WordrisApp extends StatefulWidget {
 class _WordrisAppState extends State<WordrisApp> {
   late final LaunchOptions _options =
       widget.launchOptions ?? LaunchOptions.fromUri(Uri.base);
-  late final AppServices _services =
-      widget.services ??
-      AppServices(
-        feedback: GameFeedback(settings: AppSettings(createKeyValueStore())),
-        ads: FakeRewardedAds(fails: _options.adsFail),
-      );
+  late final AppServices _services = widget.services ?? _deviceServices();
   final _safeArea = createSafeAreaInsets();
+
+  /// The services with the settings and the save kept on the device.
+  AppServices _deviceServices() {
+    final store = createKeyValueStore();
+    return AppServices(
+      feedback: GameFeedback(settings: AppSettings(store)),
+      ads: FakeRewardedAds(fails: _options.adsFail),
+      vault: SaveVault(read: store.read, write: store.write),
+    );
+  }
+
+  // Saves are written as things change; this catches what is left when the
+  // page is hidden or the app goes into the background.
+  late final AppLifecycleListener _lifecycle = AppLifecycleListener(
+    onHide: () => _services.saveNow(),
+    onPause: () => _services.saveNow(),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle;
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {

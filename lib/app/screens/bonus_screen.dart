@@ -96,19 +96,34 @@ class BonusScreenState extends State<BonusScreen> with MixerHost<BonusScreen> {
   PrototypeGame get mixerView => view;
 
   @override
-  String get mixerMode => 'bonus';
+  String get mixerMode => EventMode.bonus;
 
   @override
-  Map<String, Object?> get mixerDetails => {'number': widget.number};
+  Map<String, Object?> get mixerDetails => {'bonus': widget.number};
 
   /// True while the round is out of words and the offer to mix is up.
   bool get _offersMix => game.outOfWords && !view.busy && !view.finished;
 
   @override
+  void initState() {
+    super.initState();
+    _log('bonus_start');
+  }
+
+  @override
   void dispose() {
     view.revision.removeListener(_onGameChanged);
+    widget.services.bookPlay(game, widget.language);
     super.dispose();
   }
+
+  void _log(String event, [Map<String, Object?> parameters = const {}]) =>
+      widget.services.logEvent(
+        event,
+        mode: EventMode.bonus,
+        language: widget.language,
+        parameters: {'bonus': widget.number, ...parameters},
+      );
 
   void _onGameChanged() {
     if (view.finished) _book();
@@ -124,10 +139,13 @@ class BonusScreenState extends State<BonusScreen> with MixerHost<BonusScreen> {
     _reward = widget.services.jokers.bonusPlayed(widget.number, game.tier);
     reportJokerGrants(context, widget.services, [?_reward]);
     widget.services.progress.recordBonus(widget.number, game.tier, game.score);
-    widget.services.analytics.log('bonus_done', {
-      'number': widget.number,
-      'tier': game.tier.name,
+    widget.services.bookPlay(game, widget.language);
+    _log('bonus_end', {
       'score': game.score,
+      'tier': game.tier.name,
+      'words': game.words.length,
+      'longest': game.longestWord?.runes.length ?? 0,
+      'ended_by': game.outOfWords ? 'no_words' : 'player',
     });
   }
 

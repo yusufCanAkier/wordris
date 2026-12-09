@@ -16,6 +16,13 @@ class AppSettings extends ChangeNotifier {
 
   set hapticsOn(bool value) => _set('haptics', value ? 'on' : 'off');
 
+  /// The code of the word language last chosen, or null before any.
+  String? get gameLanguage => _store.read('lang');
+
+  set gameLanguage(String? code) {
+    if (code != null) _set('lang', code);
+  }
+
   void _set(String key, String value) {
     if (_store.read(key) == value) return;
     _store.write(key, value);

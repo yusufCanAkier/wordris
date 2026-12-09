@@ -1,8 +1,8 @@
 import 'key_value_store_memory.dart'
     if (dart.library.js_interop) 'key_value_store_web.dart';
 
-/// Where small settings are kept between visits. Not the save system for
-/// game progress: that comes later and can sit behind the same interface.
+/// Where small things are kept between visits: the settings, and the save
+/// (see `SaveVault`).
 abstract class KeyValueStore {
   String? read(String key);
 

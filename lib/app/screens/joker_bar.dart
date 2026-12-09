@@ -73,16 +73,33 @@ void reportJokerGrants(
   Iterable<JokerGrant> grants,
 ) {
   for (final grant in grants) {
-    services.analytics.log('joker_earned', {
-      'type': grant.earned.name,
-      'source': grant.source.name,
-      'overflow': grant.given != grant.earned,
-    });
+    logJokerEarned(services, grant);
     if (grant.lost && context.mounted) {
       showNotice(context, 'Joker stoğu dolu: kazanılan joker eklenemedi.');
     }
   }
 }
+
+/// The event codes of [JokerSource].
+const _sourceCodes = {
+  JokerSource.lesson: 'tutorial',
+  JokerSource.bonus: 'bonus',
+  JokerSource.threeStars: 'three_star',
+  JokerSource.streak: 'streak',
+  JokerSource.longWord: 'long_word',
+  JokerSource.dailyGift: 'daily',
+  JokerSource.ad: 'ad',
+};
+
+/// The event code of a joker kind: `wild`, `eraser` or `hint`.
+String jokerCode(JokerKind kind) => kind.name;
+
+void logJokerEarned(AppServices services, JokerGrant grant) =>
+    services.analytics.log('joker_earned', {
+      'type': jokerCode(grant.earned),
+      'source': _sourceCodes[grant.source],
+      'overflow': grant.given != grant.earned,
+    });
 
 /// True when an ad may pay for a [kind] joker now: its stock is empty, the
 /// ads are on, and the day's limits leave room.
@@ -95,14 +112,20 @@ bool adCanPayForJoker(AppServices services, JokerKind kind) =>
 Future<JokerGrant?> watchAdForJoker(
   BuildContext context,
   AppServices services,
-  JokerKind kind,
-) async {
+  JokerKind kind, {
+  required String mode,
+  required Language language,
+}) async {
   if (!adCanPayForJoker(services, kind)) return null;
-  final result = await services.ads.show(context, placement: 'joker');
+  final result = await services.showRewardedAd(
+    context,
+    placement: 'joker',
+    mode: mode,
+    language: language,
+  );
   if (!context.mounted) return null;
   if (result == AdResult.failed) showAdFailed(context);
   if (result != AdResult.rewarded) return null;
-  services.progress.countRewardedAd();
   final grant = services.jokers.adWatchedFor(kind, services.today);
   if (grant != null) reportJokerGrants(context, services, [grant]);
   return grant;
@@ -115,7 +138,7 @@ mixin JokerHost<T extends StatefulWidget> on State<T> {
 
   PrototypeGame get jokerView;
 
-  /// The mode, for the analytics: `level` or `endless`.
+  /// The mode, for the analytics: one of [EventMode].
   String get jokerMode;
 
   /// What else the analytics should know, e.g. the level.
@@ -175,16 +198,17 @@ mixin JokerHost<T extends StatefulWidget> on State<T> {
   void _jokerUsed(JokerKind kind) {
     _stock.spend(kind);
     final session = jokerView.session;
-    jokerServices.analytics.log('joker_used', {
-      'mode': jokerMode,
-      ...jokerDetails,
-      'type': kind.name,
-      'moves': session.moves,
-      'fill_pct':
-          100 *
-          session.board.tileCount ~/
-          (session.board.width * session.board.height),
-    });
+    jokerServices.logEvent(
+      'joker_used',
+      mode: jokerMode,
+      language: session.language,
+      parameters: {
+        ...jokerDetails,
+        'type': jokerCode(kind),
+        'moves': session.moves,
+        'fill_pct': fillPercent(session.board),
+      },
+    );
     onJokerUsed(kind);
     if (mounted) setState(() {});
   }
@@ -249,7 +273,13 @@ mixin JokerHost<T extends StatefulWidget> on State<T> {
     }
     if (jokerLook(kind) != JokerLook.stock) {
       setState(() => _jokerBusy = true);
-      final grant = await watchAdForJoker(context, jokerServices, kind);
+      final grant = await watchAdForJoker(
+        context,
+        jokerServices,
+        kind,
+        mode: jokerMode,
+        language: jokerView.session.language,
+      );
       if (!mounted) return;
       setState(() => _jokerBusy = false);
       if (grant != null && !grant.lost) {
@@ -626,9 +656,10 @@ class JokerCounters extends StatelessWidget {
 /// The jokers in stock before a level starts; one that has run out can be
 /// had for an ad here.
 class JokerShelf extends StatefulWidget {
-  const JokerShelf({super.key, required this.services});
+  const JokerShelf({super.key, required this.services, required this.language});
 
   final AppServices services;
+  final Language language;
 
   @override
   State<JokerShelf> createState() => _JokerShelfState();
@@ -640,7 +671,13 @@ class _JokerShelfState extends State<JokerShelf> {
   Future<void> _watch(JokerKind kind) async {
     if (_busy) return;
     setState(() => _busy = true);
-    await watchAdForJoker(context, widget.services, kind);
+    await watchAdForJoker(
+      context,
+      widget.services,
+      kind,
+      mode: EventMode.map,
+      language: widget.language,
+    );
     if (mounted) setState(() => _busy = false);
   }
 

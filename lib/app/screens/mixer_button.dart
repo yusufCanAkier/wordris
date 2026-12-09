@@ -38,10 +38,10 @@ mixin MixerHost<T extends StatefulWidget> on State<T> {
 
   PrototypeGame get mixerView;
 
-  /// The mode, for the analytics: `level`, `endless` or `bonus`.
+  /// The mode, for the analytics: one of [EventMode].
   String get mixerMode;
 
-  /// What else the analytics should know about a mix, e.g. the level.
+  /// What else the analytics should know about a mix: the level.
   Map<String, Object?> get mixerDetails => const {};
 
   /// True while the screen has something on that a mix must wait for.
@@ -98,18 +98,35 @@ mixin MixerHost<T extends StatefulWidget> on State<T> {
     if (!mixerEnabled) return false;
     final look = mixerLook;
     final session = mixerView.session;
-    final analytics = mixerServices.analytics;
     onMixerPressed();
     final plan = session.planMix();
+    final source = look == MixerLook.free ? 'free' : 'ad';
+    void logMix(String result) => mixerServices.logEvent(
+      'mixer_used',
+      mode: mixerMode,
+      language: session.language,
+      parameters: {
+        ...mixerDetails,
+        'source': source,
+        'result': result,
+        'fill_pct': fillPercent(session.board),
+        'moves': session.moves,
+      },
+    );
     if (plan == null) {
-      analytics.log('mixer_useless', {'mode': mixerMode, ...mixerDetails});
+      logMix('no_effect');
       showNotice(context, 'Bu tahtada karıştırmak işe yaramıyor.');
       onMixerAbandoned();
       return false;
     }
     if (look != MixerLook.free) {
       setState(() => _mixerBusy = true);
-      final result = await mixerServices.ads.show(context, placement: 'mixer');
+      final result = await mixerServices.showRewardedAd(
+        context,
+        placement: 'mixer',
+        mode: mixerMode,
+        language: session.language,
+      );
       if (!mounted) return false;
       setState(() => _mixerBusy = false);
       if (result != AdResult.rewarded) {
@@ -117,20 +134,12 @@ mixin MixerHost<T extends StatefulWidget> on State<T> {
         onMixerAbandoned();
         return false;
       }
-      mixerServices.progress.countRewardedAd();
     }
     if (!mixerView.mix(plan)) {
       onMixerAbandoned();
       return false;
     }
-    analytics.log('mixer_used', {
-      'mode': mixerMode,
-      ...mixerDetails,
-      'number': session.mixesUsed,
-      'ad': look != MixerLook.free,
-      'openings': plan.openings,
-      'swap': plan.swap != null,
-    });
+    logMix(plan.swap != null ? 'tray_swap' : 'ok');
     onMixed();
     if (mounted) setState(() {});
     return true;

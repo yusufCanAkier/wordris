@@ -36,8 +36,10 @@ oyunda en çok 2 joker kullanılır; jokerler bölümlerden, bonuslardan, günl�
 hediyeden ve stoğu bitince ödüllü reklamdan kazanılır. 8., 14. ve 17.
 bölümler birer jokeri öğretir.
 
-İlerleme henüz kaydedilmiyor: sayfa yenilenince baştan başlar. İleri bir
-bölümü denemek için adresin sonuna parametre eklenir, örneğin
+İlerleme, yıldızlar, rekorlar, jokerler ve istatistikler cihazda (tarayıcıda)
+saklanır; ana ekrandan **İstatistikler** açılır, **İlerlemeyi sıfırla** baştan
+başlatır. İleri bir bölümü denemek için adresin sonuna parametre eklenir,
+örneğin
 `?mod=harita&ilerleme=23`, `?bolum=38` ya da `?bolum=20&joker=2`
 ([tam liste](docs/bolumler.md#bağlantıyla-doğrudan-açma)).
 
@@ -47,6 +49,7 @@ Kelime dili, ses ve titreşim ana ekrandan seçilir.
 | --- | --- |
 | [docs/bolumler.md](docs/bolumler.md) | Bölümler, hedefler, engeller, harita, bonus, sonsuz mod, bağlantılar. |
 | [docs/bolum-dengesi.md](docs/bolum-dengesi.md) | Bölüm sayılarının botla ölçümü. |
+| [docs/kayit-ve-olcum.md](docs/kayit-ve-olcum.md) | Cihazdaki kayıt, istatistikler, ölçüm olayları. |
 | [docs/prototip.md](docs/prototip.md) | İkinci deneme sürümü: oyun hissi ve harf dağıtımı. |
 | [docs/sozluk.md](docs/sozluk.md) | Kelime listelerinin kaynağı ve lisansı. |
 

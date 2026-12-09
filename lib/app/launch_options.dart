@@ -3,8 +3,8 @@ import 'package:wordris_core/wordris_core.dart';
 import 'game_mode.dart';
 
 /// Options read from the page address, so a link can open a given place
-/// directly. Progress is not kept between visits yet, so links are also the
-/// way to try a later level:
+/// directly or try a later level. What a link opens or fills in is kept in
+/// the save like anything else:
 ///
 /// `?mod=ana|sonsuz|bonus|harita` what to open,
 /// `&dil=tr|en` the word language,

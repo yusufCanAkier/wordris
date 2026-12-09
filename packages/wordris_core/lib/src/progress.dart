@@ -1,4 +1,5 @@
 import 'config.dart';
+import 'days.dart' as days;
 import 'modes/bonus_game.dart';
 
 /// The best result at one level.
@@ -117,7 +118,8 @@ abstract class ProgressStore {
   bool get freeContinueUsed;
   set freeContinueUsed(bool value);
 
-  /// Rewarded ads shown today.
+  /// Rewarded ads shown today. The count starts over on a new calendar
+  /// day; a clock set back does not start it over.
   int get rewardedAdsToday;
 
   void countRewardedAd();
@@ -139,8 +141,13 @@ int? bonusAfterLevel(int levelId) => levelId % GameConfig.bonusEvery == 0
 /// The level whose completion opens bonus round [number].
 int levelBeforeBonus(int number) => number * GameConfig.bonusEvery;
 
-/// Progress kept in memory: it lasts as long as the app is open.
+/// Progress kept in memory. [onChange] hears of every change, so that the
+/// app can save it; [toJson] and [MemoryProgressStore.fromJson] carry it
+/// across visits.
 class MemoryProgressStore implements ProgressStore {
+  MemoryProgressStore({int Function()? today}) : _today = today ?? days.today;
+
+  final int Function() _today;
   final Map<int, LevelRecord> _levels = {};
   final Map<int, int> _attempts = {};
   final Map<int, int> _losses = {};
@@ -148,9 +155,21 @@ class MemoryProgressStore implements ProgressStore {
   final Map<String, EndlessRecord> _endless = {};
   int _nextLevel = 1;
   int _rewardedAds = 0;
+  int? _adDay;
+  bool _freeContinueUsed = false;
+
+  void Function()? onChange;
+
+  void _changed() => onChange?.call();
 
   @override
-  bool freeContinueUsed = false;
+  bool get freeContinueUsed => _freeContinueUsed;
+
+  @override
+  set freeContinueUsed(bool value) {
+    _freeContinueUsed = value;
+    _changed();
+  }
 
   @override
   int get nextLevel => _nextLevel;
@@ -165,14 +184,24 @@ class MemoryProgressStore implements ProgressStore {
   @override
   LevelRecord? level(int id) => _levels[id];
 
+  /// Attempts started at level [id].
+  int attempts(int id) => _attempts[id] ?? 0;
+
   @override
   bool isLevelOpen(int id) => id >= 1 && id <= _nextLevel;
 
   @override
-  int startAttempt(int id) => _attempts[id] = (_attempts[id] ?? 0) + 1;
+  int startAttempt(int id) {
+    final attempt = _attempts[id] = (_attempts[id] ?? 0) + 1;
+    _changed();
+    return attempt;
+  }
 
   @override
-  void recordLoss(int id) => _losses[id] = (_losses[id] ?? 0) + 1;
+  void recordLoss(int id) {
+    _losses[id] = (_losses[id] ?? 0) + 1;
+    _changed();
+  }
 
   @override
   int consecutiveLosses(int id) => _losses[id] ?? 0;
@@ -203,6 +232,7 @@ class MemoryProgressStore implements ProgressStore {
 
     final opens = id + 1 > _nextLevel;
     if (opens) _nextLevel = id + 1;
+    _changed();
     return LevelOutcome(
       stars: stars,
       improved: firstTime || stars > before.stars,
@@ -223,8 +253,10 @@ class MemoryProgressStore implements ProgressStore {
   BonusRecord? bonus(int number) => _bonus[number];
 
   @override
-  void recordBonus(int number, BonusTier tier, int score) =>
-      _bonus.putIfAbsent(number, () => BonusRecord(tier, score));
+  void recordBonus(int number, BonusTier tier, int score) {
+    _bonus.putIfAbsent(number, () => BonusRecord(tier, score));
+    _changed();
+  }
 
   @override
   EndlessRecord? endlessBest(String languageCode) => _endless[languageCode];
@@ -234,22 +266,132 @@ class MemoryProgressStore implements ProgressStore {
     final best = _endless[languageCode];
     if (best != null && best.score >= result.score) return false;
     _endless[languageCode] = result;
+    _changed();
     return true;
   }
 
-  @override
-  int get rewardedAdsToday => _rewardedAds;
+  void _rollAdDay() {
+    final today = _today();
+    if (_adDay != null && today <= _adDay!) return;
+    _adDay = today;
+    if (_rewardedAds == 0) return;
+    _rewardedAds = 0;
+    _changed();
+  }
 
   @override
-  void countRewardedAd() => _rewardedAds++;
+  int get rewardedAdsToday {
+    _rollAdDay();
+    return _rewardedAds;
+  }
+
+  @override
+  void countRewardedAd() {
+    _rollAdDay();
+    _rewardedAds++;
+    _changed();
+  }
 
   @override
   bool get adsAllowed =>
       completedLevels >= GameConfig.adsAfterLevel &&
-      _rewardedAds < GameConfig.dailyRewardedAds;
+      rewardedAdsToday < GameConfig.dailyRewardedAds;
 
   @override
   void unlockThrough(int level) {
-    if (level > _nextLevel) _nextLevel = level;
+    if (level <= _nextLevel) return;
+    _nextLevel = level;
+    _changed();
+  }
+
+  // ---- Saving ------------------------------------------------------------
+
+  Map<String, Object?> toJson() => {
+    'nextLevel': _nextLevel,
+    'levels': {
+      for (final MapEntry(key: id, value: record) in _levels.entries)
+        '$id': {
+          'stars': record.stars,
+          'bestMoves': record.bestMoves,
+          'bestScore': record.bestScore,
+          'firstTry': record.firstTry,
+        },
+    },
+    'attempts': {
+      for (final MapEntry(key: id, value: count) in _attempts.entries)
+        '$id': count,
+    },
+    'losses': {
+      for (final MapEntry(key: id, value: count) in _losses.entries)
+        '$id': count,
+    },
+    'bonus': {
+      for (final MapEntry(key: number, value: record) in _bonus.entries)
+        '$number': {'tier': record.tier.index, 'score': record.score},
+    },
+    'endlessUnlocked': endlessUnlocked,
+    'endless': {
+      for (final MapEntry(key: language, value: record) in _endless.entries)
+        language: {
+          'score': record.score,
+          'stage': record.stage,
+          'words': record.words,
+        },
+    },
+    'freeContinueUsed': _freeContinueUsed,
+    'ads': {'day': _adDay, 'rewarded': _rewardedAds},
+  };
+
+  /// Reads what [toJson] wrote. Fields that are missing start from zero;
+  /// fields of the wrong type throw.
+  factory MemoryProgressStore.fromJson(
+    Map<String, Object?> json, {
+    int Function()? today,
+  }) {
+    final store = MemoryProgressStore(today: today);
+    Map<int, T> byNumber<T>(String field, T Function(Object? value) read) => {
+      for (final MapEntry(:key, :value)
+          in ((json[field] as Map?) ?? const {}).entries)
+        int.parse(key as String): read(value),
+    };
+
+    store._nextLevel = ((json['nextLevel'] as int?) ?? 1).clamp(1, 1 << 30);
+    store._levels.addAll(
+      byNumber('levels', (value) {
+        final record = value! as Map;
+        return LevelRecord(
+          stars: (record['stars'] as int).clamp(1, 3),
+          bestMoves: record['bestMoves'] as int,
+          bestScore: record['bestScore'] as int,
+          firstTry: (record['firstTry'] as bool?) ?? false,
+        );
+      }),
+    );
+    store._attempts.addAll(byNumber('attempts', (value) => value! as int));
+    store._losses.addAll(byNumber('losses', (value) => value! as int));
+    store._bonus.addAll(
+      byNumber('bonus', (value) {
+        final record = value! as Map;
+        return BonusRecord(
+          BonusTier.values[record['tier'] as int],
+          record['score'] as int,
+        );
+      }),
+    );
+    for (final MapEntry(:key, :value)
+        in ((json['endless'] as Map?) ?? const {}).entries) {
+      final record = value as Map;
+      store._endless[key as String] = EndlessRecord(
+        score: record['score'] as int,
+        stage: record['stage'] as int,
+        words: record['words'] as int,
+      );
+    }
+    store._freeContinueUsed = (json['freeContinueUsed'] as bool?) ?? false;
+    final ads = (json['ads'] as Map?) ?? const {};
+    store
+      .._adDay = ads['day'] as int?
+      .._rewardedAds = (ads['rewarded'] as int?) ?? 0;
+    return store;
   }
 }
