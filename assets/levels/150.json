@@ -33,22 +33,22 @@
       "minLen": 4
     }
   ],
-  "assist": 0.21,
+  "assist": 0.35,
   "minWordLen": 3,
   "guide": "none",
   "stars": {
     "tr": {
-      "three": 49,
-      "two": 89
+      "three": 72,
+      "two": 141
     },
     "en": {
       "three": 69,
-      "two": 128
+      "two": 124
     }
   },
   "layout": {
-    "tr": 3,
-    "en": 3
+    "tr": 4,
+    "en": 10
   },
   "template": "B-2"
 }

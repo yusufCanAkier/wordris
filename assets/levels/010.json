@@ -23,12 +23,12 @@
   "guide": "full",
   "stars": {
     "tr": {
-      "three": 27,
-      "two": 49
+      "three": 20,
+      "two": 40
     },
     "en": {
-      "three": 16,
-      "two": 28
+      "three": 19,
+      "two": 37
     }
   }
 }

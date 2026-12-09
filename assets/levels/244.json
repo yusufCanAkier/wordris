@@ -28,7 +28,7 @@
   "guide": "none",
   "stars": {
     "tr": {
-      "three": 34,
+      "three": 22,
       "two": 66
     },
     "en": {
@@ -37,7 +37,7 @@
     }
   },
   "layout": {
-    "en": 2
+    "tr": 1
   },
   "template": "N-engel-2"
 }

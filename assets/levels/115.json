@@ -13,21 +13,21 @@
       "points": 130
     }
   ],
-  "assist": 0.05,
+  "assist": 0.13,
   "minWordLen": 3,
   "guide": "none",
   "stars": {
     "tr": {
-      "three": 47,
-      "two": 60
+      "three": 55,
+      "two": 64
     },
     "en": {
-      "three": 50,
-      "two": 60
+      "three": 55,
+      "two": 67
     }
   },
   "layout": {
-    "en": 10
+    "tr": 1
   },
   "template": "Z-puan"
 }

@@ -19,15 +19,16 @@
   "stars": {
     "tr": {
       "three": 46,
-      "two": 52
+      "two": 53
     },
     "en": {
-      "three": 46,
-      "two": 54
+      "three": 43,
+      "two": 51
     }
   },
   "layout": {
-    "en": 6
+    "tr": 3,
+    "en": 5
   },
   "template": "Z-kelime"
 }

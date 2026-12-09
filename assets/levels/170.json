@@ -32,17 +32,17 @@
       "points": 130
     }
   ],
-  "assist": 0.1,
+  "assist": 0.0,
   "minWordLen": 3,
   "guide": "none",
   "stars": {
     "tr": {
-      "three": 60,
-      "two": 102
+      "three": 65,
+      "two": 128
     },
     "en": {
-      "three": 67,
-      "two": 119
+      "three": 68,
+      "two": 100
     }
   },
   "layout": {

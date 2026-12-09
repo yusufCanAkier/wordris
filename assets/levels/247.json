@@ -5,39 +5,29 @@
     "w": 6,
     "h": 8
   },
-  "prefillRows": 4,
-  "obstacles": [
-    {
-      "type": "lock",
-      "count": 7,
-      "pattern": "buried"
-    },
-    {
-      "type": "ice2",
-      "count": 2,
-      "pattern": "top"
-    }
-  ],
+  "prefillRows": 6,
+  "obstacles": [],
   "goals": [
     {
-      "type": "obstacles"
+      "type": "words",
+      "count": 16
     }
   ],
-  "assist": 0.21,
+  "assist": 0.12,
   "minWordLen": 3,
   "guide": "none",
   "stars": {
     "tr": {
-      "three": 45,
-      "two": 88
+      "three": 41,
+      "two": 47
     },
     "en": {
-      "three": 43,
-      "two": 81
+      "three": 38,
+      "two": 46
     }
   },
   "layout": {
-    "en": 2
+    "tr": 1
   },
-  "template": "N-engel-2"
+  "template": "N-kelime"
 }

@@ -19,15 +19,16 @@
   "guide": "none",
   "stars": {
     "tr": {
-      "three": 45,
-      "two": 62
+      "three": 49,
+      "two": 65
     },
     "en": {
-      "three": 45,
-      "two": 61
+      "three": 41,
+      "two": 57
     }
   },
   "layout": {
-    "tr": 1
+    "tr": 1,
+    "en": 2
   }
 }

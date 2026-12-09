@@ -19,16 +19,16 @@
   "guide": "none",
   "stars": {
     "tr": {
-      "three": 26,
-      "two": 40
+      "three": 36,
+      "two": 52
     },
     "en": {
-      "three": 31,
-      "two": 45
+      "three": 32,
+      "two": 44
     }
   },
   "layout": {
-    "tr": 1
+    "en": 1
   },
   "template": "N-uzun"
 }

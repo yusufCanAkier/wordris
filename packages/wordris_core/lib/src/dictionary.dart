@@ -96,6 +96,10 @@ class Dictionary {
   /// True when [letters] is the start of a longer word (`KED` for `KEDİ`).
   bool isWordStart(String letters) => _starts.contains(letters);
 
+  /// True when [letters] is the start of a longer word the player may
+  /// spell: one of either layer, hidden or not.
+  bool isAcceptedStart(String letters) => _acceptedStarts.contains(letters);
+
   /// True when [letters] is the end of a longer word (`EDİ` for `KEDİ`).
   bool isWordEnd(String letters) => _ends.contains(letters);
 
@@ -125,6 +129,14 @@ class Dictionary {
   late final Set<String> _starts = {
     for (final word in _shown)
       for (var end = 1; end < word.length; end++) word.substring(0, end),
+  };
+
+  // Only the mode where the player spells the words asks for this, and
+  // only once the play layer has nothing left on the board.
+  late final Set<String> _acceptedStarts = {
+    for (final layer in [_words, _wide])
+      for (final word in layer)
+        for (var end = 1; end < word.length; end++) word.substring(0, end),
   };
 
   late final Set<String> _ends = {

@@ -42,9 +42,11 @@ birden sorar. Bölümler ve sonsuz mod yalnızca oyun listesini yükler
 (`DictionaryRepository.load`); geniş liste bonus turu açılırken yüklenir
 (`loadWide`).
 
-Bilinen sınır: bonus turunda "tahtada kelime kalmadı" denetimi ve ipucu oyun
-katmanına bakar. Tahtada yalnızca geniş katmandan bir kelime kalmışsa oyun
-karıştırmayı önerir; oyuncu o kelimeyi yine de kurabilir.
+Bonus turunda "tahtada kelime kalmadı" denetimi iki katmana birden bakar
+(gizli kelimeler dahil): oyuncunun kurabileceği bir kelime varken tur bitmez
+ve karıştırma önerilmez. Oyun bu kelimenin ne olduğunu göstermez. Karışımın
+seçtiği düzen ve bonus tahtasının "yeterince kelime var mı" denetimi ise oyun
+katmanına göredir.
 
 ## Kaba ve sakıncalı kelimeler
 

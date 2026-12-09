@@ -35,8 +35,73 @@ dart run tool/levels/generate.dart                  # 61-300 arası bölümleri 
 dart run tool/sim/mixer_stats.dart                  # Mixer'in etkisi (zor ve boss bölümler)
 ```
 
-Kelime listesi, harf dağıtımı ya da bir kural değişirse `tune.dart`, sonra
-`sim.dart --write` yeniden çalıştırılır ve bu belge güncellenir.
+## Kural: kelime listesi her değiştiğinde bölümler yeniden ayarlanır
+
+Bir bölümün zorluğu sayılarından çok başlangıç tahtasından gelir, tahta da
+kelime listesinden türetilir. Aynı sayılarla yalnızca tahtası farklı olan bir
+zor bölüm %38 ile %97 arasında her oranı verebiliyor (25. bölüm, Türkçe, 24
+tahta). Bu yüzden bir dilin oyun listesine (`assets/dict/<dil>.txt`) dokunan
+her değişiklik (yeni kaynak, yeni süzgeç, tek bir kelime bile) o dildeki
+bölümlerin geçme oranlarını oynatır; ölçülmeden yayına çıkmaz. Aynı kural harf
+dağıtımı, puanlama ya da bir oyun kuralı değiştiğinde de geçerlidir. Yeni bir
+dil eklenince de aynı adımlar o dil için uygulanır.
+
+Yalnızca geniş liste (`<dil>.wide.txt`) ya da gizli kelime işaretleri
+değişiyorsa bölümler etkilenmez: bölümlerde yalnızca oyun katmanı patlar.
+Gizli bir kelime oyun katmanına girer ya da çıkarsa harf dağıtımı değişir ve
+kural geçerlidir.
+
+Sıra (depo kökünden; toplam süre dört çekirdekte yaklaşık 50 dakika):
+
+```sh
+# 1. Listeleri üret, ders senaryolarını yeni listeyle yeniden çiz.
+dart run tool/dict/build_dict.dart
+dart run tool/levels/mixer_script.dart       # 4. bölüm
+dart run tool/levels/wild_script.dart        # 17. bölüm
+flutter test test/levels_test.dart           # 1, 2, 6, 17. bölümlerin yönlendirmeli hamleleri
+
+# 2. Önce ölç: kayma var mı?
+dart run tool/sim/sim.dart --levels 1-60
+
+# 3. İlk 60 bölümü tasarımdaki oranlara getir. Önce sayıları belirleyen dil
+#    (Türkçe), sonra her bir diğer dil için yalnızca tahta seçimi.
+dart run tool/sim/tune.dart --write
+dart run tool/sim/tune.dart --lang en --write
+
+# 4. 61-300 arası bölümleri yeniden üret (yaklaşık 30 dakika).
+dart run tool/levels/generate.dart
+
+# 5. Yıldız eşiklerini yaz, bonus eşiklerini ölç.
+dart run tool/sim/sim.dart --write --report build/denge.md
+dart run tool/sim/sim.dart --bonus
+
+# 6. Denetle.
+flutter test
+(cd packages/wordris_core && dart test)
+```
+
+Adımların açıklaması:
+
+- **1.** `test/levels_test.dart` ders senaryolarını denetler: yönlendirilen
+  hamle yalnızca söylenen kelimeyi patlatmalı. Yeni listede aynı hamle ikinci
+  bir kelime de yapıyorsa (Türkçe'de `KU.AT` üzerine Ş, KUŞA'yı da yapıyordu)
+  `assets/levels/scripts.<dil>.json` içindeki tahta elle değiştirilir.
+- **3.** `tune.dart` her bölüm için "HEDEF DIŞI" (`OFF TARGET`) yazdıysa o
+  bölüm elle ele alınır: `dart run tool/sim/try.dart <bölüm> assist=… goal=…`
+  ile sayılar, bölüm dosyasındaki `layout` ile başka bir tahta denenir. Ders
+  bölümlerinin (senaryolu olanların) tahtası değiştirilmez.
+- **5.** Bonus eşikleri kuralına göre `GameConfig.bonusThresholds` içine elle
+  yazılır (bronz = rastgele seçen botun medyanının 0,65 katı, gümüş = 1,2 katı,
+  altın = en uzunu seçen botun medyanının 0,8 katı; ücretsiz karışımlı satır).
+- **Sonra** bu belge (özet, bölüm tablosu, 61–300 özeti), `docs/bolumler.md`
+  içindeki bonus eşikleri ve tasarım belgesindeki 60 bölüm tablosu güncellenir.
+  Mixer ve joker ölçümleri (`tool/sim/mixer_stats.dart`) zor ve boss
+  bölümlerine bağlıdır; onlar da yeniden koşulmalıdır.
+
+Bölüm sayıları iki dilde ortaktır ve Türkçe'ye göre belirlenir; diğer diller
+yalnızca kendi tahtasını seçer. Bu yüzden Türkçe listedeki bir değişiklik
+bütün dilleri, başka bir dildeki değişiklik yalnızca o dili etkiler (o dil
+için 3. adımın ikinci satırı, 4 ve 5. adımlar).
 
 ## Özet (8 Aralık 2026)
 
@@ -68,9 +133,9 @@ geri getirdi.
 
 Kelime listeleri katmanlara ayrıldı, Türkçe'ye çekimli biçimler eklendi ve
 kaba kelimeler harf dağıtımından çıkarıldı ([sozluk.md](sozluk.md)). **Bölüm
-sayıları ve yıldız eşikleri değiştirilmedi**; bu belgedeki diğer tablolar eski
-listelerle yapılan ölçümdür. Aşağıdaki ölçüm aynı bölüm dosyalarının yeni
-listelerle sonucudur (gündelik bot, 200 oyun, `sim.dart --levels 1-60`).
+sayıları değiştirilmeden** önce yapılan ölçüm aşağıdadır; yeniden ayarın
+sonucu bu başlığın sonundadır. Bu belgedeki diğer tablolar eski listelerle
+yapılan ölçümdür. Ölçüm aynı bölüm dosyalarının yeni listelerle sonucudur (gündelik bot, 200 oyun, `sim.dart --levels 1-60`).
 1, 4 ve 17. bölümlerin senaryo tahtaları yeni listeye göre yeniden çizildi;
 1. bölümün Türkçe tahtası `KU.AT` yerine `KU.EL` oldu (Ş artık KUŞA'yı da
 tamamlıyordu).
@@ -142,9 +207,34 @@ katmanındaki kelimeleri bulur):
 | Türkçe | 98 → 97 | 200 → 236 | 65 / 115 / 190 | 65 / 120 / 160 |
 | İngilizce | 88 → 93 | 220 → 224 | 60 / 110 / 180 | 55 / 105 / 175 |
 
-Yapılacak iş (bu değişiklikte yapılmadı): `tune.dart --write`,
-`generate.dart`, `sim.dart --write`, bonus eşikleri
-(`GameConfig.bonusThresholds`) ve bu belgedeki tabloların yenilenmesi.
+### Yeniden ayar (9 Aralık 2026)
+
+Yukarıdaki kayma aynı gün giderildi: `tune.dart --write` (Türkçe, sonra
+`--lang en`), `generate.dart`, `sim.dart --write` ve bonus eşikleri. 25.
+bölümün iki dilde, 55. bölümün İngilizce tahtası elle seçildi (`try.dart`
+ile 24–40 tahta denenerek). İlk 60 bölüm, gündelik bot:
+
+| | Hedef (tasarım) | Türkçe | İngilizce |
+| --- | --- | --- | --- |
+| Ortalama | — | %90,9 | %90,8 |
+| Zor bölümler (6) | %71,7 | %71,8 | %74,7 |
+| Boss bölümleri (5) | %58,4 | %60,2 | %57,8 |
+| Normal bölümler (35) | — | %95,0 | %94,6 |
+
+Hedefin 4 puandan fazla dışında kalan zor ve boss bölümleri: İngilizce 20
+(%68, hedef %72), 55 (%60, hedef %52). Normal bölümlerin bazıları hedefin
+üstünde (16, 24, 34: %100); normal bölümlerde tasarımın alt sınırı aşılmadıkça
+ayar yapılmaz. 49. bölümde ayar aracının önerdiği dördüncü buz tahtaya
+sığmadığı için sayı 3'te bırakıldı, harf yardımı 0,20 → 0,10 (Türkçe %76,
+İngilizce %92; hedef %78).
+
+61–300: 240 bölümün 16'sı en az bir dilde türünün aralığı dışında
+(65, 82, 83, 90, 105, 150, 200, 210, 220, 250, 255, 263, 275, 278, 295, 300).
+En büyük sapma 300. bölüm İngilizce (%17; Türkçe %48); 200 ve 295 İngilizce
+(%44, %47) fazla zor.
+
+Bonus eşikleri (ücretsiz karışımla, kurala göre): Türkçe 65 / 120 / 160 →
+65 / 115 / 190, İngilizce 55 / 105 / 175 → 60 / 110 / 180.
 
 ## İlk 60 bölüm
 

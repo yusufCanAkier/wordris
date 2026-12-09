@@ -23,12 +23,9 @@
       "two": 50
     },
     "en": {
-      "three": 33,
-      "two": 46
+      "three": 25,
+      "two": 36
     }
-  },
-  "layout": {
-    "en": 1
   },
   "template": "N-uzun"
 }

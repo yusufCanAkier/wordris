@@ -18,16 +18,13 @@
   "guide": "none",
   "stars": {
     "tr": {
-      "three": 51,
-      "two": 60
+      "three": 50,
+      "two": 58
     },
     "en": {
       "three": 46,
-      "two": 56
+      "two": 55
     }
-  },
-  "layout": {
-    "en": 1
   },
   "template": "N-dört"
 }

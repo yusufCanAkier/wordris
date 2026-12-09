@@ -149,12 +149,17 @@ boyutunda açılıp denenmeli.
   değiştirilmez. Bir bölümün sayıları iki dilde ortaktır; dile özgü olan
   yalnızca yıldız eşikleri (`stars`) ve başlangıç tahtası seçimidir
   (`layout`).
-- Kelime listesi, harf dağıtımı ya da bir oyun kuralı değişirse sırayla:
-  `dart run tool/sim/tune.dart --write` (ilk 60 bölümü tasarımdaki geçme
-  oranına getirir), `dart run tool/levels/generate.dart` (61–300; yaklaşık
-  25 dakika), `dart run tool/sim/sim.dart --write` (yıldız eşikleri), sonra
-  `docs/bolum-dengesi.md` güncellenir. `dart run tool/sim/sim.dart --bonus`
-  bonus kademe eşiklerini verir (`GameConfig.bonusThresholds`).
+- Kelime listesi (oyun katmanı), harf dağıtımı ya da bir oyun kuralı her
+  değiştiğinde bölümler yeniden ayarlanır; ölçülmeden birleştirilmez. Sıra:
+  `dart run tool/sim/tune.dart --write` (ilk 60 bölümü Türkçe'de tasarımdaki
+  geçme oranına getirir), `dart run tool/sim/tune.dart --lang en --write`
+  (İngilizce tahtaları seçer), `dart run tool/levels/generate.dart` (61–300;
+  yaklaşık 30 dakika), `dart run tool/sim/sim.dart --write` (yıldız
+  eşikleri), `dart run tool/sim/sim.dart --bonus` (bonus kademe eşikleri;
+  `GameConfig.bonusThresholds` içine elle yazılır), sonra
+  `docs/bolum-dengesi.md` güncellenir. Ayrıntılı sıra ve gerekçe o belgede,
+  "Kural: kelime listesi her değiştiğinde bölümler yeniden ayarlanır"
+  başlığındadır.
 - 4. bölümün senaryosu (`scripts.<dil>.json` içindeki `mixer`: sıkışmış tahta
   `layout`, karışımın sonucu `mixed`, tepsi `tray`) elle yazılmaz;
   `dart run tool/levels/mixer_script.dart` çizer ve dosyaya yazar (`--dry`
@@ -206,9 +211,9 @@ Her dilin iki listesi vardır (ayrıntı: `docs/sozluk.md`):
   üretilir ve yalnızca sıklık listesinde geçenler alınır; yeni bir ek
   eklenince `docs/sozluk.md` içindeki tablo da güncellenir.
 
-Kelime listesi değişince 1, 4 ve 17. bölümlerin senaryoları
+Oyun katmanı değişince 1, 4 ve 17. bölümlerin senaryoları
 (`test/levels_test.dart` denetler) ve bölüm dengesi etkilenir; yukarıdaki
-"Bölüm verisi ve denge" adımları uygulanır.
+"Bölüm verisi ve denge" adımları aynı PR'da uygulanır.
 
 ## Depo ve yayın
 

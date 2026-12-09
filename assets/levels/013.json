@@ -19,12 +19,12 @@
   "guide": "idle",
   "stars": {
     "tr": {
-      "three": 8,
-      "two": 14
+      "three": 3,
+      "two": 8
     },
     "en": {
-      "three": 5,
-      "two": 9
+      "three": 10,
+      "two": 19
     }
   },
   "script": "longGoal"

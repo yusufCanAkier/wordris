@@ -178,7 +178,7 @@ sürdür** önerilir (ücretsiz hak varsa ücretsiz, yoksa reklamla); istemezsen
 düzeni seçer. Toplanan
 puana göre bronz, gümüş ya da altın kademe kazanılır; kademe bir joker
 kazandırır (bronz: ipucu, gümüş: silgi, altın: joker harf). Kademe eşikleri
-Türkçe'de 650 / 1200 / 1600, İngilizce'de 550 / 1050 / 1750 puandır (ekranda
+Türkçe'de 650 / 1150 / 1900, İngilizce'de 600 / 1100 / 1800 puandır (ekranda
 görünen puan). Bonus tahtasında kaybetmek olmadığı için kırmızı "tehlike"
 çerçevesi çıkmaz.
 

@@ -18,21 +18,20 @@
       "type": "obstacles"
     }
   ],
-  "assist": 0.2,
+  "assist": 0.1,
   "minWordLen": 3,
   "guide": "none",
   "stars": {
     "tr": {
-      "three": 36,
-      "two": 98
+      "three": 48,
+      "two": 84
     },
     "en": {
-      "three": 54,
-      "two": 95
+      "three": 42,
+      "two": 76
     }
   },
   "layout": {
-    "tr": 3,
-    "en": 1
+    "en": 3
   }
 }

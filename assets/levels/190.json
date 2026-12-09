@@ -38,16 +38,17 @@
   "guide": "none",
   "stars": {
     "tr": {
-      "three": 61,
-      "two": 113
+      "three": 70,
+      "two": 131
     },
     "en": {
-      "three": 75,
-      "two": 117
+      "three": 70,
+      "two": 129
     }
   },
   "layout": {
-    "en": 3
+    "tr": 3,
+    "en": 7
   },
   "template": "B-2"
 }

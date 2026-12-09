@@ -77,8 +77,8 @@ abstract final class GameConfig {
   /// times that of one who always picks the longest; both take the free
   /// mix when the words run out (tool/sim, --bonus).
   static const bonusThresholds = {
-    'tr': [65, 120, 160],
-    'en': [55, 105, 175],
+    'tr': [65, 115, 190],
+    'en': [60, 110, 180],
   };
 
   // ---- Endless mode ------------------------------------------------------

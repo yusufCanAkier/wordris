@@ -18,16 +18,13 @@
   "guide": "none",
   "stars": {
     "tr": {
-      "three": 37,
-      "two": 43
+      "three": 35,
+      "two": 44
     },
     "en": {
-      "three": 28,
-      "two": 35
+      "three": 34,
+      "two": 42
     }
-  },
-  "layout": {
-    "en": 4
   },
   "template": "N-kelime"
 }

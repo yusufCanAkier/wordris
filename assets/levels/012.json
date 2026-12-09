@@ -23,12 +23,12 @@
   "guide": "idle",
   "stars": {
     "tr": {
-      "three": 3,
-      "two": 8
+      "three": 12,
+      "two": 32
     },
     "en": {
-      "three": 3,
-      "two": 6
+      "three": 10,
+      "two": 20
     }
   },
   "script": "ice"

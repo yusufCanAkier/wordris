@@ -28,21 +28,20 @@
       "minLen": 4
     }
   ],
-  "assist": 0.15,
+  "assist": 0.2,
   "minWordLen": 3,
   "guide": "none",
   "stars": {
     "tr": {
-      "three": 62,
-      "two": 106
+      "three": 69,
+      "two": 120
     },
     "en": {
-      "three": 58,
-      "two": 101
+      "three": 63,
+      "two": 121
     }
   },
   "layout": {
-    "tr": 1,
-    "en": 7
+    "en": 1
   }
 }

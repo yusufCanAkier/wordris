@@ -20,14 +20,15 @@
   "stars": {
     "tr": {
       "three": 40,
-      "two": 59
+      "two": 57
     },
     "en": {
-      "three": 36,
-      "two": 50
+      "three": 33,
+      "two": 45
     }
   },
   "layout": {
+    "tr": 2,
     "en": 1
   },
   "template": "N-uzun"

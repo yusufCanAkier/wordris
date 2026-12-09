@@ -28,17 +28,17 @@
   "guide": "none",
   "stars": {
     "tr": {
-      "three": 40,
-      "two": 80
+      "three": 36,
+      "two": 73
     },
     "en": {
-      "three": 39,
-      "two": 68
+      "three": 51,
+      "two": 89
     }
   },
   "layout": {
-    "tr": 1,
-    "en": 9
+    "tr": 3,
+    "en": 6
   },
   "template": "N-engel-1"
 }

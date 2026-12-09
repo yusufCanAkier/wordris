@@ -114,6 +114,44 @@ void main() {
       expect(spell('EVLERİ').submit().first, isA<WordRejected>());
     });
 
+    test('a round goes on while a wide or a hidden word is left to spell', () {
+      final dictionary = Dictionary.normalized(
+        ['kedi', 'bok'],
+        Language.turkish,
+        wide: ['evlere'],
+        hidden: ['bok'],
+      );
+      for (final (left, word) in [('EVLERE', 'EVLERE'), ('BOKZ..', 'BOK')]) {
+        final game = BonusGame.fromRows(
+          rows: ['KEDİ..', left],
+          language: Language.turkish,
+          dictionary: dictionary,
+        );
+        final top = game.board.height - 2;
+        for (var col = 0; col < 4; col++) {
+          game.tap(Cell(col, top));
+        }
+        final events = game.submit();
+        expect(events.whereType<WordsRanOut>(), isEmpty, reason: left);
+        expect(game.isOver, isFalse, reason: left);
+        expect(game.outOfWords, isFalse, reason: left);
+        expect(game.canSpellWord, isTrue, reason: left);
+        // Nothing the game may show is left.
+        expect(game.paths.hasWord(game.board), isFalse, reason: left);
+
+        // Once it is spelled nothing is left, and then the round does end.
+        for (var col = 0; col < word.length; col++) {
+          game.tap(Cell(col, game.board.height - 1));
+        }
+        final last = game.submit();
+        expect(
+          (last.last as GameEnded).reason,
+          GameOverReason.noWordsLeft,
+          reason: left,
+        );
+      }
+    });
+
     test('a hidden word is counted in the records but never kept', () {
       final stats = PlayerStats();
       final dictionary = layered();

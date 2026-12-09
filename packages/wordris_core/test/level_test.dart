@@ -1188,16 +1188,16 @@ void main() {
       expect(BonusGame.tierFor(0, 'tr'), BonusTier.none);
       expect(BonusGame.tierFor(64, 'tr'), BonusTier.none);
       expect(BonusGame.tierFor(65, 'tr'), BonusTier.bronze);
-      expect(BonusGame.tierFor(119, 'tr'), BonusTier.bronze);
-      expect(BonusGame.tierFor(120, 'tr'), BonusTier.silver);
-      expect(BonusGame.tierFor(159, 'tr'), BonusTier.silver);
-      expect(BonusGame.tierFor(160, 'tr'), BonusTier.gold);
-      expect(BonusGame.tierFor(104, 'en'), BonusTier.bronze);
-      expect(BonusGame.tierFor(105, 'en'), BonusTier.silver);
-      expect(BonusGame.tierFor(174, 'en'), BonusTier.silver);
-      expect(BonusGame.tierFor(175, 'en'), BonusTier.gold);
+      expect(BonusGame.tierFor(114, 'tr'), BonusTier.bronze);
+      expect(BonusGame.tierFor(115, 'tr'), BonusTier.silver);
+      expect(BonusGame.tierFor(189, 'tr'), BonusTier.silver);
+      expect(BonusGame.tierFor(190, 'tr'), BonusTier.gold);
+      expect(BonusGame.tierFor(109, 'en'), BonusTier.bronze);
+      expect(BonusGame.tierFor(110, 'en'), BonusTier.silver);
+      expect(BonusGame.tierFor(179, 'en'), BonusTier.silver);
+      expect(BonusGame.tierFor(180, 'en'), BonusTier.gold);
       expect(round(1).tier, BonusTier.none);
-      expect(round(1, turkish).thresholds, [65, 120, 160]);
+      expect(round(1, turkish).thresholds, [65, 115, 190]);
     });
   });
 

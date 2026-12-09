@@ -18,16 +18,17 @@
   "guide": "none",
   "stars": {
     "tr": {
-      "three": 51,
-      "two": 60
+      "three": 56,
+      "two": 65
     },
     "en": {
-      "three": 54,
-      "two": 67
+      "three": 51,
+      "two": 62
     }
   },
   "layout": {
-    "en": 4
+    "tr": 1,
+    "en": 1
   },
   "template": "N-puan"
 }

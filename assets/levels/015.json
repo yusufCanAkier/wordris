@@ -10,24 +10,24 @@
   "goals": [
     {
       "type": "longWords",
-      "count": 4,
+      "count": 5,
       "minLen": 4
     }
   ],
-  "assist": 0.25,
+  "assist": 0.15,
   "minWordLen": 3,
   "guide": "idle",
   "stars": {
     "tr": {
-      "three": 30,
-      "two": 45
+      "three": 37,
+      "two": 55
     },
     "en": {
-      "three": 32,
-      "two": 47
+      "three": 30,
+      "two": 43
     }
   },
   "layout": {
-    "en": 14
+    "tr": 3
   }
 }

@@ -37,16 +37,16 @@
   "guide": "none",
   "stars": {
     "tr": {
-      "three": 72,
-      "two": 109
+      "three": 69,
+      "two": 138
     },
     "en": {
-      "three": 62,
-      "two": 124
+      "three": 34,
+      "two": 86
     }
   },
   "layout": {
-    "tr": 3,
-    "en": 15
+    "tr": 4,
+    "en": 8
   }
 }

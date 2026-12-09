@@ -23,21 +23,21 @@
       "type": "obstacles"
     }
   ],
-  "assist": 0.3,
+  "assist": 0.0,
   "minWordLen": 3,
   "guide": "none",
   "stars": {
     "tr": {
-      "three": 47,
-      "two": 111
+      "three": 25,
+      "two": 52
     },
     "en": {
-      "three": 21,
-      "two": 42
+      "three": 34,
+      "two": 69
     }
   },
   "layout": {
-    "en": 2
+    "tr": 1
   },
   "template": "N-engel-2"
 }

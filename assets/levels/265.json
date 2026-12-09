@@ -18,16 +18,17 @@
   "guide": "none",
   "stars": {
     "tr": {
-      "three": 46,
-      "two": 55
+      "three": 49,
+      "two": 57
     },
     "en": {
-      "three": 49,
-      "two": 56
+      "three": 45,
+      "two": 53
     }
   },
   "layout": {
-    "en": 5
+    "tr": 1,
+    "en": 4
   },
   "template": "Z-kelime"
 }
