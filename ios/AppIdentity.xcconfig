@@ -1,0 +1,19 @@
+// The one place where the iOS app's identity is set. Every target and build
+// configuration reads these three values; nothing else in the project names
+// the bundle identifier, the team or the display name.
+//
+// How to change them: docs/ios.md.
+
+// PLACEHOLDER. The bundle identifier registered in the company's Apple
+// Developer account goes here. codemagic.yaml refuses to build while this
+// still starts with "com.example.".
+WORDRIS_BUNDLE_ID = com.example.wordris
+
+// PLACEHOLDER. The 10-character Apple Developer Team ID. The cloud build
+// takes the team from the signing files, so this is only needed for building
+// on a Mac with automatic signing.
+WORDRIS_TEAM_ID =
+
+// The name under the icon on the home screen; the code name until the store
+// name is chosen.
+WORDRIS_DISPLAY_NAME = wordris

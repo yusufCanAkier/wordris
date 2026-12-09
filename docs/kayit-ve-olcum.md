@@ -5,9 +5,18 @@ Oyuncunun ilerlemesi cihazda tutulur; hesap, giriş ya da sunucu yoktur.
 
 ## Kayıt
 
-Kayıt tek bir JSON belgesidir. Tarayıcıda `localStorage` içinde
-`wordris.save.v1` anahtarında durur; bir önceki başarılı yazım
-`wordris.save.v1.bak` anahtarındadır.
+Kayıt tek bir JSON belgesidir; `wordris.save.v1` anahtarında durur, bir
+önceki başarılı yazım `wordris.save.v1.bak` anahtarındadır.
+
+| Platform | Nerede | Ne zaman silinir |
+| --- | --- | --- |
+| Tarayıcı | `localStorage` | Tarayıcı verileri silinince; başka tarayıcıda görünmez |
+| iOS | Uygulama tercihleri (`UserDefaults`, `shared_preferences` paketi) | Uygulama kaldırılınca |
+
+iOS'ta kayıt uygulama açılırken bir kez okunur, sonra bellekten çalışılır;
+her yazım hemen belleğe, arkasından sırayla cihaza gider. Cihaz okunamazsa
+oyun o açılışta boş kayıtla ve yalnızca bellekte sürer, cihazdaki kayda
+dokunulmaz; sonraki açılışta eski kayıt yeniden okunur.
 
 | Grup | İçerik |
 | --- | --- |
@@ -28,8 +37,8 @@ Kurallar:
   kez daha yazılır.
 - Okunamayan kayıt (bozuk JSON, yanlış türde alan, sürümü olmayan belge)
   yedekten okunur; yedek de okunamazsa oyun sıfırdan başlar. Oyun hiçbir
-  durumda kayıt yüzünden durmaz; tarayıcı yazmayı reddederse (gizli pencere,
-  dolu depo) oyun o ziyaret boyunca bellekte sürer.
+  durumda kayıt yüzünden durmaz; tarayıcı ya da cihaz yazmayı reddederse
+  (gizli pencere, dolu depo) oyun o ziyaret boyunca bellekte sürer.
 - Alan eklemek sürümü artırmaz: eksik alan sıfır okunur. Bir alanın anlamı
   değişirse sürüm artar ve `SaveGame.migrations` içine bir geçiş adımı
   yazılır. Daha yeni ya da tanınmayan bir sürümün kaydı sıfırdan başlatır.
@@ -42,7 +51,8 @@ Kurallar:
 
 Kod: `packages/wordris_core/lib/src/save.dart` (`SaveGame`, `SaveVault`,
 `PlayerStats`), `MemoryProgressStore.toJson`, `JokerInventory.toJson`;
-uygulamada `AppServices`.
+uygulamada `AppServices` ve `KeyValueStore`
+(`lib/app/feedback/key_value_store*.dart`).
 
 ## Günlük seri
 

@@ -1,0 +1,150 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+
+/// The iOS project cannot be built where these tests run. They keep the
+/// promises the cloud build relies on from being broken unnoticed.
+void main() {
+  String read(String path) => File(path).readAsStringSync();
+
+  Iterable<String> setting(String project, String name) => RegExp(
+    '^\\s*$name = (.*);\$',
+    multiLine: true,
+  ).allMatches(project).map((match) => match.group(1)!);
+
+  group('the identity of the iOS app', () {
+    test('is set in ios/AppIdentity.xcconfig', () {
+      final identity = read('ios/AppIdentity.xcconfig');
+
+      for (final name in [
+        'WORDRIS_BUNDLE_ID',
+        'WORDRIS_TEAM_ID',
+        'WORDRIS_DISPLAY_NAME',
+      ]) {
+        expect(
+          RegExp('^$name *=', multiLine: true).allMatches(identity),
+          hasLength(1),
+          reason: name,
+        );
+      }
+    });
+
+    test('is read by every build configuration', () {
+      for (final config in ['Debug', 'Release']) {
+        expect(
+          read('ios/Flutter/$config.xcconfig'),
+          contains('#include "../AppIdentity.xcconfig"'),
+        );
+      }
+    });
+
+    test('is not repeated in the Xcode project', () {
+      final project = read('ios/Runner.xcodeproj/project.pbxproj');
+
+      expect(setting(project, 'PRODUCT_BUNDLE_IDENTIFIER').toSet(), {
+        r'"$(WORDRIS_BUNDLE_ID)"',
+        r'"$(WORDRIS_BUNDLE_ID).RunnerTests"',
+      });
+      expect(setting(project, 'DEVELOPMENT_TEAM').toSet(), {
+        r'"$(WORDRIS_TEAM_ID)"',
+      });
+      expect(
+        read('ios/Runner/Info.plist'),
+        contains(r'<string>$(WORDRIS_DISPLAY_NAME)</string>'),
+      );
+    });
+  });
+
+  group('the iOS app', () {
+    test('is for the iPhone, held upright', () {
+      final project = read('ios/Runner.xcodeproj/project.pbxproj');
+      final info = read('ios/Runner/Info.plist');
+
+      expect(setting(project, 'TARGETED_DEVICE_FAMILY').toSet(), {'1'});
+      expect(
+        RegExp(r'UIInterfaceOrientation\w+').allMatches(info).map((match) {
+          return match.group(0);
+        }),
+        ['UIInterfaceOrientationPortrait'],
+      );
+    });
+
+    test('says it uses no encryption of its own', () {
+      expect(
+        read('ios/Runner/Info.plist'),
+        matches(
+          RegExp(r'<key>ITSAppUsesNonExemptEncryption</key>\s*<false\s*/>'),
+        ),
+      );
+    });
+
+    test('ships its privacy manifest', () {
+      final project = read('ios/Runner.xcodeproj/project.pbxproj');
+      final manifest = read('ios/Runner/PrivacyInfo.xcprivacy');
+
+      expect(project, contains('PrivacyInfo.xcprivacy in Resources */,'));
+      expect(
+        manifest,
+        matches(RegExp(r'<key>NSPrivacyTracking</key>\s*<false\s*/>')),
+      );
+      // The save and the settings are kept in the app's preferences.
+      expect(manifest, contains('NSPrivacyAccessedAPICategoryUserDefaults'));
+    });
+
+    test('has one opaque 1024 px icon', () {
+      final icons = Directory('ios/Runner/Assets.xcassets/AppIcon.appiconset')
+          .listSync()
+          .map((file) => file.uri.pathSegments.last)
+          .toSet();
+      expect(icons, {'AppIcon-1024.png', 'Contents.json'});
+
+      // PNG header: width and height at bytes 16-23, colour type at byte 25.
+      final png = File(
+        'ios/Runner/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png',
+      ).readAsBytesSync();
+      int at(int offset) => (png[offset + 2] << 8) | png[offset + 3];
+      expect([at(16), at(20)], [1024, 1024]);
+      expect(png[25], 2, reason: 'App Store icons may not have transparency');
+    });
+  });
+
+  group('the cloud build', () {
+    final workflow = read('codemagic.yaml');
+
+    test('uses the Flutter version of the repository', () {
+      final version = read('.flutter-version').trim();
+
+      expect(
+        RegExp(
+          r'^\s*flutter: (\S+)$',
+          multiLine: true,
+        ).allMatches(workflow).map((match) => match.group(1)),
+        [version],
+      );
+    });
+
+    test('runs on the machine the free minutes are for', () {
+      expect(
+        RegExp(
+          r'^\s*instance_type: (\S+)$',
+          multiLine: true,
+        ).allMatches(workflow).map((match) => match.group(1)),
+        ['mac_mini_m2'],
+      );
+    });
+
+    test('does not start on every push', () {
+      final events = RegExp(
+        r'^\s*events:\n((?:\s*- \w+\n)+)',
+        multiLine: true,
+      ).firstMatch(workflow)!.group(1)!;
+
+      expect(events.trim(), '- tag');
+    });
+
+    test('takes the bundle identifier from ios/AppIdentity.xcconfig', () {
+      expect(workflow, contains('ios/AppIdentity.xcconfig'));
+      expect(workflow, isNot(contains('com.example.wordris')));
+    });
+  });
+}

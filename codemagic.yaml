@@ -1,0 +1,115 @@
+# iOS build and TestFlight upload on Codemagic. Setup and the values this
+# file expects in the Codemagic UI: docs/ios.md.
+#
+# The build runs on the free monthly minutes of a personal Codemagic account,
+# which only apply to `mac_mini_m2`. Do not change the instance type, and keep
+# the triggers narrow: every started build spends minutes.
+
+workflows:
+  ios-testflight:
+    name: iOS · TestFlight
+    instance_type: mac_mini_m2
+    max_build_duration: 30
+
+    # The name the App Store Connect API key was saved under in Codemagic
+    # (Integrations > Developer Portal). It provides APP_STORE_CONNECT_ISSUER_ID,
+    # APP_STORE_CONNECT_KEY_IDENTIFIER and APP_STORE_CONNECT_PRIVATE_KEY.
+    integrations:
+      app_store_connect: wordris
+
+    environment:
+      # Must equal .flutter-version; test/ios_project_test.dart checks it.
+      flutter: 3.50.2
+      xcode: latest
+      groups:
+        # Holds CERTIFICATE_PRIVATE_KEY, the private key of the distribution
+        # certificate.
+        - wordris_ios
+
+    # Builds start from the Codemagic UI, or when a tag named ios-* is pushed.
+    # Merges to main do not start a build.
+    triggering:
+      events:
+        - tag
+      tag_patterns:
+        - pattern: "ios-*"
+          include: true
+
+    scripts:
+      - name: Kimlik denetimi
+        script: |
+          set -e
+          BUNDLE_ID="$(sed -n 's/^WORDRIS_BUNDLE_ID *= *//p' ios/AppIdentity.xcconfig | tr -d '[:space:]')"
+          case "$BUNDLE_ID" in
+            "" | com.example.*)
+              echo "HATA: bundle kimliği hâlâ yer tutucu ('$BUNDLE_ID')."
+              echo "ios/AppIdentity.xcconfig içindeki WORDRIS_BUNDLE_ID, Apple Developer'da kayıtlı kimlikle değiştirilmeli (docs/ios.md)."
+              exit 1
+              ;;
+          esac
+          if [ -z "$CERTIFICATE_PRIVATE_KEY" ]; then
+            echo "HATA: CERTIFICATE_PRIVATE_KEY tanımlı değil."
+            echo "Codemagic'te uygulamanın Environment variables sekmesinde, 'wordris_ios' grubunda olmalı (docs/ios.md)."
+            exit 1
+          fi
+          if [ -z "$APP_STORE_CONNECT_KEY_IDENTIFIER" ]; then
+            echo "HATA: App Store Connect API anahtarı bulunamadı."
+            echo "Codemagic'te Integrations > Developer Portal altında 'wordris' adıyla kayıtlı olmalı (docs/ios.md)."
+            exit 1
+          fi
+          echo "BUNDLE_ID=$BUNDLE_ID" >> "$CM_ENV"
+          echo "Bundle kimliği: $BUNDLE_ID"
+
+      - name: Bağımlılıklar
+        script: |
+          set -e
+          flutter pub get
+
+      - name: İmzalama dosyaları
+        script: |
+          set -e
+          keychain initialize
+          app-store-connect fetch-signing-files "$BUNDLE_ID" \
+            --type IOS_APP_STORE \
+            --strict-match-identifier \
+            --create
+          keychain add-certificates
+          xcode-project use-profiles \
+            --project ios/Runner.xcodeproj \
+            --export-options-plist "$HOME/export_options.plist"
+
+      - name: Derleme numarası
+        script: |
+          set -e
+          APP_ID="$(app-store-connect apps list \
+            --bundle-id-identifier "$BUNDLE_ID" \
+            --strict-match-identifier \
+            --json | python3 -c 'import json, sys; apps = json.load(sys.stdin); print(apps[0]["id"] if apps else "")')"
+          if [ -z "$APP_ID" ]; then
+            echo "HATA: App Store Connect'te '$BUNDLE_ID' kimlikli bir uygulama kaydı yok."
+            echo "Önce App Store Connect > Apps > + > New App ile kayıt açılmalı (docs/ios.md)."
+            exit 1
+          fi
+          LATEST="$(app-store-connect get-latest-testflight-build-number "$APP_ID")"
+          BUILD_NUMBER=$(( ${LATEST:-0} + 1 ))
+          echo "IOS_BUILD_NUMBER=$BUILD_NUMBER" >> "$CM_ENV"
+          echo "Son derleme numarası: ${LATEST:-yok}; bu derleme: $BUILD_NUMBER"
+
+      - name: iOS derlemesi
+        script: |
+          set -e
+          flutter build ipa --release \
+            --build-number="$IOS_BUILD_NUMBER" \
+            --dart-define=WORDRIS_BUILD="ios-$IOS_BUILD_NUMBER-$(git rev-parse --short=7 HEAD)" \
+            --export-options-plist="$HOME/export_options.plist"
+
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+
+    publishing:
+      app_store_connect:
+        auth: integration
+        # Uploaded builds reach internal testers without a review. Sending a
+        # build to external testers is done by hand in App Store Connect.
+        submit_to_testflight: false

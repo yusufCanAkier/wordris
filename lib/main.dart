@@ -2,12 +2,14 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'app/feedback/key_value_store.dart';
 import 'app/wordris_app.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   registerThirdPartyLicenses();
-  runApp(const WordrisApp());
+  // The save and the settings are read before the first screen is built.
+  runApp(WordrisApp(store: await openKeyValueStore()));
 }
 
 /// Makes the notices of the bundled font and word list sources show up on the

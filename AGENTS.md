@@ -26,6 +26,8 @@ bitmelidir.
 | `lib/app/services/` | Ekranların paylaştığı servisler (`AppServices`): bölüm verisi, ilerleme, reklam, ölçüm. |
 | `lib/app/feedback/` | Ses, titreşim ve küçük ayarlar; her biri bir arayüzün arkasında. |
 | `lib/app/platform/` | Tarayıcıya özgü parçalar (güvenli alan). |
+| `ios/` | iOS uygulamasının Xcode projesi. Kimlik `ios/AppIdentity.xcconfig` içinde. |
+| `codemagic.yaml` | iOS derlemesi ve TestFlight'a yükleme (Codemagic). |
 | `assets/dict/` | Üretilmiş kelime listeleri. Elle düzenlenmez. |
 | `assets/levels/` | Bölüm verisi: `001.json` … `300.json`, `index.json`, `scripts.<dil>.json`. |
 | `tool/dict/` | Kelime listelerini üreten betik ve sabitlenmiş kaynaklar. |
@@ -93,8 +95,26 @@ Kurallar:
   onunla yapılır.
 - Ekran testleri gerçek yazı tipini (Poppins) yükler; Flutter'ın test yazı
   tipi çok daha geniş olduğu için kartlar onunla yapay olarak taşar.
-- Şimdilik yalnızca web platformu var. iOS ve Android klasörleri, mağaza adı
-  ve paket kimliği belli olunca eklenecek; önce ekleme.
+- Platformlar: web (yayında) ve iOS (`ios/`, bulutta derlenir;
+  [docs/ios.md](docs/ios.md)). Android klasörü, paket kimliği belli olunca
+  eklenecek; önce ekleme.
+- iOS uygulamasının kimliği (bundle kimliği, takım kimliği, simge altındaki
+  ad) yalnızca `ios/AppIdentity.xcconfig` içinde durur; Xcode projesine,
+  `Info.plist`'e ya da `codemagic.yaml`'a yazılmaz. Bundle kimliğini ve takım
+  kimliğini uydurma; kullanıcıdan gelene kadar yer tutucu kalır.
+- iOS derlemesi bu makinede denenemez (macOS ister). `ios/` ya da
+  `codemagic.yaml` değişince `test/ios_project_test.dart` çalışmalı, PR'da
+  neyin denenemediği yazılmalı. Derleme Codemagic'in ücretsiz dakikalarını
+  harcar: `mac_mini_m2` dışında makine seçme, her gönderimde başlayan
+  tetikleyici ekleme.
+- Kayıt ve ayarlar `KeyValueStore` arkasındadır: tarayıcıda `localStorage`
+  (`key_value_store_web.dart`), iOS'ta uygulama tercihleri
+  (`key_value_store_native.dart`, `shared_preferences`). Depo uygulama
+  açılırken bir kez okunur (`openKeyValueStore`, `lib/main.dart`); okuma ve
+  yazma eşzamanlıdır.
+- Uygulamaya eklenen her paket iOS gizlilik bildirimini etkileyebilir
+  (`ios/Runner/PrivacyInfo.xcprivacy`); reklam ya da ölçüm paketi eklenince
+  bildirimi ve [docs/ios.md](docs/ios.md) içindeki bölümü güncelle.
 
 ## Komutlar
 
@@ -115,6 +135,9 @@ flutter test                                       # ekranlar ve kelime listeler
 flutter run -d chrome                              # elle denemek için
 flutter build web --release --no-web-resources-cdn --base-href /wordris/
 ```
+
+iOS derlemesi bulutta yapılır; nasıl başlatılacağı
+[docs/ios.md](docs/ios.md) içindedir.
 
 Bir değişikliği bitmiş saymadan önce: biçim, analiz ve iki test takımı temiz
 olmalı; ekranı etkileyen değişiklikte web derlemesi tarayıcıda telefon

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:wordris_core/wordris_core.dart';
 
@@ -385,9 +386,12 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ),
                     const Text(
-                      'İlerleme yalnızca bu cihazda, bu tarayıcıda saklanır. '
-                      'Tarayıcı verileri silinirse ya da uygulama kaldırılırsa '
-                      'kayıt da gider.',
+                      kIsWeb
+                          ? 'İlerleme yalnızca bu cihazda, bu tarayıcıda '
+                                'saklanır. Tarayıcı verileri silinirse ya da '
+                                'uygulama kaldırılırsa kayıt da gider.'
+                          : 'İlerleme yalnızca bu cihazda saklanır. Uygulama '
+                                'kaldırılırsa kayıt da gider.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 12,
