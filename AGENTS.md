@@ -36,6 +36,7 @@ bitmelidir.
 | `tool/icons/` | Uygulama simgesini, açılış görselini ve web simgelerini çizen betik (`python3 tool/icons/make_icons.py`; Python 3 ve Pillow). Bu görseller elle düzenlenmez. |
 | `tool/sim/` | Bölümleri botla oynatan ölçüm ve ayar araçları; `mixer_stats.dart` Mixer'i ölçer. |
 | `tool/levels/` | 61–300 arası bölümleri üreten araç; bölüm dosyalarını okuyup yazan kod; 4. bölümün Mixer senaryosunu çizen `mixer_script.dart` ve 17. bölümün joker harf senaryosunu çizen `wild_script.dart`. |
+| `web/privacy/`, `web/support/` | Gizlilik politikası ve destek sayfaları (Türkçe; `en/` altında İngilizce). Web derlemesiyle birlikte yayınlanır; App Store kaydı ve reklam onay mesajı bu adresleri gösterir. Ortak biçim `web/pages.css`. |
 | `docs/` | Türkçe dokümanlar. |
 
 Kurallar:
@@ -139,7 +140,9 @@ Kurallar:
 - Uygulamaya eklenen her paket iOS gizlilik bildirimini etkileyebilir
   (`ios/Runner/PrivacyInfo.xcprivacy`); ölçüm paketi eklenince bildirimi,
   App Store gizlilik yanıtlarını ve [docs/ios.md](docs/ios.md) içindeki
-  bölümü güncelle.
+  bölümü güncelle. Veri toplayan ya da paylaşan her değişiklikte (yeni
+  reklam ağı, ölçüm) gizlilik politikasını da iki dilde güncelle
+  (`web/privacy/`); `test/store_pages_test.dart` sayfaları denetler.
 
 ## Komutlar
 

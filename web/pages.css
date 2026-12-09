@@ -1,0 +1,81 @@
+/* The privacy and support pages. Unlike the game page they are documents:
+   they scroll and their text can be selected. */
+:root {
+  color-scheme: dark;
+}
+* {
+  box-sizing: border-box;
+}
+html {
+  background: #171A33;
+  -webkit-text-size-adjust: 100%;
+}
+body {
+  margin: 0;
+  color: #F4F4FA;
+  font: 17px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+main {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 20px 20px 48px;
+}
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #2B305C;
+}
+.brand {
+  font-size: 26px;
+  font-weight: 700;
+  color: #FFB703;
+  text-decoration: none;
+}
+h1 {
+  margin: 28px 0 4px;
+  font-size: 30px;
+  line-height: 1.2;
+}
+h2 {
+  margin: 32px 0 8px;
+  font-size: 20px;
+  line-height: 1.3;
+}
+h3 {
+  margin: 20px 0 4px;
+  font-size: 17px;
+}
+p, ul {
+  margin: 0 0 12px;
+}
+ul {
+  padding-left: 22px;
+}
+li {
+  margin-bottom: 6px;
+}
+a {
+  color: #FFB703;
+}
+.meta, footer {
+  color: #A9AED6;
+  font-size: 14px;
+}
+.summary, .card {
+  margin: 20px 0;
+  padding: 4px 18px 8px;
+  background: #22264A;
+  border-radius: 14px;
+}
+.summary h2, .card h2 {
+  margin-top: 14px;
+}
+footer {
+  margin-top: 40px;
+  padding-top: 16px;
+  border-top: 1px solid #2B305C;
+}
