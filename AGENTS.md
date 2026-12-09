@@ -120,8 +120,9 @@ Kurallar:
   eklenecek; önce ekleme.
 - iOS uygulamasının kimliği (bundle kimliği, takım kimliği, simge altındaki
   ad) yalnızca `ios/AppIdentity.xcconfig` içinde durur; Xcode projesine,
-  `Info.plist`'e ya da `codemagic.yaml`'a yazılmaz. Bundle kimliğini ve takım
-  kimliğini uydurma; kullanıcıdan gelene kadar yer tutucu kalır.
+  `Info.plist`'e ya da `codemagic.yaml`'a yazılmaz. Bundle kimliği
+  (`com.diagrun.wordgame`) ve takım kimliği kullanıcının Apple hesabında
+  kayıtlıdır; kullanıcı istemeden değiştirme.
 - iOS derlemesi bu makinede denenemez (macOS ister). `ios/` ya da
   `codemagic.yaml` değişince `test/ios_project_test.dart` çalışmalı, PR'da
   neyin denenemediği yazılmalı. Derleme Codemagic'in ücretsiz dakikalarını
