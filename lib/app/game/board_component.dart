@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flame/components.dart';
@@ -32,6 +33,17 @@ class BoardComponent extends PositionComponent {
 
   /// True when the stack is close to the top.
   bool danger = false;
+
+  /// Where the tutorial wants the next letter: the column glows and an
+  /// arrow bobs above this cell, where the letter will land.
+  Cell? beckonCell;
+  double _clock = 0;
+
+  @override
+  void update(double dt) {
+    super.update(dt);
+    _clock += dt;
+  }
 
   final Map<int, TileComponent> _tiles = {};
 
@@ -136,6 +148,36 @@ class BoardComponent extends PositionComponent {
           col == highlightColumn ? lit : slot,
         );
       }
+    }
+
+    final beckon = beckonCell;
+    if (beckon != null) {
+      final wave = 0.5 + 0.5 * math.sin(_clock * 7);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(
+            beckon.col * cell + inset,
+            inset,
+            cell - 2 * inset,
+            size.y - 2 * inset,
+          ),
+          radius,
+        ),
+        Paint()
+          ..color = WordrisColors.accent.withValues(alpha: 0.12 + 0.2 * wave),
+      );
+      final tip = Offset(
+        (beckon.col + 0.5) * cell,
+        beckon.row * cell + cell * (0.3 - 0.14 * wave),
+      );
+      canvas.drawPath(
+        Path()
+          ..moveTo(tip.dx, tip.dy)
+          ..lineTo(tip.dx - cell * 0.22, tip.dy - cell * 0.3)
+          ..lineTo(tip.dx + cell * 0.22, tip.dy - cell * 0.3)
+          ..close(),
+        Paint()..color = WordrisColors.accent,
+      );
     }
 
     final ghost = ghostCell;

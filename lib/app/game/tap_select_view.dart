@@ -1,16 +1,21 @@
 import 'package:flame/components.dart';
 import 'package:wordris_core/wordris_core.dart';
 
+import '../feedback/haptics.dart';
+import '../feedback/sound.dart';
 import '../theme.dart';
 import 'board_component.dart';
-import 'popup_text.dart';
+import 'effects.dart';
 import 'prototype_game.dart';
 import 'tile_component.dart';
 
-/// Mechanic C: spell a word by tapping touching tiles, or by sliding a finger
-/// across them, then submit it. Nothing clears on its own.
+/// The bonus mode: spell a word by tapping touching tiles, or by sliding a
+/// finger across them, then submit it. Nothing clears on its own.
 class TapSelectView extends PrototypeGame {
-  TapSelectView(TapSelectGame super.session);
+  TapSelectView(TapSelectGame super.session, {required super.feedback});
+
+  /// How much smaller the letters waiting above the grid are drawn.
+  static const waitingScale = 0.7;
 
   TapSelectGame get game => session as TapSelectGame;
 
@@ -21,7 +26,7 @@ class TapSelectView extends PrototypeGame {
   bool _sliding = false;
 
   @override
-  double get topCells => 1.3;
+  double get topCells => 0.9;
 
   @override
   Future<void> onLoad() async {
@@ -30,7 +35,7 @@ class TapSelectView extends PrototypeGame {
   }
 
   /// Where an announced letter waits above its column.
-  Vector2 waitingPoint(int column) => board.centerAt(column.toDouble(), -1.05);
+  Vector2 waitingPoint(int column) => board.centerAt(column.toDouble(), -0.95);
 
   @override
   Vector2 entryPoint(TilePlaced event) => waitingPoint(event.cell.col);
@@ -47,10 +52,13 @@ class TapSelectView extends PrototypeGame {
       final center = waitingPoint(incoming.col);
       final existing = board.tileFor(incoming.tile);
       if (existing != null) {
-        existing.snapTo(center);
+        existing
+          ..snapTo(center)
+          ..baseScale = waitingScale;
       } else {
         final tile = board.addTile(incoming.tile, center)
-          ..look = TileLook.falling;
+          ..look = TileLook.falling
+          ..baseScale = waitingScale;
         if (animate) tile.appear();
       }
     }
@@ -100,7 +108,14 @@ class TapSelectView extends PrototypeGame {
       _startSlide();
     }
     final cell = _tileCellAt(point, reach: 0.72);
-    if (cell != null && game.dragOver(cell)) _showSelection();
+    if (cell != null && game.dragOver(cell)) _selectionChanged();
+  }
+
+  void _selectionChanged() {
+    feedback
+      ..play(SoundKind.select, step: game.selection.length)
+      ..buzz(HapticStrength.light);
+    _showSelection();
   }
 
   /// A slide continues the selection when it starts on its last tile or on a
@@ -116,7 +131,7 @@ class TapSelectView extends PrototypeGame {
     if (!continues) game.clearSelection();
     game.dragOver(start);
     markInteracted();
-    _showSelection();
+    _selectionChanged();
   }
 
   @override
@@ -132,7 +147,7 @@ class TapSelectView extends PrototypeGame {
     final cell = _tileCellAt(toBoard(canvasPoint), reach: 1);
     if (cell != null && cell == _pressCell && game.tap(cell)) {
       markInteracted();
-      _showSelection();
+      _selectionChanged();
     }
   }
 
@@ -166,6 +181,9 @@ class TapSelectView extends PrototypeGame {
           rise: board.cell * 0.6,
         ),
       );
+      feedback
+        ..play(SoundKind.reject)
+        ..buzz(HapticStrength.medium);
       _showSelection();
       return;
     }

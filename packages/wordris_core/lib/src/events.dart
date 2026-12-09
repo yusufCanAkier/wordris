@@ -45,9 +45,16 @@ class WordsCleared extends GameEvent {
   final int chain;
   final List<ClearedWord> words;
 
-  /// Every tile that left the board in this step (a tile shared by two words
-  /// appears once).
+  /// Every tile that left the board in this step, in the order of the cells
+  /// of [words]; a tile shared by two words appears once, at its first cell.
   final List<Tile> removed;
+
+  /// [removed], keyed by the cell each tile was in.
+  Map<Cell, Tile> get removedByCell {
+    final cells = <Cell>{for (final word in words) ...word.cells};
+    var index = 0;
+    return {for (final cell in cells) cell: removed[index++]};
+  }
 
   int get score => words.fold(0, (sum, word) => sum + word.score);
 }

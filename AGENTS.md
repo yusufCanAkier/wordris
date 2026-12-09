@@ -22,7 +22,9 @@ bitmelidir.
 | --- | --- |
 | `packages/wordris_core/` | Oyun kuralları. Saf Dart; Flutter ya da Flame içe aktarılmaz. |
 | `lib/app/game/` | Flame ile çizim ve animasyon; kuralların ekrandaki görüntüsü. |
-| `lib/app/screens/` | Flutter ekranları: mekanik seçimi, oyun ekranı. |
+| `lib/app/screens/` | Flutter ekranları: ana ekran, oyun ekranı. |
+| `lib/app/feedback/` | Ses, titreşim ve küçük ayarlar; her biri bir arayüzün arkasında. |
+| `lib/app/platform/` | Tarayıcıya özgü parçalar (güvenli alan). |
 | `assets/dict/` | Üretilmiş kelime listeleri. Elle düzenlenmez. |
 | `tool/dict/` | Kelime listelerini üreten betik ve sabitlenmiş kaynaklar. |
 | `docs/` | Türkçe dokümanlar. |
@@ -37,6 +39,24 @@ Kurallar:
   32 biti aşan tam sayı işlemi yazma.
 - Dokunma girdisi `GameScreen` içindeki `Listener` ile oyuna iletilir
   (`pointerDown/Move/Up`). Flame'in jest sınıfları kullanılmıyor.
+- Üç mod ayrı oyun türleridir: ana mod `TurnBasedGame`, sonsuz mod
+  `RealtimeGame`, bonus `TapSelectGame` (`lib/app/game_mode.dart`).
+- Ses ve titreşim yalnızca `GameFeedback` üzerinden çalınır. Tarayıcıya özgü
+  kod (`package:web`) koşullu içe aktarmayla ayrı dosyada durur
+  (`*_web.dart`); testler ve ileride gelecek mağaza uygulamaları öbür
+  uygulamayı kullanır. Sonraki adımların getireceği parçalar (kayıt, reklam,
+  ölçüm) da aynı biçimde bir arayüzün arkasına konur.
+- Ekranda gösterilen puan kural puanının 10 katıdır; çarpma yalnızca
+  `lib/app/score_display.dart` içinde yapılır. Çekirdek ham puanı tutar.
+- Ekranlar şu görünüm boyutlarında taşmamalı: 320×454, 375×553, 390×664,
+  430×740. 375×553 ve üstünde tahta karesi en az 44 pt, her düğme en az
+  44 pt olmalı. `test/app_test.dart` bunları denetler; yeni düğme eklerken
+  oraya ekle.
+- Harf dağıtımı değişirse ölçümü yeniden çalıştır ve `docs/prototip.md`
+  içindeki tabloyu güncelle:
+  `(cd packages/wordris_core && WORDRIS_SIM_GAMES=300 dart test test/dealing_measure_test.dart)`.
+  `LetterDealing.bag` ilk prototipin dağıtımını aynen verir; karşılaştırma
+  onunla yapılır.
 - Şimdilik yalnızca web platformu var. iOS ve Android klasörleri, mağaza adı
   ve paket kimliği belli olunca eklenecek; önce ekleme.
 
@@ -88,5 +108,16 @@ lisans ekranına `lib/main.dart` içinden eklenir.
 - `main` dalına doğrudan gönderme; dal aç, PR aç, CI yeşil olsun.
 - `main`'e birleşen her değişiklik CI tarafından GitHub Pages'e yayınlanır
   (`.github/workflows/ci.yml`). Kullanıcı oyunu bu adresten oynar.
+- **Otomatik birleştirme** (`.github/workflows/auto-merge.yml`): CI bir PR
+  için başarıyla bitince PR `main`'e birleştirilir. Koşullar: PR bu depodan
+  (çatal değil), dal adı `cursor/` ile başlıyor, hedef `main`, taslak değil,
+  `no-automerge` etiketi yok ve CI'ın koştuğu commit PR'ın güncel başı.
+  Birleştirmeden sonra iş akışı `main` için CI'ı (`workflow_dispatch`)
+  kendisi başlatır; çünkü iş akışının yaptığı birleştirme yeni koşu
+  tetiklemez. Yani birleşmesini istemediğin bir PR'ı taslak aç ya da
+  `no-automerge` etiketi koy; tamamen durdurmak için dosyayı sil.
+- Otomatik birleştirme iş akışı depoyu çekmez ve PR'dan gelen kodu ya da
+  metni çalıştırmaz; bu böyle kalmalı. `.github/workflows/` altını değiştiren
+  PR'ları bu iş akışı birleştiremez (yetkisi yetmez); onlar elle birleştirilir.
 - Gizli anahtarlar depoya ya da sohbete yazılmaz; CI gizli değişkenlerine
   konur.

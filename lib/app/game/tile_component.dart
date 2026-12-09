@@ -37,6 +37,11 @@ class TileComponent extends PositionComponent {
   /// Resting size relative to a cell; animations scale around it.
   double baseScale = 1;
 
+  /// Draws attention to the tile: it breathes and wears a bright ring. Used
+  /// by the tutorial to say "this one".
+  bool beckon = false;
+  double _clock = 0;
+
   double _cell = 0;
   late TextPaint _letterPaint;
   late TextPaint _scorePaint;
@@ -52,6 +57,7 @@ class TileComponent extends PositionComponent {
   double _appearTime = -1;
   double _shakeTime = -1;
   double _bumpTime = -1;
+  double? _pulseTime;
 
   bool get isMoving => _moveTo != null;
 
@@ -104,6 +110,10 @@ class TileComponent extends PositionComponent {
   /// Small squash when the tile lands.
   void bump() => _bumpTime = 0;
 
+  /// A quick swell, [delay] seconds from now: the letters of a word light
+  /// up one after the other.
+  void pulse({double delay = 0}) => _pulseTime = -delay;
+
   /// Grows in from nothing, for a tile that just came into being.
   void appear() {
     _appearTime = 0;
@@ -123,6 +133,7 @@ class TileComponent extends PositionComponent {
   @override
   void update(double dt) {
     super.update(dt);
+    _clock += dt;
     final target = _moveTo;
     if (target != null) {
       _moveTime += dt;
@@ -159,6 +170,20 @@ class TileComponent extends PositionComponent {
       scaleX = baseScale * (1 + squash);
       scaleY = baseScale * (1 - squash);
       if (t >= 1) _bumpTime = -1;
+    } else if (beckon) {
+      scaleX = scaleY = baseScale * (1 + 0.07 * math.sin(_clock * 7));
+    }
+    var pulseTime = _pulseTime;
+    if (pulseTime != null) {
+      pulseTime += dt;
+      _pulseTime = pulseTime;
+      if (pulseTime >= 0) {
+        final t = (pulseTime / 0.2).clamp(0.0, 1.0);
+        final swell = 1 + 0.2 * math.sin(t * math.pi);
+        scaleX *= swell;
+        scaleY *= swell;
+        if (t >= 1) _pulseTime = null;
+      }
     }
     scale.setValues(scaleX, scaleY);
 
@@ -190,6 +215,17 @@ class TileComponent extends PositionComponent {
       _cell - 2 * inset,
     );
 
+    if (beckon) {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(body.inflate(_cell * 0.07), radius),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = _cell * 0.07
+          ..color = WordrisColors.textPrimary.withValues(
+            alpha: 0.55 + 0.45 * math.sin(_clock * 7),
+          ),
+      );
+    }
     canvas.drawRRect(
       RRect.fromRectAndRadius(body, radius),
       Paint()..color = edge,
