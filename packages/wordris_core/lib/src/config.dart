@@ -113,9 +113,14 @@ abstract final class GameConfig {
   // ---- Mixer -------------------------------------------------------------
 
   /// Mixes per attempt (and per endless game or bonus round): the free
-  /// ones, then the ones an ad pays for.
+  /// ones, then the ones an ad pays for. English gets one ad mix fewer: a
+  /// mix helps far more there (docs/bolum-dengesi.md).
   static const freeMixes = 1;
-  static const adMixes = 2;
+  static const adMixes = {'tr': 2, 'en': 1};
+  static const defaultAdMixes = 2;
+
+  static int adMixesFor(String languageCode) =>
+      adMixes[languageCode] ?? defaultAdMixes;
 
   /// A board with fewer free letters than this is not mixed.
   static const mixMinTiles = 4;

@@ -201,7 +201,7 @@ void main() {
   });
 
   group('rights', () {
-    test('one mix is free, two more cost an ad each, then none', () {
+    test('in English one mix is free, one more costs an ad, then none', () {
       final game = turnBased(stack, tray: const ['S', 'T', 'E']);
       final costs = <MixCost>[];
       for (var mix = 0; mix < 4; mix++) {
@@ -209,9 +209,14 @@ void main() {
         final plan = game.planMix();
         if (plan != null) game.applyMix(plan);
       }
-      expect(costs, [MixCost.free, MixCost.ad, MixCost.ad, MixCost.none]);
-      expect(game.mixesUsed, 3);
+      expect(costs, [MixCost.free, MixCost.ad, MixCost.none, MixCost.none]);
+      expect(game.mixesUsed, 2);
       expect(game.planMix(), isNull);
+    });
+
+    test('Turkish keeps two ad mixes', () {
+      expect(GameConfig.adMixesFor('tr'), 2);
+      expect(GameConfig.adMixesFor('en'), 1);
     });
 
     test('a plan is carried out once, and only in the state it is for', () {
@@ -591,7 +596,7 @@ void main() {
 
     test('the round ends at once when no mix is left to offer', () {
       final game = round(const ['TX....', 'CATCXA', 'CATCXA']);
-      for (var mix = 0; mix < 3; mix++) {
+      for (var mix = 0; mix < 1 + GameConfig.adMixesFor('en'); mix++) {
         game.applyMix(game.planMix()!);
       }
       expect(game.mixCost, MixCost.none);

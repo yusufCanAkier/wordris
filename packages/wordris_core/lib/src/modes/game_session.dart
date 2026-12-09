@@ -193,7 +193,9 @@ abstract class GameSession {
   /// each, and then there are none left.
   MixCost get mixCost {
     if (_mixes < GameConfig.freeMixes) return MixCost.free;
-    if (_mixes < GameConfig.freeMixes + GameConfig.adMixes) return MixCost.ad;
+    if (_mixes < GameConfig.freeMixes + GameConfig.adMixesFor(language.code)) {
+      return MixCost.ad;
+    }
     return MixCost.none;
   }
 
