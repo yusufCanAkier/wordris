@@ -224,6 +224,16 @@ uygulama kimliği uygulamayı açılışta kapatır).
   tanılama verisi; amaçlar üçüncü taraf reklamcılığı ve analiz; cihaz
   kimliği izleme için kullanılır. Adımlar kullanıcı kılavuzundadır.
 
+- **Gizlilik politikası ve destek sayfası** depodadır ve web derlemesiyle
+  birlikte yayınlanır: `web/privacy/` ve `web/support/` (Türkçe; `en/`
+  altında İngilizce). Adresler:
+  <https://yusufcanakier.github.io/wordris/privacy/> ve
+  <https://yusufcanakier.github.io/wordris/support/>. App Store Connect'teki
+  "Privacy Policy URL" ve "Support URL" alanları ile AdMob'daki Avrupa onay
+  mesajı bu adresleri gösterir. Politika bugünkü hâli anlatır: kayıt yalnızca
+  cihazda, ölçüm hizmeti yok, reklam Google AdMob'dan. Bunlardan biri
+  değişince sayfalar iki dilde güncellenir.
+
 ### Açık konular
 
 Bu sürümde yok, karar bekliyor: oyun ekranındaki banner (plandaki açık
