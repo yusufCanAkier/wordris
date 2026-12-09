@@ -1,7 +1,8 @@
-# wordris
+# Lettiko
 
-"wordris" kod adlı mobil kelime oyununun deposu: yukarıdan gelen harfleri
-yerleştir, kelime kur, kelimeler patlasın. Şu an **deneme sürümü** aşamasında.
+Lettiko adlı mobil kelime oyununun deposu (kod adı "wordris"): yukarıdan
+gelen harfleri yerleştir, kelime kur, kelimeler patlasın. Şu an **deneme
+sürümü** aşamasında.
 
 ## Oyna
 

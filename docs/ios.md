@@ -17,7 +17,7 @@ Dosya: `ios/AppIdentity.xcconfig`
 | --- | --- | --- |
 | `WORDRIS_BUNDLE_ID` | `com.diagrun.wordgame` (Apple Developer'da kayıtlı) | İlk derleme yüklendikten sonra değişmez |
 | `WORDRIS_TEAM_ID` | `9TLRT2N8SF` | Değişmez. Mac'te ve Xcode Cloud'da derlemek için gerekir; Codemagic takımı imza dosyalarından alır |
-| `WORDRIS_DISPLAY_NAME` | `wordris` | Mağaza adı seçilince (simgenin altındaki ad) |
+| `WORDRIS_DISPLAY_NAME` | `Lettiko` (mağaza adı) | Mağaza adı değişirse. Simgenin altındaki ad ve iPhone'un izin sorularında yazan ad budur; aynı ad `lib/app/app_name.dart` ve `web/` içinde de durur |
 
 Xcode projesi, `Info.plist` ve `codemagic.yaml` bu değerleri buradan okur;
 başka hiçbir yere yazılmaz (`test/ios_project_test.dart` bunu denetler).
@@ -44,8 +44,8 @@ Bundle kimliği, ilk derleme App Store Connect'e yüklendikten sonra
 | Eklentiler | Swift Package Manager; `Podfile` yok | Flutter 3.50 varsayılanı |
 | Sürüm | `pubspec.yaml` içindeki `version` (şu an 0.1.0); derleme numarasını bulut verir | `pubspec.yaml` |
 
-Simge ve açılış görseli yer tutucudur; mağaza adı ve görsel kimlik
-belirlenince değişecek.
+Simge ve açılış görseli yer tutucudur (üstünde hâlâ kod adının "W" harfi
+var); görsel kimlik belirlenince değişecek.
 
 Ölçüm paketi eklenince gizlilik bildirimi ve App Store'daki gizlilik
 yanıtları birlikte güncellenmelidir.

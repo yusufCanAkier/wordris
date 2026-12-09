@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:wordris_core/wordris_core.dart';
 
+import '../app_name.dart';
 import '../build_info.dart';
 import '../game_mode.dart';
 import '../launch_options.dart';
@@ -239,7 +240,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     const Text(
-                      'wordris',
+                      appName,
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 46,
@@ -447,7 +448,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                           onPressed: () => showLicensePage(
                             context: context,
-                            applicationName: 'wordris',
+                            applicationName: appName,
                           ),
                           child: const Text('Sözlük ve lisanslar'),
                         ),

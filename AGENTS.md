@@ -1,7 +1,9 @@
 # wordris — ajan çalışma kuralları
 
-"wordris" kod adlı mobil oyun: harfli Tetris + kelime tamamlama. Mağaza adı ayrı
-belirlenecek; kodda ve dosya adlarında `wordris` kullanılır.
+"wordris" kod adlı mobil oyun: harfli Tetris + kelime tamamlama. Mağaza adı
+**Lettiko**: oyuncunun gördüğü her yerde bu ad yazar (`lib/app/app_name.dart`,
+`ios/AppIdentity.xcconfig`, `web/`). Kodda, dosya adlarında, depo adında ve
+bundle kimliğinde `wordris` kod adı kalır; bunları yeniden adlandırma.
 
 Kodun tamamını ajanlar yazar. Kullanıcı kod yazmaz; oynar ve yön verir. Bu
 yüzden her değişiklik, kullanıcının telefondan açıp deneyebileceği bir sonuçla

@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:wordris/app/app_name.dart';
 
 /// The iOS project cannot be built where these tests run. They keep the
 /// promises the cloud build relies on from being broken unnoticed.
@@ -52,10 +53,62 @@ void main() {
       expect(setting(project, 'DEVELOPMENT_TEAM').toSet(), {
         r'"$(WORDRIS_TEAM_ID)"',
       });
+      final plist = read('ios/Runner/Info.plist');
+      for (final key in ['CFBundleDisplayName', 'CFBundleName']) {
+        expect(
+          plist,
+          matches(
+            RegExp(
+              '<key>$key</key>\\s*'
+              r'<string>\$\(WORDRIS_DISPLAY_NAME\)</string>',
+            ),
+          ),
+          reason: key,
+        );
+      }
+    });
+  });
+
+  group('the name the player sees', () {
+    test('is the store name', () {
+      expect(appName, 'Lettiko');
+    });
+
+    test('is the same on iOS', () {
       expect(
-        read('ios/Runner/Info.plist'),
-        contains(r'<string>$(WORDRIS_DISPLAY_NAME)</string>'),
+        read('ios/AppIdentity.xcconfig'),
+        contains('WORDRIS_DISPLAY_NAME = $appName\n'),
       );
+    });
+
+    test('is the same on the web page', () {
+      final page = read('web/index.html');
+      final manifest = read('web/manifest.json');
+
+      expect(page, contains('<title>$appName</title>'));
+      expect(
+        page,
+        contains('<meta name="apple-mobile-web-app-title" content="$appName">'),
+      );
+      expect(page, contains('$appName yükleniyor…'));
+      expect(manifest, contains('"name": "$appName"'));
+      expect(manifest, contains('"short_name": "$appName"'));
+    });
+
+    test('has replaced the code name wherever the player looks', () {
+      for (final path in [
+        'web/index.html',
+        'web/manifest.json',
+        'ios/Runner/Info.plist',
+        'ios/Runner/tr.lproj/InfoPlist.strings',
+        'ios/Runner/en.lproj/InfoPlist.strings',
+      ]) {
+        expect(
+          read(path).toLowerCase().replaceAll('wordris_', ''),
+          isNot(contains('wordris')),
+          reason: path,
+        );
+      }
     });
   });
 

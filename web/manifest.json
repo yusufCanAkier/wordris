@@ -1,11 +1,11 @@
 {
-    "name": "wordris prototip",
-    "short_name": "wordris",
+    "name": "Lettiko",
+    "short_name": "Lettiko",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#171A33",
     "theme_color": "#171A33",
-    "description": "wordris (kod adı): düşen harflerle kelime oyunu prototipi",
+    "description": "Lettiko: düşen harflerle kelime oyunu, deneme sürümü",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
