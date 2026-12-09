@@ -14,17 +14,17 @@
       "minLen": 4
     }
   ],
-  "assist": 0.4,
+  "assist": 0.25,
   "minWordLen": 3,
   "guide": "none",
   "stars": {
     "tr": {
-      "three": 53,
-      "two": 68
+      "three": 52,
+      "two": 71
     },
     "en": {
-      "three": 48,
-      "two": 64
+      "three": 49,
+      "two": 65
     }
   },
   "layout": {

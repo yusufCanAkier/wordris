@@ -18,16 +18,16 @@
   "guide": "none",
   "stars": {
     "tr": {
-      "three": 41,
-      "two": 53
+      "three": 38,
+      "two": 47
     },
     "en": {
-      "three": 44,
-      "two": 52
+      "three": 46,
+      "two": 57
     }
   },
   "layout": {
-    "tr": 1,
-    "en": 2
+    "tr": 2,
+    "en": 1
   }
 }

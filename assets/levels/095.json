@@ -9,25 +9,25 @@
   "obstacles": [],
   "goals": [
     {
-      "type": "score",
-      "points": 120
+      "type": "words",
+      "count": 14
     }
   ],
-  "assist": 0.14,
+  "assist": 0.05,
   "minWordLen": 3,
   "guide": "none",
   "stars": {
     "tr": {
-      "three": 47,
-      "two": 55
+      "three": 38,
+      "two": 43
     },
     "en": {
-      "three": 44,
-      "two": 54
+      "three": 36,
+      "two": 42
     }
   },
   "layout": {
-    "en": 2
+    "en": 12
   },
-  "template": "Z-puan"
+  "template": "Z-kelime"
 }

@@ -24,11 +24,11 @@
   "stars": {
     "tr": {
       "three": 13,
-      "two": 27
+      "two": 23
     },
     "en": {
-      "three": 12,
-      "two": 29
+      "three": 13,
+      "two": 24
     }
   },
   "script": "stone"

@@ -19,11 +19,11 @@
   "stars": {
     "tr": {
       "three": 51,
-      "two": 59
+      "two": 64
     },
     "en": {
-      "three": 55,
-      "two": 64
+      "three": 43,
+      "two": 50
     }
   },
   "template": "N-puan"

@@ -6,28 +6,34 @@
     "h": 8
   },
   "prefillRows": 6,
-  "obstacles": [],
-  "goals": [
+  "obstacles": [
     {
-      "type": "words",
-      "count": 16
+      "type": "stone",
+      "count": 8,
+      "pattern": "buried"
     }
   ],
-  "assist": 0.0,
+  "goals": [
+    {
+      "type": "obstacles"
+    }
+  ],
+  "assist": 0.1,
   "minWordLen": 3,
   "guide": "none",
   "stars": {
     "tr": {
-      "three": 43,
-      "two": 52
+      "three": 48,
+      "two": 101
     },
     "en": {
-      "three": 39,
-      "two": 46
+      "three": 41,
+      "two": 79
     }
   },
   "layout": {
-    "tr": 2
+    "tr": 4,
+    "en": 7
   },
-  "template": "Z-kelime"
+  "template": "Z-engel"
 }

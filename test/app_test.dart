@@ -44,6 +44,9 @@ class _FixedDictionaries extends DictionaryRepository {
     requested.add(language);
     return dictionary;
   }
+
+  @override
+  Future<Dictionary> loadWide(Language language) => load(language);
 }
 
 /// Reads the level files straight from the repository folder.
@@ -103,7 +106,7 @@ class _Recorder {
 }
 
 /// The words the first levels teach with, and a few more to play on with.
-const _words = ['KUŞ', 'KAZ', 'KAT', 'ÇAY', 'MASA'];
+const _words = ['KUŞ', 'KAZ', 'KAT', 'KEL', 'ÇAY', 'MASA'];
 
 /// The app's services with recorders and fixed data in place of the real
 /// things. The trial ad is over quickly.
@@ -787,9 +790,9 @@ void main() {
       // The same game goes on.
       expect(_levelScreen(tester).view, same(view));
 
-      // K joins the A and T left on the floor.
+      // K joins the E and L left on the floor.
       await _move(tester, view, 0, 2);
-      expect(rules.words, ['KUŞ', 'KAT']);
+      expect(rules.words, ['KUŞ', 'KEL']);
       expect(_key('level-won'), findsOneWidget);
     });
 
@@ -2116,11 +2119,11 @@ void main() {
       final state = await _openBonus(tester);
       final bar = tester.widget<TierBar>(find.byType(TierBar));
 
-      expect(bar.thresholds, [65, 120, 160]);
+      expect(bar.thresholds, [65, 115, 190]);
       expect(state.game.thresholds, bar.thresholds);
       expect(tierName(BonusGame.tierFor(65, 'tr')), 'Bronz');
-      expect(tierName(BonusGame.tierFor(120, 'tr')), 'Gümüş');
-      expect(tierName(BonusGame.tierFor(160, 'tr')), 'Altın');
+      expect(tierName(BonusGame.tierFor(115, 'tr')), 'Gümüş');
+      expect(tierName(BonusGame.tierFor(190, 'tr')), 'Altın');
     });
 
     testWidgets('leaving a round that was started asks first and ends it', (

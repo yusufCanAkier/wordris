@@ -5,7 +5,7 @@
     "w": 6,
     "h": 8
   },
-  "prefillRows": 5,
+  "prefillRows": 6,
   "obstacles": [
     {
       "type": "stone",
@@ -13,13 +13,13 @@
       "pattern": "buried"
     },
     {
-      "type": "lock",
-      "count": 3,
-      "pattern": "top"
-    },
-    {
       "type": "ice2",
       "count": 2,
+      "pattern": "buried"
+    },
+    {
+      "type": "lock",
+      "count": 3,
       "pattern": "top"
     }
   ],
@@ -28,26 +28,27 @@
       "type": "obstacles"
     },
     {
-      "type": "score",
-      "points": 180
+      "type": "longWords",
+      "count": 5,
+      "minLen": 4
     }
   ],
-  "assist": 0.1,
+  "assist": 0.15,
   "minWordLen": 3,
   "guide": "none",
   "stars": {
     "tr": {
-      "three": 80,
-      "two": 128
+      "three": 66,
+      "two": 116
     },
     "en": {
-      "three": 82,
-      "two": 108
+      "three": 66,
+      "two": 98
     }
   },
   "layout": {
-    "tr": 2,
-    "en": 8
+    "tr": 4,
+    "en": 1
   },
-  "template": "B-1"
+  "template": "B-2"
 }

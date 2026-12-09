@@ -32,15 +32,16 @@
   "guide": "idle",
   "stars": {
     "tr": {
-      "three": 49,
-      "two": 102
+      "three": 69,
+      "two": 135
     },
     "en": {
-      "three": 40,
-      "two": 96
+      "three": 71,
+      "two": 133
     }
   },
   "layout": {
-    "en": 10
+    "tr": 2,
+    "en": 6
   }
 }

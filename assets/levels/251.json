@@ -18,12 +18,12 @@
   "guide": "none",
   "stars": {
     "tr": {
-      "three": 39,
-      "two": 46
+      "three": 33,
+      "two": 39
     },
     "en": {
-      "three": 30,
-      "two": 36
+      "three": 32,
+      "two": 37
     }
   },
   "template": "Nefes"

@@ -52,14 +52,21 @@ class PlayerStats {
     return _streak;
   }
 
-  void wordsMade(Iterable<String> words, String languageCode) {
+  /// Books [words]. A word [isHidden] says must not be displayed is
+  /// counted but never kept as the longest word.
+  void wordsMade(
+    Iterable<String> words,
+    String languageCode, {
+    bool Function(String word)? isHidden,
+  }) {
     var changed = false;
     for (final word in words) {
       final length = word.runes.length;
       _totalWords++;
       final bucket = length.clamp(3, longestCountedLength);
       _wordsByLength[bucket] = wordsOfLength(bucket) + 1;
-      if (length > (_longestWord?.runes.length ?? 0)) {
+      final shown = isHidden == null || !isHidden(word);
+      if (shown && length > (_longestWord?.runes.length ?? 0)) {
         _longestWord = word;
         _longestWordLanguage = languageCode;
       }

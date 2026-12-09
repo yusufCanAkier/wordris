@@ -14,21 +14,21 @@
       "minLen": 4
     }
   ],
-  "assist": 0.19,
+  "assist": 0.3,
   "minWordLen": 3,
   "guide": "none",
   "stars": {
     "tr": {
-      "three": 43,
-      "two": 60
+      "three": 47,
+      "two": 67
     },
     "en": {
-      "three": 43,
-      "two": 59
+      "three": 41,
+      "two": 57
     }
   },
   "layout": {
-    "tr": 1
+    "tr": 2
   },
   "template": "N-uzun"
 }

@@ -9,7 +9,7 @@
   "obstacles": [
     {
       "type": "stone",
-      "count": 4,
+      "count": 3,
       "pattern": "buried"
     },
     {
@@ -33,21 +33,21 @@
       "minLen": 4
     }
   ],
-  "assist": 0.25,
+  "assist": 0.2,
   "minWordLen": 3,
   "guide": "none",
   "stars": {
     "tr": {
-      "three": 58,
-      "two": 108
+      "three": 70,
+      "two": 129
     },
     "en": {
-      "three": 57,
-      "two": 86
+      "three": 58,
+      "two": 93
     }
   },
   "layout": {
-    "tr": 2,
-    "en": 2
+    "tr": 1,
+    "en": 3
   }
 }

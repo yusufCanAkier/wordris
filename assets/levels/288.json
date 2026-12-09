@@ -13,21 +13,22 @@
       "count": 12
     }
   ],
-  "assist": 0.55,
+  "assist": 0.25,
   "minWordLen": 4,
   "guide": "none",
   "stars": {
     "tr": {
-      "three": 61,
-      "two": 69
+      "three": 60,
+      "two": 68
     },
     "en": {
-      "three": 58,
-      "two": 67
+      "three": 59,
+      "two": 69
     }
   },
   "layout": {
-    "en": 1
+    "tr": 1,
+    "en": 3
   },
   "template": "N-dört"
 }

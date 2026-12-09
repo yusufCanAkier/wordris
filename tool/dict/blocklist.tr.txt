@@ -1,0 +1,85 @@
+# Words the game never suggests or displays (hints, guidance, banners,
+# records). They still count when a player makes them. Read by
+# tool/dict/build_dict.dart, which adds the entries Zemberek marks as
+# vulgar (A:Vulgar) and hides the inflected forms of every entry here.
+#
+# Written by hand for this project; not copied from another list.
+# One dictionary entry per line, lower case, verbs in the infinitive; an
+# entry that ends in * covers every word that starts with it.
+
+# Vulgar and sexual
+am
+amcık
+bok
+boklamak
+boklu
+boktan
+çük
+dalyarak
+daşşak
+domalmak
+döl
+fahişe
+fuhuş
+gavat
+genelev
+göt
+götlek
+götveren
+ibne
+kahpe
+kaltak
+kancık
+kavat
+kerhane
+kıç
+kodoş
+kulampara
+mastürbasyon
+orgazm
+orospu
+osurmak
+osuruk
+penis
+pezevenk
+pezo
+piç
+porno
+pornografi
+puşt
+seks
+seksi
+sıçmak
+sik
+sikici
+sikik
+sikiş
+sikişmek
+siklemek
+sikmek
+siktir*
+sürtük
+şıllık
+şırfıntı
+taşak
+vajina
+yarak
+yarrak
+yavşak
+
+# Insults and slurs
+deyyus
+dürzü
+gavur
+kaltaban
+nonoş
+
+# Sensitive subjects
+ensest
+ırz
+intihar
+katliam
+pedofil
+pedofili
+soykırım
+tecavüz

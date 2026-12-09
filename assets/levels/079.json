@@ -13,17 +13,17 @@
       "count": 7
     }
   ],
-  "assist": 0.35,
+  "assist": 0.15,
   "minWordLen": 4,
   "guide": "none",
   "stars": {
     "tr": {
-      "three": 34,
-      "two": 44
+      "three": 39,
+      "two": 48
     },
     "en": {
-      "three": 39,
-      "two": 47
+      "three": 41,
+      "two": 49
     }
   },
   "layout": {

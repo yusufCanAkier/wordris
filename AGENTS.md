@@ -159,12 +159,17 @@ boyutunda açılıp denenmeli.
   değiştirilmez. Bir bölümün sayıları iki dilde ortaktır; dile özgü olan
   yalnızca yıldız eşikleri (`stars`) ve başlangıç tahtası seçimidir
   (`layout`).
-- Kelime listesi, harf dağıtımı ya da bir oyun kuralı değişirse sırayla:
-  `dart run tool/sim/tune.dart --write` (ilk 60 bölümü tasarımdaki geçme
-  oranına getirir), `dart run tool/levels/generate.dart` (61–300; yaklaşık
-  25 dakika), `dart run tool/sim/sim.dart --write` (yıldız eşikleri), sonra
-  `docs/bolum-dengesi.md` güncellenir. `dart run tool/sim/sim.dart --bonus`
-  bonus kademe eşiklerini verir (`GameConfig.bonusThresholds`).
+- Kelime listesi (oyun katmanı), harf dağıtımı ya da bir oyun kuralı her
+  değiştiğinde bölümler yeniden ayarlanır; ölçülmeden birleştirilmez. Sıra:
+  `dart run tool/sim/tune.dart --write` (ilk 60 bölümü Türkçe'de tasarımdaki
+  geçme oranına getirir), `dart run tool/sim/tune.dart --lang en --write`
+  (İngilizce tahtaları seçer), `dart run tool/levels/generate.dart` (61–300;
+  yaklaşık 30 dakika), `dart run tool/sim/sim.dart --write` (yıldız
+  eşikleri), `dart run tool/sim/sim.dart --bonus` (bonus kademe eşikleri;
+  `GameConfig.bonusThresholds` içine elle yazılır), sonra
+  `docs/bolum-dengesi.md` güncellenir. Ayrıntılı sıra ve gerekçe o belgede,
+  "Kural: kelime listesi her değiştiğinde bölümler yeniden ayarlanır"
+  başlığındadır.
 - 4. bölümün senaryosu (`scripts.<dil>.json` içindeki `mixer`: sıkışmış tahta
   `layout`, karışımın sonucu `mixed`, tepsi `tray`) elle yazılmaz;
   `dart run tool/levels/mixer_script.dart` çizer ve dosyaya yazar (`--dry`
@@ -196,6 +201,29 @@ ve depoya işlenir. Kaynak, sürüm ya da süzgeç değişirse betiği ve
 doğrula; atıf ya da "aynı lisansla paylaş" şartı olan kaynak kullanıcı onayı
 olmadan eklenmez. Lisans metinleri `third_party/` altında durur ve uygulamanın
 lisans ekranına `lib/main.dart` içinden eklenir.
+
+Her dilin iki listesi vardır (ayrıntı: `docs/sozluk.md`):
+
+- **Oyun katmanı** (`<dil>.txt`): tahtada kendiliğinden patlayan, harf
+  dağıtımının, ipucunun, botların ve bölüm kurucunun kullandığı kelimeler.
+  `Dictionary.contains` bunu sorar; `DictionaryRepository.load` yalnızca bunu
+  yükler.
+- **Geniş katman** (`<dil>.wide.txt`): yalnızca oyuncu kelimeyi kendi seçip
+  gönderdiğinde (bonus turu) sayılan ek kelimeler. `Dictionary.accepts` iki
+  katmana birden bakar; `DictionaryRepository.loadWide` ikisini de yükler.
+- Başında `!` olan satır **gizli** kelimedir (kaba ya da sakıncalı): geçerli
+  sayılır ve puan verir ama oyun onu önermez, ona doğru harf dağıtmaz ve
+  ekranda göstermez (`Dictionary.isHidden`). Oyuncuya bir kelime gösteren yeni
+  bir yer eklenirse bu denetim orada da yapılmalı. Liste
+  `tool/dict/blocklist.<dil>.txt` içindedir; elle yazılır, başka bir listeden
+  kopyalanmaz.
+- Türkçe çekimli biçimler `tool/dict/turkish_forms.dart` içindeki eklerle
+  üretilir ve yalnızca sıklık listesinde geçenler alınır; yeni bir ek
+  eklenince `docs/sozluk.md` içindeki tablo da güncellenir.
+
+Oyun katmanı değişince 1, 4 ve 17. bölümlerin senaryoları
+(`test/levels_test.dart` denetler) ve bölüm dengesi etkilenir; yukarıdaki
+"Bölüm verisi ve denge" adımları aynı PR'da uygulanır.
 
 ## Depo ve yayın
 

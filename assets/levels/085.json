@@ -13,22 +13,18 @@
       "count": 8
     }
   ],
-  "assist": 0.24,
+  "assist": 0.15,
   "minWordLen": 4,
   "guide": "none",
   "stars": {
     "tr": {
-      "three": 41,
-      "two": 51
-    },
-    "en": {
       "three": 45,
       "two": 52
+    },
+    "en": {
+      "three": 41,
+      "two": 50
     }
-  },
-  "layout": {
-    "tr": 1,
-    "en": 7
   },
   "template": "Z-dört"
 }

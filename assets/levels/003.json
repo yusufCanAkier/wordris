@@ -18,12 +18,12 @@
   "guide": "full",
   "stars": {
     "tr": {
-      "three": 6,
+      "three": 7,
       "two": 10
     },
     "en": {
-      "three": 5,
-      "two": 8
+      "three": 8,
+      "two": 11
     }
   },
   "script": "score"

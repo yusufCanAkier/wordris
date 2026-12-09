@@ -13,22 +13,21 @@
       "count": 19
     }
   ],
-  "assist": 0.05,
+  "assist": 0.0,
   "minWordLen": 3,
   "guide": "none",
   "stars": {
     "tr": {
       "three": 48,
-      "two": 58
+      "two": 56
     },
     "en": {
-      "three": 42,
-      "two": 52
+      "three": 51,
+      "two": 60
     }
   },
   "layout": {
-    "tr": 1,
-    "en": 7
+    "en": 9
   },
   "template": "Z-kelime"
 }

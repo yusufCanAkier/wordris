@@ -19,12 +19,12 @@
   "guide": "none",
   "stars": {
     "tr": {
-      "three": 20,
-      "two": 32
+      "three": 18,
+      "two": 27
     },
     "en": {
-      "three": 25,
-      "two": 36
+      "three": 22,
+      "two": 35
     }
   }
 }

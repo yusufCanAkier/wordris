@@ -18,16 +18,13 @@
   "guide": "none",
   "stars": {
     "tr": {
-      "three": 52,
-      "two": 58
+      "three": 50,
+      "two": 57
     },
     "en": {
-      "three": 49,
-      "two": 57
+      "three": 50,
+      "two": 58
     }
-  },
-  "layout": {
-    "tr": 4
   },
   "template": "Z-dört"
 }

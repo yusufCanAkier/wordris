@@ -602,7 +602,11 @@ abstract class PrototypeGame extends FlameGame {
   void _showBanner(WordsCleared event, String? headline) {
     _banner?.dismiss();
     final banner = WordBanner(
-      words: [for (final word in event.words) (word.word, word.axis)],
+      // A hidden word still scores, but the game does not write it out.
+      words: [
+        for (final word in event.words)
+          if (!session.dictionary.isHidden(word.word)) (word.word, word.axis),
+      ],
       points: shownPoints(event.score),
       headline: headline,
       center: Vector2(board.size.x / 2, board.size.y * bannerHeight),

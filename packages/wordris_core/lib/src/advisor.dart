@@ -29,10 +29,16 @@ abstract final class MoveAdvisor {
     for (var col = 0; col < game.board.width; col++) {
       final outcome = game.preview(slot, col);
       if (outcome == null || outcome.chains == 0) continue;
+      if (_hasHiddenWord(game, outcome)) continue;
       columns[col] = _firstStepWords(outcome);
     }
     return columns;
   }
+
+  /// A move that would clear a word the game must not show is never
+  /// pointed out.
+  static bool _hasHiddenWord(TurnBasedGame game, Resolution outcome) =>
+      outcome.words.any(game.dictionary.isHidden);
 
   static List<String> _firstStepWords(Resolution outcome) {
     for (final event in outcome.events) {
@@ -66,6 +72,7 @@ abstract final class MoveAdvisor {
       for (var col = 0; col < game.board.width; col++) {
         final outcome = game.preview(slot, col);
         if (outcome == null || outcome.chains == 0) continue;
+        if (_hasHiddenWord(game, outcome)) continue;
         var longest = 0;
         for (final word in outcome.words) {
           if (word.length > longest) longest = word.length;
@@ -103,6 +110,7 @@ abstract final class MoveAdvisor {
       for (var col = 0; col < game.board.width; col++) {
         final outcome = game.preview(slot, col);
         if (outcome == null || outcome.chains == 0) continue;
+        if (_hasHiddenWord(game, outcome)) continue;
         var value = outcome.score.toDouble();
         if (wantsObstacles) value += 40 * outcome.obstacleHits;
         if (longLength > 0) {

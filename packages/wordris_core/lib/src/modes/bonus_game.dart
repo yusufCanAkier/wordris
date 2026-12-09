@@ -5,6 +5,7 @@ import '../dictionary.dart';
 import '../events.dart';
 import '../language.dart';
 import '../mixer.dart';
+import '../path_word_finder.dart';
 import '../rng.dart';
 import '../rules.dart';
 import 'tap_select_game.dart';
@@ -85,6 +86,17 @@ class BonusGame extends TapSelectGame {
   /// the board or to end the round.
   bool get outOfWords => _outOfWords;
 
+  late final PathWordFinder _accepted = PathWordFinder(
+    dictionary,
+    minLength: rules.minWordLength,
+    everyAccepted: true,
+  );
+
+  /// True while the board holds a word the round would accept. A word of
+  /// the wide layer keeps the round going like any other: the player may
+  /// know it.
+  bool get canSpellWord => paths.hasWord(board) || _accepted.hasWord(board);
+
   bool _isRich() {
     final words = paths.findWords(board).keys;
     final long = words
@@ -117,7 +129,7 @@ class BonusGame extends TapSelectGame {
     if (events.isEmpty || events.first is WordRejected || isOver) {
       return events;
     }
-    if (paths.hasWord(board)) return events;
+    if (canSpellWord) return events;
     // A mix that would bring words back is offered before the round ends.
     if (planMix() != null) {
       _outOfWords = true;

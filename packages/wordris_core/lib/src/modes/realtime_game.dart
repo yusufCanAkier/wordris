@@ -170,6 +170,7 @@ class RealtimeGame extends GameSession {
     for (final col in reachableColumns) {
       final outcome = previewDrop(board, col, piece.tile, finder, language);
       if (outcome == null || outcome.chains == 0) continue;
+      if (outcome.words.any(dictionary.isHidden)) continue;
       var longest = 0;
       for (final word in outcome.words) {
         if (word.length > longest) longest = word.length;

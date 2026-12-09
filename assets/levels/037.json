@@ -28,15 +28,16 @@
   "guide": "none",
   "stars": {
     "tr": {
-      "three": 17,
-      "two": 41
+      "three": 36,
+      "two": 75
     },
     "en": {
-      "three": 45,
-      "two": 82
+      "three": 25,
+      "two": 57
     }
   },
   "layout": {
-    "tr": 2
+    "tr": 2,
+    "en": 1
   }
 }

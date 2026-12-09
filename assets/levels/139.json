@@ -13,18 +13,21 @@
       "count": 13
     }
   ],
-  "assist": 0.17,
+  "assist": 0.05,
   "minWordLen": 3,
   "guide": "none",
   "stars": {
     "tr": {
-      "three": 27,
-      "two": 33
+      "three": 22,
+      "two": 28
     },
     "en": {
-      "three": 29,
+      "three": 28,
       "two": 36
     }
+  },
+  "layout": {
+    "tr": 1
   },
   "template": "N-kelime"
 }
