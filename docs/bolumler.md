@@ -212,6 +212,7 @@ sonuna eklenir:
 | `mod=sonsuz` | Sonsuz modu açar (kilitliyken de); `tohum=123` aynı harf sırasını verir. |
 | `mod=ana` | Sıradaki bölümü açar. |
 | `reklam=yok` | Deneme reklamı "yüklenemedi" durumuna düşer; Karıştır düğmesi "reklam yok" görünür. |
+| `gecis=dene` | İki oyun arasına giren reklamın yerine deneme kartı gösterir; kural uygulamadakiyle aynıdır (5. bölümden ve açılıştan 4 dakika sonra, en az 90 saniye arayla). `gecis=hemen` beklemeleri kaldırır; `ilerleme=12` ile birlikte kullanılır. |
 | `joker=2` | Her jokerden o kadar (0–3) ile başlar. |
 
 Bağlantının açtığı ya da doldurduğu şey de kayda geçer: `ilerleme=23` ile
