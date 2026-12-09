@@ -4,15 +4,15 @@
 //
 // How to change them: docs/ios.md.
 
-// PLACEHOLDER. The bundle identifier registered in the company's Apple
-// Developer account goes here. codemagic.yaml refuses to build while this
-// still starts with "com.example.".
-WORDRIS_BUNDLE_ID = com.example.wordris
+// The bundle identifier registered in the company's Apple Developer
+// account. It cannot be changed once the first build has been uploaded to
+// App Store Connect.
+WORDRIS_BUNDLE_ID = com.diagrun.wordgame
 
-// PLACEHOLDER. The 10-character Apple Developer Team ID. The cloud build
-// takes the team from the signing files, so this is only needed for building
-// on a Mac with automatic signing.
-WORDRIS_TEAM_ID =
+// The Apple Developer Team ID. The cloud build takes the team from the
+// signing files; this is for building on a Mac with automatic signing and
+// for Xcode Cloud.
+WORDRIS_TEAM_ID = 9TLRT2N8SF
 
 // The name under the icon on the home screen; the code name until the store
 // name is chosen.

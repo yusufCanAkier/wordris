@@ -27,6 +27,10 @@ void main() {
           reason: name,
         );
       }
+      // The identifiers registered in the Apple Developer account; the
+      // cloud build refuses a placeholder.
+      expect(identity, contains('WORDRIS_BUNDLE_ID = com.diagrun.wordgame\n'));
+      expect(identity, contains('WORDRIS_TEAM_ID = 9TLRT2N8SF\n'));
     });
 
     test('is read by every build configuration', () {

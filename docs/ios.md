@@ -15,14 +15,14 @@ Dosya: `ios/AppIdentity.xcconfig`
 
 | Değer | Şu an | Ne zaman değişir |
 | --- | --- | --- |
-| `WORDRIS_BUNDLE_ID` | `com.example.wordris` (**yer tutucu**) | Kullanıcı Apple Developer'da bundle kimliğini kaydedince |
-| `WORDRIS_TEAM_ID` | boş (**yer tutucu**) | Yalnızca Mac'te ya da Xcode Cloud'da derlenecekse; Codemagic takımı imza dosyalarından alır |
+| `WORDRIS_BUNDLE_ID` | `com.diagrun.wordgame` (Apple Developer'da kayıtlı) | İlk derleme yüklendikten sonra değişmez |
+| `WORDRIS_TEAM_ID` | `9TLRT2N8SF` | Değişmez. Mac'te ve Xcode Cloud'da derlemek için gerekir; Codemagic takımı imza dosyalarından alır |
 | `WORDRIS_DISPLAY_NAME` | `wordris` | Mağaza adı seçilince (simgenin altındaki ad) |
 
 Xcode projesi, `Info.plist` ve `codemagic.yaml` bu değerleri buradan okur;
 başka hiçbir yere yazılmaz (`test/ios_project_test.dart` bunu denetler).
-Bundle kimliği yer tutucuyken bulut derlemesi ilk adımda durur ve nedenini
-yazar.
+Bundle kimliği boş ya da `com.example.` ile başlayan bir yer tutucuysa bulut
+derlemesi ilk adımda durur ve nedenini yazar.
 
 Bundle kimliği, ilk derleme App Store Connect'e yüklendikten sonra
 **değiştirilemez**. Oyuncu bu kimliği görmez; mağaza adından bağımsız seçilir.
