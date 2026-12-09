@@ -314,6 +314,34 @@ olarak kaldı; o hedefin hâlâ üstünde.
   değiştiği durum artar (Türkçe %1 → %7, İngilizce %0,5 → %23): oyuncu yine
   bir hamleyle kalır, ama tepsiden bir harf değişmiş olur.
 
+## Jokerlerin etkisi (9 Aralık 2026)
+
+Aynı 59 zor ve boss bölüm, her dilde 100 oyun, gündelik bot
+(`tool/sim/mixer_stats.dart --jokers`). Bot yardımı yalnızca puan getiren bir
+hamle görmediğinde ve tahtada iki satır ya da daha az yer kaldığında
+kullanır: önce ücretsiz karışım, sonra ipucu, joker harf, silgi, en son
+reklamlı karışım. Joker harfi ve silgiyi en iyi yere koyduğu için sayılar üst
+sınıra yakındır. Kazanç yardımsız geçme oranına göre puandır.
+
+| Yardım | Türkçe | İngilizce | Tasarımın hedefi |
+| --- | --- | --- | --- |
+| Yardımsız | %59,6 | %62,8 | %63 |
+| 2 ipucu | +6,4 | +7,9 | — |
+| 2 silgi | +25,1 | +27,0 | +2 |
+| 2 joker harf | +12,4 | +14,7 | +4 |
+| Ücretsiz Mixer + 2 ipucu | +10,6 | +14,9 | +9 |
+| Ücretsiz Mixer + 2 silgi | +23,9 | +26,9 | +9 |
+| Ücretsiz Mixer + 2 joker harf | +13,6 | +17,6 | +9 |
+| 3 Mixer + 2 silgi | +26,9 | +28,9 | +15 |
+| 3 Mixer + 2 joker harf | +21,4 | +23,7 | +15 |
+
+Silgi ve joker harf hedefin çok üstünde. Silgi en güçlüsü: harf silinince
+üstündekiler düşer ve yeni kelimeler zincirlenebilir; bot da en çok kelime
+patlatan harfi seçiyor. Ayar önerisi (henüz uygulanmadı): silginin düşürdüğü
+harfler kelime patlatmasın (yalnızca yer açsın); joker harf bir denemede en
+çok 1 kez kullanılsın ya da kelime puanını yarıya indirsin. Sonra ölçüm
+yinelenmeli.
+
 ## Bilinen sınırlar
 
 - Bot bir insan değil: ileriye dönük plan yapmaz, engel bölümlerinde gezinir.
