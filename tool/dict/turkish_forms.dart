@@ -4,8 +4,9 @@
 // invent one. The rule is written down for players in docs/sozluk.md.
 //
 // Suffix templates use the usual notation: `A` is a/e and `I` is ı/i/u/ü by
-// vowel harmony, `D` is d/t, `C` is c/ç, and a leading `(x)` is a buffer letter that is
-// only written between two vowels (a consonant) or two consonants (a vowel).
+// vowel harmony, `D` is d/t, `C` is c/ç, and a leading `(x)` is a buffer
+// letter that is only written between two vowels (a consonant) or two
+// consonants (a vowel).
 
 const _vowels = 'aeıioöuü';
 const _voiceless = 'fstkçşhp';
@@ -367,8 +368,9 @@ Iterable<String> _negative(_Stem stem) sync* {
 /// YEMEK are not in Zemberek's dictionary file at all; before a Y their
 /// stems narrow (DİYOR, YİYEN) but not always (DEYİP), so both shapes are
 /// tried. O, BU and ŞU take an N before every suffix; BANA, SANA, the forms
-/// of SU and NE, the question particle with its person endings and a few
-/// words with -Kİ are simply irregular.
+/// of SU and NE, the question particle with its person endings, the forms
+/// of the old verb İMEK (İDİ, İSE, İKEN) and a few words with -Kİ are
+/// simply irregular.
 const irregularVerbStems = ['de', 'di', 'ye', 'yi', 'denil'];
 const irregularNominalStems = ['on', 'bun', 'şun'];
 final irregularForms = [

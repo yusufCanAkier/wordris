@@ -187,6 +187,29 @@ doğrula; atıf ya da "aynı lisansla paylaş" şartı olan kaynak kullanıcı o
 olmadan eklenmez. Lisans metinleri `third_party/` altında durur ve uygulamanın
 lisans ekranına `lib/main.dart` içinden eklenir.
 
+Her dilin iki listesi vardır (ayrıntı: `docs/sozluk.md`):
+
+- **Oyun katmanı** (`<dil>.txt`): tahtada kendiliğinden patlayan, harf
+  dağıtımının, ipucunun, botların ve bölüm kurucunun kullandığı kelimeler.
+  `Dictionary.contains` bunu sorar; `DictionaryRepository.load` yalnızca bunu
+  yükler.
+- **Geniş katman** (`<dil>.wide.txt`): yalnızca oyuncu kelimeyi kendi seçip
+  gönderdiğinde (bonus turu) sayılan ek kelimeler. `Dictionary.accepts` iki
+  katmana birden bakar; `DictionaryRepository.loadWide` ikisini de yükler.
+- Başında `!` olan satır **gizli** kelimedir (kaba ya da sakıncalı): geçerli
+  sayılır ve puan verir ama oyun onu önermez, ona doğru harf dağıtmaz ve
+  ekranda göstermez (`Dictionary.isHidden`). Oyuncuya bir kelime gösteren yeni
+  bir yer eklenirse bu denetim orada da yapılmalı. Liste
+  `tool/dict/blocklist.<dil>.txt` içindedir; elle yazılır, başka bir listeden
+  kopyalanmaz.
+- Türkçe çekimli biçimler `tool/dict/turkish_forms.dart` içindeki eklerle
+  üretilir ve yalnızca sıklık listesinde geçenler alınır; yeni bir ek
+  eklenince `docs/sozluk.md` içindeki tablo da güncellenir.
+
+Kelime listesi değişince 1, 4 ve 17. bölümlerin senaryoları
+(`test/levels_test.dart` denetler) ve bölüm dengesi etkilenir; yukarıdaki
+"Bölüm verisi ve denge" adımları uygulanır.
+
 ## Depo ve yayın
 
 - `main` dalına doğrudan gönderme; dal aç, PR aç, CI yeşil olsun.

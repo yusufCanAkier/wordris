@@ -52,7 +52,7 @@ Kelime dili, ses ve titreşim ana ekrandan seçilir.
 | [docs/kayit-ve-olcum.md](docs/kayit-ve-olcum.md) | Cihazdaki kayıt, istatistikler, ölçüm olayları. |
 | [docs/ios.md](docs/ios.md) | iOS uygulaması: kimlik, derleme, TestFlight. |
 | [docs/prototip.md](docs/prototip.md) | İkinci deneme sürümü: oyun hissi ve harf dağıtımı. |
-| [docs/sozluk.md](docs/sozluk.md) | Kelime listelerinin kaynağı ve lisansı. |
+| [docs/sozluk.md](docs/sozluk.md) | Kelime listeleri: oyun ve geniş katman, Türkçe çekim kuralı, kaba söz süzgeci, kaynak ve lisans. |
 
 ## PR'lar kendiliğinden birleşir
 
