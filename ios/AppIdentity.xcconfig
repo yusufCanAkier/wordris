@@ -14,6 +14,7 @@ WORDRIS_BUNDLE_ID = com.diagrun.wordgame
 // for Xcode Cloud.
 WORDRIS_TEAM_ID = 9TLRT2N8SF
 
-// The name under the icon on the home screen; the code name until the store
-// name is chosen.
-WORDRIS_DISPLAY_NAME = wordris
+// The store name: the name under the icon on the home screen and the one iOS
+// uses in its own prompts and in Settings. The same name is in
+// lib/app/app_name.dart and in web/.
+WORDRIS_DISPLAY_NAME = Lettiko

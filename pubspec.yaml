@@ -1,5 +1,5 @@
 name: wordris
-description: "Wordris (kod adı): düşen harflerle kelime oyunu prototipi"
+description: "Lettiko (kod adı wordris): düşen harflerle kelime oyunu"
 publish_to: none
 
 version: 0.1.0+1

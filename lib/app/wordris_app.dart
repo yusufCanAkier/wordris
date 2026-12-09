@@ -3,6 +3,7 @@ import 'dart:ui' show PointerDeviceKind;
 import 'package:material_ui/material_ui.dart';
 import 'package:wordris_core/wordris_core.dart';
 
+import 'app_name.dart';
 import 'feedback/game_feedback.dart';
 import 'feedback/key_value_store.dart';
 import 'feedback/settings.dart';
@@ -102,7 +103,7 @@ class _WordrisAppState extends State<WordrisApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'wordris',
+      title: appName,
       debugShowCheckedModeBanner: false,
       theme: buildWordrisTheme(),
       // The map and the sheets scroll by dragging with a mouse too, for

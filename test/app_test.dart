@@ -502,6 +502,7 @@ void main() {
         'endless mode beside it', (tester) async {
       await _pumpApp(tester);
 
+      expect(find.text('Lettiko'), findsOneWidget);
       expect(find.text('Oyna'), findsOneWidget);
       expect(_textOf(tester, 'play-level'), 'Bölüm 1');
       expect(find.text('Harita'), findsOneWidget);
