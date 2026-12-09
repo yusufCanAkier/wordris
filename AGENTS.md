@@ -206,6 +206,11 @@ boyutunda açılıp denenmeli.
   `onGameResize` çağırır. `PrototypeGame` tahtayı yalnızca boyut gerçekten
   değiştiyse yeniden yerleştirir; yoksa süren animasyon yarıda kesilir. Bu
   denetimi kaldırma.
+- Oyunun dışına giden bağlantılar `AppServices.openLink` ile telefonun
+  tarayıcısında açılır (`lib/app/services/links.dart`); ekranlar
+  `url_launcher`'ı doğrudan çağırmaz. Ana ekrandaki "Gizlilik politikası"
+  bağlantısı App Store incelemesi için gereklidir (5.1.1(i)); kaldırma,
+  adresi değişirse `links.dart` ile mağaza kaydındaki adresi birlikte değiştir.
 
 ## Kelime listeleri
 

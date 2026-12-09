@@ -42,7 +42,8 @@ Bundle kimliği, ilk derleme App Store Connect'e yüklendikten sonra
 | İzleme izni metni | Türkçe ve İngilizce; telefonun diline göre | `ios/Runner/tr.lproj/`, `en.lproj/InfoPlist.strings` |
 | SKAdNetwork listesi | Google'ın yayımladığı 50 kimlik (9 Aralık 2026) | `Info.plist` |
 | Eklentiler | Swift Package Manager; `Podfile` yok | Flutter 3.50 varsayılanı |
-| Sürüm | `pubspec.yaml` içindeki `version` (şu an 0.1.0); derleme numarasını bulut verir | `pubspec.yaml` |
+| Sürüm | `pubspec.yaml` içindeki `version` (şu an 1.0.0). Derleme numarasını bulut verir: TestFlight'taki en yüksek sürümün son derleme numarasının bir fazlası; sürüm yükselince kaldığı yerden saymaya devam eder | `pubspec.yaml`, `codemagic.yaml` |
+| Gizlilik politikası | Ana ekranın altındaki "Gizlilik politikası" bağlantısı sayfayı telefonun tarayıcısında açar (App Review 5.1.1(i)). Aynı adres App Store Connect'teki "Privacy Policy URL" alanına yazılır | `lib/app/services/links.dart` |
 
 Simge, açılış görseli ve web simgeleri (`web/favicon.png`, `web/icons/`) aynı
 taştan üretilir: `python3 tool/icons/make_icons.py` (Python 3 ve Pillow
@@ -254,6 +255,8 @@ yazıldı; ilk bulut derlemesinde görülecek:
 - Sesin ve titreşimin cihazdaki hâli: duyulup duyulmadığı, zamanında gelip
   gelmediği, sessiz anahtarına ve ses düğmelerine uyduğu, titreşimin gücü.
 - `audioplayers` ve `path_provider` paketlerinin iOS tarafının derlenmesi.
+- `url_launcher` paketinin iOS tarafının derlenmesi ve "Gizlilik
+  politikası" bağlantısının Safari'yi açması.
 - Reklamların tamamı: `google_mobile_ads`, `webview_flutter_wkwebview` ve
   `app_tracking_transparency` paketlerinin iOS tarafının derlenmesi;
   uygulamanın reklam kimliğiyle açılması; reklamın yüklenmesi, gösterilmesi

@@ -286,6 +286,17 @@ void main() {
       );
     });
 
+    test('takes the version from pubspec.yaml and counts the builds '
+        'itself', () {
+      expect(
+        read('pubspec.yaml'),
+        matches(RegExp(r'^version: \d+\.\d+\.\d+\+1$', multiLine: true)),
+      );
+      expect(workflow, isNot(contains('--build-name')));
+      expect(workflow, contains('get-latest-testflight-build-number'));
+      expect(workflow, contains(r'--build-number="$IOS_BUILD_NUMBER"'));
+    });
+
     test('runs on the machine the free minutes are for', () {
       expect(
         RegExp(
