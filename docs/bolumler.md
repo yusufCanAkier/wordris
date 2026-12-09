@@ -115,13 +115,14 @@ köşesindeki sayı bu oyunda kalan kullanım hakkıdır.
 | Joker | Ne yapar | Hamle sayılır mı |
 | --- | --- | --- |
 | **İpucu** | Kelime kuran bir hamleyi gösterir: tepsideki harf seçilir, sütun ve kurulacak kelime parlar. Önce hedefi ilerleten, sonra en uzun, sonra en çok puan getiren hamle. Bir sonraki hamleye ya da 6 saniyeye kadar durur. | Hayır |
-| **Silgi** | Dokunduğun serbest harfi (ya da bekleyen joker harfi) siler; üstündekiler düşer. Taşı, buzlu ve kilitli harfi silmez; öyle bir kareye dokunursan silgi harcanmaz. "Vazgeç" ile bırakılır. | Hayır |
+| **Silgi** | Bir sütunun en üstündeki serbest harfi (ya da bekleyen joker harfi) siler; hiçbir harf düşmez, kelime patlamaz, yalnızca yer açılır. Altında harf olan bir harfe, taşa, buzlu ya da kilitli harfe dokunursan silgi harcanmaz. "Vazgeç" ile bırakılır. | Hayır |
 | **Joker harf** | Tepsiye dördüncü bir harf olarak gelir (pembe, yıldızlı) ve bıraktığın yerde her harfin yerine geçer. Kendi puanı 0'dır; bir kelimede en çok 2 joker harf olur. Kelime çıkmazsa tahtada bekler. Bırakmadan önce düğmesinden "Geri al" ile geri alınır. | Evet |
 
 Kurallar:
 
-- Bir denemede (ve bir sonsuz oyunda) en çok **2 joker** kullanılır; "Devam
-  et" bu sayıyı sıfırlamaz. Bonus turunda joker yoktur.
+- Bir denemede (ve bir sonsuz oyunda) en çok **2 joker** kullanılır, bunların
+  en çok **1**'i joker harf olabilir; "Devam et" bu sayıları sıfırlamaz. Bonus
+  turunda joker yoktur.
 - Her jokerden en çok **3** tane birikir. Stoğu dolu bir joker kazanılırsa
   yeri olan başka bir jokere çevrilir (önce ipucu, sonra silgi, sonra joker
   harf); hiçbirinde yer yoksa kaybolur ve "stok dolu" bildirimi çıkar.
