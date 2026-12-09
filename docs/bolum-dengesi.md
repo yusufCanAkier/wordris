@@ -335,12 +335,30 @@ sınıra yakındır. Kazanç yardımsız geçme oranına göre puandır.
 | 3 Mixer + 2 silgi | +26,9 | +28,9 | +15 |
 | 3 Mixer + 2 joker harf | +21,4 | +23,7 | +15 |
 
-Silgi ve joker harf hedefin çok üstünde. Silgi en güçlüsü: harf silinince
-üstündekiler düşer ve yeni kelimeler zincirlenebilir; bot da en çok kelime
-patlatan harfi seçiyor. Ayar önerisi (henüz uygulanmadı): silginin düşürdüğü
-harfler kelime patlatmasın (yalnızca yer açsın); joker harf bir denemede en
-çok 1 kez kullanılsın ya da kelime puanını yarıya indirsin. Sonra ölçüm
-yinelenmeli.
+Silgi ve joker harf hedefin çok üstündeydi. Silgi en güçlüsüydü: harf
+silinince üstündekiler düşüyor ve yeni kelimeler zincirlenebiliyordu.
+
+**Ayar (9 Aralık 2026).** Silgi artık yalnızca bir sütunun en üstteki harfini
+siler (hiçbir harf düşmez, kelime patlamaz, yalnızca yer açılır) ve bir oyunda
+en çok 1 joker harf kullanılır (`GameConfig.wildsPerGame`). İngilizce'de
+reklamlı Mixer hakkı 1'e indi. Aynı ölçüm, yeniden (önceki sayı → yeni sayı):
+
+| Yardım | Türkçe | İngilizce | Tasarımın hedefi |
+| --- | --- | --- | --- |
+| 2 ipucu | +6,4 → +6,4 | +7,9 → +7,9 | — |
+| 2 silgi | +25,1 → +12,2 | +27,0 → +14,9 | +2 |
+| Joker harf (artık en çok 1) | +12,4 → +9,1 | +14,7 → +10,0 | +4 (2 joker harf) |
+| Ücretsiz Mixer + 2 ipucu | +10,6 → +10,6 | +14,9 → +14,9 | +9 |
+| Ücretsiz Mixer + 2 silgi | +23,9 → +14,0 | +26,9 → +18,1 | +9 |
+| Ücretsiz Mixer + joker harf | +13,6 → +10,2 | +17,6 → +14,6 | +9 |
+| Bütün Mixer hakları + 2 silgi | +26,9 → +20,1 | +28,9 → +21,7 | +15 |
+| Bütün Mixer hakları + joker harf | +21,4 → +18,5 | +23,7 → +18,9 | +15 |
+
+Etki yarı yarıya düştü ama hâlâ hedefin üstünde, en çok silgide. Bot silgiyi
+tahta neredeyse dolduğunda yer açmak için kullanıyor; hedefe inmek için kalan
+ayarlar: silginin yalnızca bir kez kullanılabilmesi ya da oyun başına toplam
+joker sınırının 2'den 1'e inmesi. Bot yardımı en iyi anda kullandığı için
+sayılar üst sınıra yakındır; gerçek oyuncu verisiyle yeniden bakılmalı.
 
 ## Bilinen sınırlar
 
