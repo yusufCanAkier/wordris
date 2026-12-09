@@ -1,4 +1,4 @@
-import 'sound_silent.dart' if (dart.library.js_interop) 'sound_web.dart';
+import 'sound_native.dart' if (dart.library.js_interop) 'sound_web.dart';
 
 /// The kinds of sound the game makes.
 enum SoundKind {
@@ -48,7 +48,8 @@ class SoundCue {
 
 /// Plays [SoundCue]s. Implementations must never throw: sound is optional.
 abstract class SoundPlayer {
-  /// Called on user input. Browsers only allow sound to start from there.
+  /// Called on user input. Browsers only allow sound to start from there;
+  /// the phone gets its clips ready and keeps its audio awake.
   void unlock();
 
   void play(SoundCue cue);
@@ -64,6 +65,7 @@ class SilentSoundPlayer implements SoundPlayer {
   void play(SoundCue cue) {}
 }
 
-/// The sound player for the platform the app runs on: synthesised Web Audio
-/// in the browser, silence elsewhere for now.
+/// The sound player for the platform the app runs on: Web Audio oscillators
+/// in the browser, rendered clips on the iPhone. Both play the notes of
+/// `soundScore`.
 SoundPlayer createSoundPlayer() => createPlatformSoundPlayer();

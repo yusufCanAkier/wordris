@@ -1,4 +1,4 @@
-import 'haptics_none.dart' if (dart.library.js_interop) 'haptics_web.dart';
+import 'haptics_native.dart' if (dart.library.js_interop) 'haptics_web.dart';
 
 enum HapticStrength {
   /// A letter landed or was picked.
@@ -12,8 +12,8 @@ enum HapticStrength {
 }
 
 /// Makes the device buzz. Kept behind an interface because the browser API
-/// (`navigator.vibrate`) does not exist in iOS Safari; the native apps will
-/// plug the system haptics in here.
+/// (`navigator.vibrate`) does not exist in iOS Safari; the phone apps use
+/// the system haptics.
 abstract class Haptics {
   /// Whether this device can vibrate at all.
   bool get isAvailable;

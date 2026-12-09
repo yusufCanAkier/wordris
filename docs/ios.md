@@ -145,11 +145,32 @@ sürümüyle kurar ve Xcode'un beklediği ayar dosyasını üretir. **Bu betik h
    başlangıç koşulu olarak her gönderim yerine etiket ya da elle başlatma
    seçilir.
 
+## Ses ve titreşim
+
+Oyunun sesleri ve titreşimleri iOS'ta da çalışır; ana ekrandaki **Ses** ve
+**Titreşim** ayarları ikisini de kapatır. Kod `lib/app/feedback/` içindedir.
+
+| Konu | iOS'ta nasıl | Yer |
+| --- | --- | --- |
+| Sesler | Tarayıcıdakiyle aynı notalar. Notalar tek yerde yazılıdır; tarayıcı bunları kendi üretir, iOS'ta uygulama ilk dokunuşta kısa ses dosyalarına çevirir (uygulamanın geçici klasörüne, 1 MB'den az) | `sound_score.dart`, `sound_synth.dart` |
+| Çalma | `audioplayers` paketi (MIT, ücretsiz). Her ses için önceden yüklenmiş bir çalıcı; aynı ses üst üste istenirse baştan başlar | `sound_clips.dart`, `sound_native.dart` |
+| Sessiz mod | Telefonun yanındaki sessiz anahtarı (ya da Eylem düğmesi) sessizdeyken oyun da sessizdir. Ekran kilitlenince ses kesilir | iOS ses kategorisi "ambient" |
+| Ses düzeyi | Telefonun ses düğmeleri oyunun sesini ayarlar | aynı |
+| Oyuncunun müziği | Arkada çalan müzik ya da podcast durmaz; oyun sesleri üstüne çalar | aynı |
+| Gecikme | Oyuncu ekrana dokundukça ses donanımı uyanık tutulur (duyulmayan bir döngü), son dokunuştan 20 saniye sonra bırakılır. Geç kalacak ses (250 ms'den fazla) hiç çalınmaz | `sound_clips.dart` |
+| Titreşim | Flutter'ın kendi dokunsal geri bildirimi (paket yok): hafif, orta, güçlü darbe. iPhone'un ses ve dokunuş ayarlarında sistem dokunuşları kapalıysa titreşim de olmaz | `haptics_native.dart` |
+
+Ses üç kez üst üste çalınamazsa oyun o oturumda sessiz devam eder; oyun
+hiçbir durumda ses yüzünden durmaz. Ses için izin istenmez; `Info.plist`'e ve
+gizlilik bildirimine ek gerekmedi.
+
+Seslerin tarayıcıdakiyle aynı olduğu Chrome'un kendi ses üretimiyle
+karşılaştırılarak ölçüldü (her nota ayrı ayrı; yükseklik, süre ve ses düzeyi
+aynı). **Gerçek bir iPhone'da ise hiç dinlenmedi**; aşağıdaki "İlk derlemede
+bakılacaklar" listesi bunun içindir.
+
 ## iOS'ta henüz olmayanlar
 
-- **Ses ve titreşim.** İkisi de şu an yalnızca tarayıcıda çalışıyor
-  (`sound_silent.dart`, `haptics_none.dart`); iOS'ta oyun sessizdir ve
-  titreşim ayarı etkisizdir.
 - **Reklam ve ölçüm.** Tarayıcıdaki gibi deneme kartı ve hata ayıklama
   günlüğü; gerçek servisler bağlanmadı.
 - **Bölüm bağlantıları** (`?bolum=38` gibi) yalnızca tarayıcı adresinde
@@ -167,9 +188,38 @@ yazıldı; ilk bulut derlemesinde görülecek:
 - Codemagic'in imzalama adımları ve TestFlight'a yükleme.
 - Simgenin ve açılış ekranının cihazdaki görünümü.
 - Xcode Cloud betiği.
+- Sesin ve titreşimin cihazdaki hâli: duyulup duyulmadığı, zamanında gelip
+  gelmediği, sessiz anahtarına ve ses düğmelerine uyduğu, titreşimin gücü.
+- `audioplayers` ve `path_provider` paketlerinin iOS tarafının derlenmesi.
 
 Linux'ta denetlenebilenler denetlendi: Xcode projesi `xcodeproj` aracıyla
 açılıyor ve bundle kimliği `ios/AppIdentity.xcconfig`'ten çözülüyor;
 Codemagic'in imza ayarlayan aracı (`xcode-project use-profiles`) sahte bir
 profille bu projede doğru hedefi buluyor; `Info.plist` ve gizlilik bildirimi
 geçerli; Dart kodu tarayıcı dışı hedef için çözümleniyor ve testleri geçiyor.
+Ses tarafında: üretilen ses dosyaları Chrome'un ürettiği sesle karşılaştırıldı;
+çalıcıya giden çağrılar (ses kategorisi, yükleme, çalma, baştan başlatma)
+sahte bir cihazla test edildi (`test/sound_test.dart`).
+
+## İlk derlemede bakılacaklar
+
+İlk TestFlight derlemesi telefona kurulunca, ses ve titreşim için:
+
+1. Telefonun sesi açık ve sessiz anahtarı kapalıyken bir bölüm aç. Harfe
+   dokununca, harf yerine oturunca ve kelime patlayınca ses geliyor mu?
+2. Ses hareketle aynı anda mı geliyor, yoksa gözle görülür biçimde geç mi?
+   Özellikle bir süre dokunmadan bekledikten sonraki ilk seste.
+3. Sessiz anahtarını sessize al: oyun sesi kesilmeli. Geri aç: ses dönmeli.
+4. Oyundayken ses düğmelerine bas: oyun sesi kısılıp açılmalı.
+5. Müzik uygulamasında bir şarkı başlat, oyuna dön: şarkı durmamalı, oyun
+   sesleri üstüne duyulmalı.
+6. Harf yerleşirken, kelime patlarken ve zincirde titreşim hissediliyor mu;
+   gücü az mı, çok mu?
+7. Ana ekrandan **Ses**'i kapat: ses kesilmeli. **Titreşim**'i kapat:
+   titreşim kesilmeli.
+8. Oyundayken ana ekrana çık, bir dakika sonra dön (ya da bir arama gelsin):
+   ses hâlâ çalışıyor mu?
+9. Sesler tarayıcıdaki oyuna göre kısık ya da fazla yüksek mi?
+
+Derleme "audioplayers" ya da "path_provider" adını anan bir hatayla durursa
+Codemagic'teki hata satırı yeterlidir; düzeltme depoda yapılır.
