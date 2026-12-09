@@ -33,6 +33,7 @@ bitmelidir.
 | `assets/dict/` | Üretilmiş kelime listeleri. Elle düzenlenmez. |
 | `assets/levels/` | Bölüm verisi: `001.json` … `300.json`, `index.json`, `scripts.<dil>.json`. |
 | `tool/dict/` | Kelime listelerini üreten betik ve sabitlenmiş kaynaklar. |
+| `tool/icons/` | Uygulama simgesini, açılış görselini ve web simgelerini çizen betik (`python3 tool/icons/make_icons.py`; Python 3 ve Pillow). Bu görseller elle düzenlenmez. |
 | `tool/sim/` | Bölümleri botla oynatan ölçüm ve ayar araçları; `mixer_stats.dart` Mixer'i ölçer. |
 | `tool/levels/` | 61–300 arası bölümleri üreten araç; bölüm dosyalarını okuyup yazan kod; 4. bölümün Mixer senaryosunu çizen `mixer_script.dart` ve 17. bölümün joker harf senaryosunu çizen `wild_script.dart`. |
 | `docs/` | Türkçe dokümanlar. |
