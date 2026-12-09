@@ -25,6 +25,10 @@ class TapSelectView extends PrototypeGame {
   Cell? _pressCell;
   bool _sliding = false;
 
+  // A bonus round cannot be lost, and its board starts full.
+  @override
+  bool get warnsOfDanger => false;
+
   // Room for the letters waiting above the grid; a bonus round has none.
   @override
   double get topCells => session.rules.rainPerTurn == 0 ? 0.35 : 0.9;
@@ -205,6 +209,18 @@ class TapSelectView extends PrototypeGame {
     game.clearSelection();
     _playTurn(round.stop());
   }
+
+  /// Ends a bonus round that ran out of words and is not being mixed.
+  void endOutOfWords() {
+    final round = game;
+    if (round is! BonusGame || busy) return;
+    final events = round.endOutOfWords();
+    if (events.isNotEmpty) _playTurn(events);
+  }
+
+  // The rules drop the selection when the letters change places.
+  @override
+  void onMixStarted() => _showSelection();
 
   void clearSelection() {
     game.clearSelection();

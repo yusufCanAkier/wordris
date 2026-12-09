@@ -1,4 +1,5 @@
 import '../board.dart';
+import '../cell.dart';
 import '../config.dart';
 import '../events.dart';
 import '../level.dart';
@@ -168,6 +169,24 @@ class LevelGame extends TurnBasedGame {
       redealTray(mustHelp: true),
       ..._judge(),
     ];
+  }
+
+  /// A level that teaches the Mixer draws the mixed board by hand. It is
+  /// used for the first mix, as long as the letters still lie as the level
+  /// laid them out.
+  @override
+  List<String>? scriptedMix(List<Cell> cells) {
+    final rows = script?.mixed ?? const <String>[];
+    if (rows.isEmpty || mixesUsed > 0) return null;
+    final offset = board.height - rows.length;
+    final letters = <String>[];
+    for (final cell in cells) {
+      final row = cell.row - offset;
+      if (row < 0) return null;
+      // Every letter is one UTF-16 unit.
+      letters.add(rows[row].substring(cell.col, cell.col + 1));
+    }
+    return letters;
   }
 
   @override

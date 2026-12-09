@@ -2,10 +2,12 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wordris_core/wordris_core.dart';
 
+import '../game/prototype_game.dart';
 import '../game/tap_select_view.dart';
 import '../score_display.dart';
 import '../services/app_services.dart';
 import '../theme.dart';
+import 'mixer_button.dart';
 import 'play_widgets.dart';
 
 /// Loads the word list and opens bonus round [number].
@@ -52,6 +54,7 @@ class BonusScreen extends StatefulWidget {
     required this.language,
     required this.dictionary,
     required this.number,
+    this.game,
   });
 
   final AppServices services;
@@ -59,23 +62,43 @@ class BonusScreen extends StatefulWidget {
   final Dictionary dictionary;
   final int number;
 
+  /// The round to play instead of the one [number] deals; for tests.
+  @visibleForTesting
+  final BonusGame? game;
+
   @override
   State<BonusScreen> createState() => BonusScreenState();
 }
 
-class BonusScreenState extends State<BonusScreen> {
+class BonusScreenState extends State<BonusScreen> with MixerHost<BonusScreen> {
   late final TapSelectView view = TapSelectView(
-    BonusGame(
-      number: widget.number,
-      language: widget.language,
-      dictionary: widget.dictionary,
-    ),
+    widget.game ??
+        BonusGame(
+          number: widget.number,
+          language: widget.language,
+          dictionary: widget.dictionary,
+        ),
     feedback: widget.services.feedback,
   )..revision.addListener(_onGameChanged);
 
   bool _booked = false;
 
   BonusGame get game => view.game as BonusGame;
+
+  @override
+  AppServices get mixerServices => widget.services;
+
+  @override
+  PrototypeGame get mixerView => view;
+
+  @override
+  String get mixerMode => 'bonus';
+
+  @override
+  Map<String, Object?> get mixerDetails => {'number': widget.number};
+
+  /// True while the round is out of words and the offer to mix is up.
+  bool get _offersMix => game.outOfWords && !view.busy && !view.finished;
 
   @override
   void dispose() {
@@ -85,6 +108,8 @@ class BonusScreenState extends State<BonusScreen> {
 
   void _onGameChanged() {
     if (view.finished) _book();
+    // Out of words with no mix left to offer: the round is over.
+    if (_offersMix && !mixerLook.offers) view.endOutOfWords();
   }
 
   /// Keeps the result; a round counts as played once anything was scored
@@ -209,6 +234,8 @@ class BonusScreenState extends State<BonusScreen> {
                   'En az ${game.rules.minWordLength} harfli kelimeyi Gönder '
                       'ile onayla.',
                   'Yukarıdan yeni harf gelmez. Kelime kalmayınca bonus biter.',
+                  'Karıştır düğmesi harflerin yerini değiştirir; bir kez '
+                      'ücretsizdir. Kelime kalmayınca da önerilir.',
                   'Kaybetmek yok, süre yok. Topladığın puan kademeni belirler.',
                   'Bitir ile istediğin an bitirebilirsin. Her bonus bir kez '
                       'oynanır.',
@@ -233,6 +260,34 @@ class BonusScreenState extends State<BonusScreen> {
             visible: !view.hasInteracted,
             height: -1,
           ),
+          if (_offersMix && mixerLook.offers)
+            ResultCard(
+              key: const ValueKey('out-of-words'),
+              children: [
+                const ResultTitle('Kelime kalmadı'),
+                const ResultNote(
+                  'Harfleri karıştırırsan yeni kelimeler çıkar. İstersen '
+                  'bonusu burada bitir.',
+                ),
+                CardButton(
+                  key: const ValueKey('mix-and-continue'),
+                  label: 'Karıştır ve sürdür',
+                  detail: switch (mixerLook) {
+                    MixerLook.free => 'ücretsiz',
+                    MixerLook.ad => 'reklam izle',
+                    _ => 'reklam yok · yine de dene',
+                  },
+                  onPressed: mixerBusy ? null : useMixer,
+                ),
+                CardButton(
+                  key: const ValueKey('end-bonus'),
+                  label: 'Bonusu bitir',
+                  primary: false,
+                  onPressed: mixerBusy ? null : view.endOutOfWords,
+                ),
+                const SizedBox(height: 8),
+              ],
+            ),
           if (view.finished)
             ResultCard(
               key: const ValueKey('bonus-result'),
@@ -270,7 +325,18 @@ class BonusScreenState extends State<BonusScreen> {
               ],
             ),
         ],
-        controls: (context) => _WordControls(view: view, onFinish: _finish),
+        controls: (context) => _WordControls(
+          view: view,
+          onFinish: _finish,
+          mixer: MixerButton(
+            key: const ValueKey('mixer-button'),
+            look: mixerLook,
+            enabled: mixerEnabled,
+            onPressed: useMixer,
+            width: 52,
+            height: 48,
+          ),
+        ),
       ),
     );
   }
@@ -352,10 +418,15 @@ class TierBar extends StatelessWidget {
 /// Clear, submit (showing the word being spelled) and finish, in one row of
 /// 48 point buttons.
 class _WordControls extends StatelessWidget {
-  const _WordControls({required this.view, required this.onFinish});
+  const _WordControls({
+    required this.view,
+    required this.onFinish,
+    required this.mixer,
+  });
 
   final TapSelectView view;
   final VoidCallback onFinish;
+  final Widget mixer;
 
   static final _side = OutlinedButton.styleFrom(
     padding: const EdgeInsets.symmetric(horizontal: 6),
@@ -375,7 +446,10 @@ class _WordControls extends StatelessWidget {
             key: const ValueKey('clear-word'),
             onPressed: word.isEmpty ? null : view.clearSelection,
             style: _side,
-            child: const Text('Temizle', maxLines: 1),
+            child: const FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text('Temizle', maxLines: 1),
+            ),
           ),
         ),
         const SizedBox(width: 8),
@@ -438,6 +512,8 @@ class _WordControls extends StatelessWidget {
             child: const Text('Bitir', maxLines: 1),
           ),
         ),
+        const SizedBox(width: 8),
+        mixer,
       ],
     );
   }

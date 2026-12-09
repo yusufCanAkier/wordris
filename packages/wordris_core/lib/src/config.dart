@@ -74,10 +74,11 @@ abstract final class GameConfig {
 
   /// Raw score needed for bronze, silver and gold, per language: 0.65 and
   /// 1.2 times the median of a player who picks words at random and 0.8
-  /// times that of one who always picks the longest (tool/sim, --bonus).
+  /// times that of one who always picks the longest; both take the free
+  /// mix when the words run out (tool/sim, --bonus).
   static const bonusThresholds = {
-    'tr': [55, 100, 155],
-    'en': [55, 100, 170],
+    'tr': [65, 120, 160],
+    'en': [55, 105, 175],
   };
 
   // ---- Endless mode ------------------------------------------------------
@@ -108,6 +109,50 @@ abstract final class GameConfig {
   /// Seconds counted down before the letters fall again after a
   /// "continue".
   static const endlessResumeCountdown = 3;
+
+  // ---- Mixer -------------------------------------------------------------
+
+  /// Mixes per attempt (and per endless game or bonus round): the free
+  /// ones, then the ones an ad pays for. English gets one ad mix fewer: a
+  /// mix helps far more there (docs/bolum-dengesi.md).
+  static const freeMixes = 1;
+  static const adMixes = {'tr': 2, 'en': 1};
+  static const defaultAdMixes = 2;
+
+  static int adMixesFor(String languageCode) =>
+      adMixes[languageCode] ?? defaultAdMixes;
+
+  /// A board with fewer free letters than this is not mixed.
+  static const mixMinTiles = 4;
+
+  /// Shuffles tried at most.
+  static const mixTries = 200;
+
+  /// How many acceptable shuffles are compared; the mix takes the one that
+  /// leaves most words to make, so fewer of them make a weaker Mixer. Per
+  /// language: a shuffled English board opens words far more readily than
+  /// a Turkish one.
+  static const mixCandidates = {'tr': 8, 'en': 2};
+  static const defaultMixCandidates = 8;
+
+  static int mixCandidatesFor(String languageCode) =>
+      mixCandidates[languageCode] ?? defaultMixCandidates;
+
+  /// A shuffle counts only if at least one free letter in this many has
+  /// changed.
+  static const mixMinChangedShare = 3;
+
+  /// Letter swaps the repair of a shuffle may take.
+  static const mixRepairSwaps = 100;
+
+  /// Bonus round: words counted when a mixed board is rated.
+  static const mixPathWords = 10;
+
+  /// Seconds the letters take to change places.
+  static const mixSeconds = 0.6;
+
+  /// Seconds the endless mode waits after a mix before letters fall again.
+  static const endlessMixResumeSeconds = 1.0;
 
   // ---- Rewarded ads ------------------------------------------------------
 

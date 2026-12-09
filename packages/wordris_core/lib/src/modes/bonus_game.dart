@@ -1,8 +1,10 @@
+import 'package:meta/meta.dart';
+
 import '../config.dart';
 import '../dictionary.dart';
 import '../events.dart';
 import '../language.dart';
-import '../path_word_finder.dart';
+import '../mixer.dart';
 import '../rng.dart';
 import '../rules.dart';
 import 'tap_select_game.dart';
@@ -30,8 +32,7 @@ class BonusGame extends TapSelectGame {
     required super.language,
     required super.dictionary,
     required super.seed,
-  }) : _paths = PathWordFinder(dictionary),
-       super(rules: const GameRules(initialRows: 8, rainPerTurn: 0));
+  }) : super(rules: const GameRules(initialRows: 8, rainPerTurn: 0));
 
   /// Bonus round [number] (1 is the one after level 5). The board is drawn
   /// again, with the next seed, until it is rich enough in words.
@@ -54,13 +55,38 @@ class BonusGame extends TapSelectGame {
     return game;
   }
 
+  /// A round on a hand-drawn board ([GameSession.placeStartingRows]), for
+  /// tests that need to know what is on it.
+  @visibleForTesting
+  factory BonusGame.fromRows({
+    required List<String> rows,
+    required Language language,
+    required Dictionary dictionary,
+    int number = 1,
+  }) {
+    final game = BonusGame._(
+      number: number,
+      language: language,
+      dictionary: dictionary,
+      seed: bonusSeed(number, language.code),
+    );
+    game.board.occupiedCells.toList().forEach(game.board.removeTile);
+    game.placeStartingRows(rows);
+    return game;
+  }
+
   static const maxDraws = 40;
 
   final int number;
-  final PathWordFinder _paths;
+
+  bool _outOfWords = false;
+
+  /// True while no word is left and the round waits for the player to mix
+  /// the board or to end the round.
+  bool get outOfWords => _outOfWords;
 
   bool _isRich() {
-    final words = _paths.findWords(board).keys;
+    final words = paths.findWords(board).keys;
     final long = words
         .where((word) => word.runes.length >= GameConfig.bonusLongWordLength)
         .length;
@@ -91,8 +117,27 @@ class BonusGame extends TapSelectGame {
     if (events.isEmpty || events.first is WordRejected || isOver) {
       return events;
     }
-    if (_paths.hasWord(board)) return events;
+    if (paths.hasWord(board)) return events;
+    // A mix that would bring words back is offered before the round ends.
+    if (planMix() != null) {
+      _outOfWords = true;
+      return [...events, const WordsRanOut()];
+    }
     return [...events, end(GameOverReason.noWordsLeft)];
+  }
+
+  @override
+  List<GameEvent> applyMix(MixPlan plan) {
+    final events = super.applyMix(plan);
+    if (events.isNotEmpty) _outOfWords = false;
+    return events;
+  }
+
+  /// Ends a round that has run out of words and is not being mixed.
+  List<GameEvent> endOutOfWords() {
+    if (isOver || !_outOfWords) return const [];
+    _outOfWords = false;
+    return [end(GameOverReason.noWordsLeft)];
   }
 
   /// A bonus round has no turns to give up.

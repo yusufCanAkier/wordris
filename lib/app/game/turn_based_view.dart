@@ -90,12 +90,34 @@ class TurnBasedView extends PrototypeGame {
   @override
   double get bannerHeight => guidePhase == null ? 0.3 : 0.58;
 
-  /// Centre of tray slot [index], below the grid.
+  /// While true the board and the tray take no input: a lesson waits for
+  /// something else to be done first.
+  bool inputLocked = false;
+
+  /// Side of the square kept free at the right of the tray for the Mixer
+  /// button, which the screen lays over the canvas.
+  double get mixerSize => (board.cell * 0.95).clamp(48.0, 64.0);
+
+  /// Centre of the Mixer button in canvas coordinates; null until the
+  /// board has been laid out.
+  Vector2? get mixerSpot => laidOut
+      ? toCanvas(
+          Vector2(board.size.x - mixerSize / 2, board.size.y + board.cell),
+        )
+      : null;
+
+  /// Centre of tray slot [index], below the grid. The tray sits in the
+  /// middle of the room the Mixer button leaves, drawn closer together
+  /// when that room is tight.
   Vector2 slotCenter(int index) {
-    final spacing = board.cell * 1.4;
-    final middle = (game.tray.length - 1) / 2;
+    final room = board.size.x - mixerSize - board.cell * 0.1;
+    final count = game.tray.length;
+    final spacing = count < 2
+        ? 0.0
+        : math.min(board.cell * 1.4, (room - board.cell) / (count - 1));
+    final middle = (count - 1) / 2;
     return Vector2(
-      board.size.x / 2 + (index - middle) * spacing,
+      room / 2 + (index - middle) * spacing,
       board.size.y + board.cell * 1.0,
     );
   }
@@ -124,6 +146,7 @@ class TurnBasedView extends PrototypeGame {
     if (guide == GuideLevel.none ||
         guidePhase != null ||
         _suggested != null ||
+        inputLocked ||
         busy ||
         session.isOver) {
       return;
@@ -259,7 +282,7 @@ class TurnBasedView extends PrototypeGame {
 
   @override
   void pointerDown(Vector2 canvasPoint) {
-    if (session.isOver) return;
+    if (session.isOver || inputLocked || mixing) return;
     _playerActed();
     final point = toBoard(canvasPoint);
     _pressPoint = point;
@@ -413,6 +436,29 @@ class TurnBasedView extends PrototypeGame {
       }
       _shownTray = [...event.tiles];
       selectedSlot = 0;
+      _styleTray();
+      return 0.2;
+    });
+  }
+
+  @override
+  void onMixStarted() {
+    _playerActed();
+    board.hintCells = const {};
+  }
+
+  /// The exchanged tray letter bursts and the new one grows in its slot.
+  @override
+  void onHandLetterSwapped(HandLetterSwapped event) {
+    enqueue(() {
+      board.release(event.before)?.pop(Pace.burst);
+      final slot = game.tray.indexWhere((tile) => tile.id == event.after.id);
+      if (slot >= 0) {
+        board.ensureTile(event.after, slotCenter(slot))
+          ..snapTo(slotCenter(slot))
+          ..appear();
+      }
+      _shownTray = [...game.tray];
       _styleTray();
       return 0.2;
     });

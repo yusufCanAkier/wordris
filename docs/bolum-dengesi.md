@@ -32,6 +32,7 @@ dart run tool/sim/sim.dart --bonus                  # bonus kademe eşikleri
 dart run tool/sim/tune.dart                         # ilk 60 bölümü tasarımdaki orana getir
 dart run tool/sim/try.dart 55 assist=0,0.1 goal=14,18   # tek bölümde "ya şöyle olsaydı"
 dart run tool/levels/generate.dart                  # 61-300 arası bölümleri üret
+dart run tool/sim/mixer_stats.dart                  # Mixer'in etkisi (zor ve boss bölümler)
 ```
 
 Kelime listesi, harf dağıtımı ya da bir kural değişirse `tune.dart`, sonra
@@ -69,7 +70,7 @@ geri getirdi.
 | 1 | Öğretici | 1,00 | %100 | %100 | %100 | 2 / 4 | 2 | %100 | %100 | 2 / 4 | 2 |
 | 2 | Öğretici | 0,80 | %100 | %100 | %100 | 6 / 9 | 6 | %100 | %100 | 6 / 9 | 6 |
 | 3 | Öğretici | 0,60 | %100 | %100 | %100 | 6 / 10 | 8 | %100 | %100 | 5 / 8 | 6 |
-| 4 | Öğretici | 0,60 | %100 | %100 | %100 | 6 / 8 | 6 | %100 | %100 | 8 / 10 | 9 |
+| 4 | Öğretici | 0,60 | %100 | %100 | %100 | 7 / 9 | 7 | %100 | %100 | 5 / 8 | 6 |
 | 5 | Normal | 0,50 | %100 | %100 | %100 | 9 / 13 | 11 | %100 | %100 | 13 / 16 | 14 |
 | 6 | Öğretici | 0,60 | %100 | %100 | %100 | 5 / 7 | 5 | %100 | %100 | 7 / 10 | 7 |
 | 7 | Öğretici | 0,50 | %100 | %100 | %100 | 13 / 27 | 16 | %99 | %100 | 12 / 29 | 17 |
@@ -150,7 +151,7 @@ bir sayısı değişen bölümler yazılıdır.
 | 1 | — | — | 6 / 8 → 2 / 4 | — |
 | 2 | — | — | 9 / 11 → 6 / 9 | — |
 | 3 | — | — | 8 / 12 → 6 / 10 | — |
-| 4 | — | — | 6 / 10 → 6 / 8 | — |
+| 4 | — | — | 6 / 10 → 7 / 9 | — |
 | 5 | — | — | 11 / 15 → 9 / 13 | — |
 | 6 | — | — | 6 / 10 → 5 / 7 | — |
 | 7 | — | — | 13 / 25 → 13 / 27 | — |
@@ -217,6 +218,19 @@ Bonus kademe eşikleri (ham puan; bronz / gümüş / altın):
 Kural tasarımdaki gibi: bronz = rastgele oyuncunun medyanının 0,65 katı,
 gümüş = 1,2 katı, altın = en uzunu seçenin medyanının 0,8 katı.
 
+**Ücretsiz Mixer ile yeniden ölçüm (8 Aralık 2026).** Bonus turunda kelime
+kalmadığında ücretsiz karışım önerilir ve tur sürer; eşikler bunu hesaba
+katacak şekilde yeniden ölçüldü (iki bot da kelime bitince ücretsiz karışımı
+alır; reklamlı karışımlar sayılmaz):
+
+| | Mixer'sız (eski) | Ücretsiz Mixer ile (yeni) | Ölçüm |
+| --- | --- | --- | --- |
+| Türkçe | 55 / 100 / 155 | 65 / 120 / 160 | rastgele 84 → 98, en uzun 191 → 200 |
+| İngilizce | 55 / 100 / 170 | 55 / 105 / 175 | rastgele 83 → 88, en uzun 212 → 220 |
+
+Bonus tahtasında kaybetmek olmadığı için kırmızı "tehlike" çerçevesi de
+kaldırıldı.
+
 ## 61–300: üretilen bölümler
 
 Her bölüm bir şablondan gelir, zorluk basamağına göre ölçeklenir, sonra iki
@@ -235,12 +249,80 @@ dışında kaldı: 75 (%53) ve 265 (%48) zor bölümleri fazla zor; 95, 115, 165
 fazla kolay; 93 ve 113 normal bölümleri (%97–98) fazla kolay. Hepsinde Türkçe
 aralıkta olduğu için ortak sayılar daha fazla oynatılmadı.
 
+## Mixer'in etkisi (8 Aralık 2026)
+
+Yukarıdaki bütün oranlar Mixer'sız ölçülmüştür; yıldız eşikleri de öyle. Tek
+ayrıcalık 4. bölümdür: oyuncu orada önce karıştırmak zorunda olduğu için bot da
+önce karıştırır (eşikler bu yüzden değişti: Türkçe 7 / 9, İngilizce 5 / 8).
+
+Mixer'in ne kadar kolaylaştırdığı ayrıca ölçüldü (`tool/sim/mixer_stats.dart`):
+30 zor ve 29 boss bölümü, her biri her dilde 200 oyun, gündelik bot. Bot,
+puan getiren bir hamle görmediğinde ve tahtada iki satır ya da daha az yer
+kaldığında karıştırır.
+
+| | Türkçe | İngilizce |
+| --- | --- | --- |
+| Mixer'sız geçme oranı | %59,7 | %62,9 |
+| En çok 1 Mixer (ücretsiz hak) | %65,2 (+5,5 puan) | %73,1 (+10,2 puan) |
+| Bütün haklar (Türkçe 1 + 2 reklamlı, İngilizce 1 + 1 reklamlı) | %73,8 (+14,1 puan) | %77,2 (+14,3 puan) |
+| Denenen karışım (3 Mixer koşulunda) | 23.819 | 22.882 |
+| "İşe yaramaz" çıkan | %0,5 | %3,4 |
+| 200 denemede kelimesiz düzen bulunamayıp onarılan | %0,0 | %0,0 |
+| Hamle çıkmadığı için tepsi harfi değişen | %7,4 | %23,4 |
+| Karışım başına ortalama açıklık | 1,98 | 1,35 |
+
+Bot karışımı en iyi anda (hamle göremediğinde) kullandığı için bu sayılar üst
+sınıra yakındır.
+
+### Mixer'in gücü: `GameConfig.mixCandidates`
+
+Karışım, kabul edilebilir düzenlerden birkaç adayı karşılaştırır ve en çok
+açıklık bırakanı seçer; aday sayısı azaldıkça Mixer zayıflar. İlk sürümde aday
+sayısı her dilde 30'du ve etki tasarımın hedefinin (zor ve boss bölümlerde 1
+Mixer +6 ila +8 puan, 3 Mixer +12 ila +14 puan) üstündeydi. Yardımların oyunu
+fazla kolaylaştırmaması için aday sayısı dile göre düşürüldü: **Türkçe 8,
+İngilizce 2**.
+
+Aday sayısına göre kazanç (Mixer'sıza göre puan; 30 ve seçilen değerler 200
+oyunla, diğerleri 100 oyunla ölçüldü):
+
+| Aday | Türkçe 1 Mixer | Türkçe 3 Mixer | İngilizce 1 Mixer | İngilizce 3 Mixer | "İşe yaramaz" (tr / en) |
+| --- | --- | --- | --- | --- | --- |
+| 30 (eski) | +7,3 | +16,9 | +14,1 | +22,7 | %0,3 / %0,3 |
+| 15 | +6,9 | +15,4 | +13,4 | +21,9 | %0,2 / %0,2 |
+| 8 (**Türkçe**) | +5,5 | +14,1 | +12,1 | +20,5 | %0,5 / %0,2 |
+| 4 | +3,5 | +12,2 | +11,3 | +18,3 | %1,3 / %0,7 |
+| 2 (**İngilizce**) | +2,6 | +11,0 | +10,2 | +17,6 | %5,9 / %3,4 |
+| 1 | +3,0 | +10,9 | +8,4 | +16,3 | %17,8 / %13,1 |
+
+- Türkçe'de tek bir değer iki hedefi birden tutmuyor: 8 adayda üç Mixer
+  hedefin üst kenarında (+14,1), tek Mixer hedefin yarım puan altında (+5,5).
+  15 adayda tek Mixer hedefte, üç Mixer hedefin üstünde kalıyor.
+- İngilizce'de aday sayısı tek başına hedefe indirmiyor. Tek adayda bile
+  (ilk kabul edilen düzen) kazanç +8,4 / +16,3: karışım en az bir hamle
+  bırakmayı garanti ettiği için bunun altına inilemiyor, üstelik her sekiz
+  karışımdan biri "işe yaramaz" çıkıyor. 2 aday bu yüzden seçildi: reddedilen
+  karışım %3'te kalıyor. İngilizce'yi hedefe indirmek için kalan ayarlar
+  reklamlı hak sayısı (`adMixes`) ya da İngilizce bölümlerin kendisidir.
+
+**İngilizce'de reklamlı hak 1'e indi (9 Aralık 2026).** Aday sayısı İngilizce'yi
+hedefe indirmediği için reklamlı karışım hakkı İngilizce'de 2'den 1'e düşürüldü
+(`GameConfig.adMixes`; Türkçe'de 2 kaldı). 200 oyunla: en çok 2 Mixer (ücretsiz +
+1 reklamlı) %77,2, yani **+14,3 puan** (önce 3 Mixer ile +17,6). Tek Mixer +10,2
+olarak kaldı; o hedefin hâlâ üstünde.
+- Aday sayısı düştükçe karışımdan sonra hamle çıkmayıp tepsi harfinin
+  değiştiği durum artar (Türkçe %1 → %7, İngilizce %0,5 → %23): oyuncu yine
+  bir hamleyle kalır, ama tepsiden bir harf değişmiş olur.
+
 ## Bilinen sınırlar
 
 - Bot bir insan değil: ileriye dönük plan yapmaz, engel bölümlerinde gezinir.
   Engel bölümlerinde hamle sayısının yayılımı bu yüzden geniştir ve 2 yıldız
   eşikleri yüksektir (örnek: 24. bölüm 30 / 77). Gerçek oyuncu verisi gelince
   (Adım 5) eşikler ona göre düzeltilmeli.
-- Ölçümler jokersiz ve Mixer'sız. O adımlar geldiğinde bölümler kolaylaşır;
+- Geçme oranları ve yıldız eşikleri jokersiz ve Mixer'sız ölçülür (Mixer'in
+  etkisi yukarıda ayrıca ölçüldü). Jokerler geldiğinde bölümler kolaylaşır;
   ölçüm yeniden yapılmalı.
+- Bonus kademe eşikleri ücretsiz karışımla ölçüldü; reklamlı karışımlar bir
+  turu daha da uzatır ve eşiklerde hesaba katılmamıştır.
 - Harf yardımı ayarı 0,05'lik adımlarla yapıldı.

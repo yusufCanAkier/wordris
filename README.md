@@ -27,6 +27,10 @@ Pages, bir değişiklik birleştikten sonra açıldıysa yayını elle başlat:
 | **Bonus** | Dokun-seç | Her 5 bölümde bir haritada açılır. Dolu tahtadan komşu harfleri seçerek kelimeyi sen kurarsın. |
 | **Sonsuz mod** | Gerçek zamanlı | 10. bölüm bitince açılır. Harf kendiliğinden düşer; hız kademeli artar. |
 
+Üç modda da **Karıştır** düğmesi var: tahtadaki harfleri yeniden dağıtır,
+hamle sayılmaz; deneme başına bir kez ücretsiz, sonrası (şimdilik deneme
+kartı olan) ödüllü reklamla. 4. bölüm bunu öğretir.
+
 İlerleme henüz kaydedilmiyor: sayfa yenilenince baştan başlar. İleri bir
 bölümü denemek için adresin sonuna parametre eklenir, örneğin
 `?mod=harita&ilerleme=23` ya da `?bolum=38`

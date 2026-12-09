@@ -81,6 +81,11 @@ LevelStats simulateLevel(
       script: script,
       startingBoard: board,
     );
+    // The level that teaches the Mixer has the player mix first.
+    if (script != null && script.mixed.isNotEmpty) {
+      final plan = game.planMix();
+      if (plan != null) game.applyMix(plan);
+    }
     final outcome = bot.play(
       game,
       SeededRng((game.seed ^ 0x5F3759DF) & 0xFFFFFFFF),

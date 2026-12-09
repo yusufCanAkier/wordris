@@ -1,5 +1,8 @@
+import '../board.dart';
 import '../cell.dart';
+import '../config.dart';
 import '../events.dart';
+import '../path_word_finder.dart';
 import '../scoring.dart';
 import '../tile.dart';
 import '../word_finder.dart';
@@ -38,6 +41,25 @@ class TapSelectGame extends GameSession {
 
   final List<Cell> _selection = [];
   List<IncomingTile> _incoming = const [];
+
+  /// Finds the words the player could pick.
+  late final PathWordFinder paths = PathWordFinder(
+    dictionary,
+    minLength: rules.minWordLength,
+  );
+
+  /// Words here clear only when the player picks them, so a mix may leave
+  /// any number standing: the more the better.
+  @override
+  bool get mixKeepsWordsOut => false;
+
+  @override
+  int countMixOpenings(Board arranged) =>
+      paths.findWords(arranged, limit: GameConfig.mixPathWords).length;
+
+  /// The letters under a selection are no longer the ones that were picked.
+  @override
+  void onMixed() => _selection.clear();
 
   /// Selected cells in spelling order.
   List<Cell> get selection => List.unmodifiable(_selection);

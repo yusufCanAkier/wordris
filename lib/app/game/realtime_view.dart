@@ -171,6 +171,33 @@ class RealtimeView extends PrototypeGame {
     _advance(game.hardDrop());
   }
 
+  /// The letters stand still through the mix and for a moment after it.
+  @override
+  bool mix(MixPlan plan) {
+    if (!super.mix(plan)) return false;
+    onHold = true;
+    enqueue(() {
+      _showPieceAndPreview(animate: true);
+      return GameConfig.endlessMixResumeSeconds;
+    });
+    enqueue(() {
+      onHold = false;
+      return 0;
+    });
+    return true;
+  }
+
+  /// The exchanged letter of the queue bursts; the new one is shown with
+  /// the rest of the queue.
+  @override
+  void onHandLetterSwapped(HandLetterSwapped event) {
+    enqueue(() {
+      board.release(event.before)?.pop(Pace.burst);
+      _showPieceAndPreview(animate: true);
+      return 0.2;
+    });
+  }
+
   /// Takes a lost game back into play, paused; the caller counts down and
   /// then clears [onHold].
   bool continueAfterLoss() {

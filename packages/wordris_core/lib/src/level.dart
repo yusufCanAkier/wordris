@@ -306,6 +306,7 @@ class LevelScript {
     this.layout = const [],
     this.tray = const [],
     this.moves = const [],
+    this.mixed = const [],
   });
 
   factory LevelScript.fromJson(Map<String, Object?> json) => LevelScript(
@@ -315,6 +316,7 @@ class LevelScript {
       for (final move in json['moves'] as List<Object?>? ?? const [])
         ScriptedMove.fromJson(move! as Map<String, Object?>),
     ],
+    mixed: [...?(json['mixed'] as List<Object?>?)?.cast<String>()],
   );
 
   /// Text rows, top row first, filling the board from the bottom. `.` is an
@@ -327,10 +329,15 @@ class LevelScript {
   /// The moves the player is walked through, in order.
   final List<ScriptedMove> moves;
 
+  /// The level that teaches the Mixer: [layout] as the first mix leaves it,
+  /// in rows of the same shape.
+  final List<String> mixed;
+
   Map<String, Object?> toJson() => {
     'layout': layout,
     'tray': tray,
     'moves': [for (final move in moves) move.toJson()],
+    if (mixed.isNotEmpty) 'mixed': mixed,
   };
 }
 

@@ -1165,7 +1165,12 @@ void main() {
         for (final cell in path) {
           game.tap(cell);
         }
-        final events = game.submit();
+        var events = game.submit();
+        // The round offers a mix first; this player turns it down.
+        if (events.last is WordsRanOut) {
+          expect(game.isOver, isFalse);
+          events = game.endOutOfWords();
+        }
         ended = events.whereType<GameEnded>().isNotEmpty;
         if (ended) {
           expect(
@@ -1181,18 +1186,18 @@ void main() {
 
     test('the score decides the tier, per language', () {
       expect(BonusGame.tierFor(0, 'tr'), BonusTier.none);
-      expect(BonusGame.tierFor(54, 'tr'), BonusTier.none);
-      expect(BonusGame.tierFor(55, 'tr'), BonusTier.bronze);
-      expect(BonusGame.tierFor(99, 'tr'), BonusTier.bronze);
-      expect(BonusGame.tierFor(100, 'tr'), BonusTier.silver);
-      expect(BonusGame.tierFor(154, 'tr'), BonusTier.silver);
-      expect(BonusGame.tierFor(155, 'tr'), BonusTier.gold);
-      expect(BonusGame.tierFor(99, 'en'), BonusTier.bronze);
-      expect(BonusGame.tierFor(100, 'en'), BonusTier.silver);
-      expect(BonusGame.tierFor(169, 'en'), BonusTier.silver);
-      expect(BonusGame.tierFor(170, 'en'), BonusTier.gold);
+      expect(BonusGame.tierFor(64, 'tr'), BonusTier.none);
+      expect(BonusGame.tierFor(65, 'tr'), BonusTier.bronze);
+      expect(BonusGame.tierFor(119, 'tr'), BonusTier.bronze);
+      expect(BonusGame.tierFor(120, 'tr'), BonusTier.silver);
+      expect(BonusGame.tierFor(159, 'tr'), BonusTier.silver);
+      expect(BonusGame.tierFor(160, 'tr'), BonusTier.gold);
+      expect(BonusGame.tierFor(104, 'en'), BonusTier.bronze);
+      expect(BonusGame.tierFor(105, 'en'), BonusTier.silver);
+      expect(BonusGame.tierFor(174, 'en'), BonusTier.silver);
+      expect(BonusGame.tierFor(175, 'en'), BonusTier.gold);
       expect(round(1).tier, BonusTier.none);
-      expect(round(1, turkish).thresholds, [55, 100, 155]);
+      expect(round(1, turkish).thresholds, [65, 120, 160]);
     });
   });
 
