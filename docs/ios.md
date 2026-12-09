@@ -34,7 +34,7 @@ Bundle kimliği, ilk derleme App Store Connect'e yüklendikten sonra
 | Cihaz | Yalnızca iPhone. iPad sonradan eklenebilir; yayından sonra **çıkarılamaz**, bu yüzden şimdilik kapalı | `TARGETED_DEVICE_FAMILY = 1` (Xcode projesi) |
 | Yön | Yalnızca dik | `Info.plist` |
 | En düşük iOS | 15.0 (Flutter 3.50'nin önerdiği) | Xcode projesi |
-| Simge | Yer tutucu: lacivert zemin üstünde "W" taşı, 1024 px, saydamlık yok | `ios/Runner/Assets.xcassets/AppIcon.appiconset/` |
+| Simge | Lacivert zemin üstünde oyunun "L" taşı (Lettiko), 1024 px, saydamlık yok | `ios/Runner/Assets.xcassets/AppIcon.appiconset/` |
 | Açılış ekranı | Oyunun zemin rengi ve ortada aynı taş | `LaunchScreen.storyboard`, `LaunchImage.imageset/` |
 | Şifreleme beyanı | `ITSAppUsesNonExemptEncryption = false`: uygulama kendi şifrelemesini kullanmaz; her yüklemede sorulan ihracat sorusu böylece sorulmaz | `Info.plist` |
 | Gizlilik bildirimi | Uygulamanın kendi kodu için: toplanan veri yok; `UserDefaults` kullanımı (kayıt ve ayarlar, gerekçe `CA92.1`). Reklam paketlerinin topladıkları kendi bildirimlerindedir; bkz. "Reklamlar" | `ios/Runner/PrivacyInfo.xcprivacy` |
@@ -44,8 +44,10 @@ Bundle kimliği, ilk derleme App Store Connect'e yüklendikten sonra
 | Eklentiler | Swift Package Manager; `Podfile` yok | Flutter 3.50 varsayılanı |
 | Sürüm | `pubspec.yaml` içindeki `version` (şu an 0.1.0); derleme numarasını bulut verir | `pubspec.yaml` |
 
-Simge ve açılış görseli yer tutucudur (üstünde hâlâ kod adının "W" harfi
-var); görsel kimlik belirlenince değişecek.
+Simge, açılış görseli ve web simgeleri (`web/favicon.png`, `web/icons/`) aynı
+taştan üretilir: `python3 tool/icons/make_icons.py` (Python 3 ve Pillow
+ister). Harf, renk ya da taş değişecekse betiği değiştir, görselleri yeniden
+üret ve birlikte işle; görselleri elle düzenleme.
 
 Ölçüm paketi eklenince gizlilik bildirimi ve App Store'daki gizlilik
 yanıtları birlikte güncellenmelidir.

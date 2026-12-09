@@ -234,6 +234,43 @@ void main() {
     });
   });
 
+  group('the web icons', () {
+    // PNG header: width and height at bytes 16-23.
+    List<int> sizeOf(String path) {
+      final png = File(path).readAsBytesSync();
+      int at(int offset) => (png[offset + 2] << 8) | png[offset + 3];
+      return [at(16), at(20)];
+    }
+
+    test('are as large as the manifest says', () {
+      final icons = RegExp(r'"src": "([^"]+)",\s*"sizes": "(\d+)x(\d+)"')
+          .allMatches(read('web/manifest.json'))
+          .toList();
+
+      expect(icons, hasLength(4));
+      for (final icon in icons) {
+        expect(sizeOf('web/${icon.group(1)}'), [
+          int.parse(icon.group(2)!),
+          int.parse(icon.group(3)!),
+        ], reason: icon.group(1));
+      }
+    });
+
+    test('are drawn with the app icon, from one script', () {
+      final script = read('tool/icons/make_icons.py');
+
+      for (final path in [
+        'AppIcon.appiconset/AppIcon-1024.png',
+        'LaunchImage.imageset/LaunchImage',
+        'web/icons/Icon-',
+        'web/favicon.png',
+      ]) {
+        expect(script, contains(path), reason: path);
+      }
+      expect(script, contains('LETTER = "L"'));
+    });
+  });
+
   group('the cloud build', () {
     final workflow = read('codemagic.yaml');
 
