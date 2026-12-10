@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wordris/app/services/ad_ids.dart';
 import 'package:wordris/app/services/ad_network.dart';
+import 'package:wordris/app/services/ad_network_native.dart';
 import 'package:wordris/app/services/interstitial_ads.dart';
 import 'package:wordris/app/services/network_ads.dart';
 import 'package:wordris/app/services/rewarded_ads.dart';
@@ -604,6 +605,8 @@ void main() {
         expect(value, startsWith('ca-app-pub-3940256099942544'));
       }
       final ids = AdIds.parse(file.readAsStringSync());
+      expect(ids.appId, AdIds.test.appId);
+      expect(ids.usable, isTrue);
       expect(ids.rewarded, AdIds.test.rewarded);
       expect(ids.interstitial, AdIds.test.interstitial);
     });
@@ -616,6 +619,8 @@ WORDRIS_AD_REWARDED = ca-app-pub-1234567890123456/1111111111
   WORDRIS_AD_INTERSTITIAL=ca-app-pub-1234567890123456/2222222222
 ''');
 
+      expect(ids.appId, 'ca-app-pub-1234567890123456~1234567890');
+      expect(ids.usable, isTrue);
       expect(ids.of(AdKind.rewarded), 'ca-app-pub-1234567890123456/1111111111');
       expect(
         ids.of(AdKind.interstitial),
@@ -631,6 +636,111 @@ WORDRIS_AD_REWARDED = ca-app-pub-123/1
 
       expect(ids.rewarded, AdIds.test.rewarded);
       expect(ids.interstitial, AdIds.test.interstitial);
+    });
+
+    test('are unusable without a well-formed app identifier', () {
+      const units =
+          'WORDRIS_AD_REWARDED = ca-app-pub-1234567890123456/1111111111\n'
+          'WORDRIS_AD_INTERSTITIAL = ca-app-pub-1234567890123456/2222222222\n';
+      const app = 'ca-app-pub-1234567890123456~1234567890';
+
+      for (final line in [
+        '',
+        'WORDRIS_ADMOB_APP_ID =',
+        'WORDRIS_ADMOB_APP_ID = ',
+        '// WORDRIS_ADMOB_APP_ID = $app',
+        r'WORDRIS_ADMOB_APP_ID = $(WORDRIS_ADMOB_APP_ID)',
+        'WORDRIS_ADMOB_APP_ID = ca-app-pub-1234567890123456/1111111111',
+        'WORDRIS_ADMOB_APP_ID = ca-app-pub-123~1',
+        'WORDRIS_ADMOB_APP_ID = $app\nWORDRIS_ADMOB_APP_ID = $app',
+      ]) {
+        final ids = AdIds.parse('$line\n$units');
+
+        expect(ids.appId, isNull, reason: line);
+        expect(ids.usable, isFalse, reason: line);
+      }
+      expect(AdIds.parse('WORDRIS_ADMOB_APP_ID = $app\n$units').usable, isTrue);
+      expect(AdIds.none.usable, isFalse);
+      expect(AdIds.test.usable, isTrue);
+    });
+
+    group('that are unusable', () {
+      late List<String> channels;
+
+      setUp(() {
+        TestWidgetsFlutterBinding.ensureInitialized();
+        channels = [];
+        TestDefaultBinaryMessengerBinding
+            .instance
+            .defaultBinaryMessenger
+            .allMessagesHandler = (channel, handler, message) async {
+          channels.add(channel);
+          return null;
+        };
+      });
+
+      tearDown(() {
+        TestDefaultBinaryMessengerBinding
+                .instance
+                .defaultBinaryMessenger
+                .allMessagesHandler =
+            null;
+      });
+
+      test('keep every call away from Google\'s software', () async {
+        final network = GoogleAdNetwork(readIds: () async => AdIds.none);
+        final calls = <String, Future<Object?> Function()>{
+          'refreshConsent': network.refreshConsent,
+          'consentFormDue': network.consentFormDue,
+          'showConsentForm': network.showConsentForm,
+          'canRequestAds': network.canRequestAds,
+          'privacyOptionsDue': network.privacyOptionsDue,
+          'showPrivacyOptions': network.showPrivacyOptions,
+          'start': network.start,
+          'setMuted': () => network.setMuted(true),
+          'load rewarded': () =>
+              network.load(AdKind.rewarded, personalised: false),
+          'load interstitial': () =>
+              network.load(AdKind.interstitial, personalised: true),
+        };
+
+        for (final MapEntry(key: name, value: call) in calls.entries) {
+          await expectLater(
+            call(),
+            throwsA(isA<AdsUnavailable>()),
+            reason: name,
+          );
+        }
+        expect(channels, isEmpty);
+      });
+
+      test('leave the game without ads, and without an error', () async {
+        final ads = NetworkAds(
+          GoogleAdNetwork(readIds: () async => AdIds.none),
+          enabled: () => true,
+          muted: () => false,
+        );
+        addTearDown(ads.dispose);
+
+        await ads.prepare();
+        await ads.prepare();
+
+        expect(ads.isReady, isFalse);
+        expect(
+          channels.where((channel) => channel.contains('google_mobile_ads')),
+          isEmpty,
+        );
+      });
+
+      test('are what a build whose file cannot be read has', () async {
+        final network = GoogleAdNetwork();
+
+        await expectLater(network.start(), throwsA(isA<AdsUnavailable>()));
+        expect(
+          channels.where((channel) => channel.contains('google_mobile_ads')),
+          isEmpty,
+        );
+      });
     });
 
     group('of a cloud build', () {
@@ -664,11 +774,58 @@ WORDRIS_AD_REWARDED = ca-app-pub-123/1
         expect(copy.readAsStringSync(), file.readAsStringSync());
       });
 
+      test('stop the build when none are given and the file of the '
+          'repository is not whole', () {
+        final whole = file.readAsStringSync();
+        final broken = [
+          whole.replaceFirst(
+            RegExp(r'^WORDRIS_ADMOB_APP_ID.*$', multiLine: true),
+            'WORDRIS_ADMOB_APP_ID =',
+          ),
+          whole.replaceFirst(
+            RegExp(r'^WORDRIS_ADMOB_APP_ID.*\n', multiLine: true),
+            '',
+          ),
+          whole.replaceFirst(
+            RegExp(r'^WORDRIS_AD_REWARDED.*$', multiLine: true),
+            'WORDRIS_AD_REWARDED = ca-app-pub-123/1',
+          ),
+        ];
+
+        for (final text in broken) {
+          expect(text, isNot(whole));
+          copy.writeAsStringSync(text);
+
+          final result = write({'PATH': Platform.environment['PATH']!});
+
+          expect(result.exitCode, 1, reason: text);
+          expect(result.stdout, contains('HATA'));
+          expect(copy.readAsStringSync(), text);
+        }
+      });
+
+      test('are taken without the blank space pasted around them', () {
+        final result = write({
+          'PATH': Platform.environment['PATH']!,
+          'WORDRIS_ADMOB_APP_ID': ' ${real['WORDRIS_ADMOB_APP_ID']}\n',
+          'WORDRIS_AD_REWARDED': '${real['WORDRIS_AD_REWARDED']}\r\n',
+          'WORDRIS_AD_INTERSTITIAL': '\t${real['WORDRIS_AD_INTERSTITIAL']} ',
+        });
+
+        expect(result.exitCode, 0, reason: '${result.stdout}');
+        final ids = AdIds.parse(copy.readAsStringSync());
+        expect(ids.appId, real['WORDRIS_ADMOB_APP_ID']);
+        expect(ids.rewarded, real['WORDRIS_AD_REWARDED']);
+        expect(ids.interstitial, real['WORDRIS_AD_INTERSTITIAL']);
+        expect(copy.readAsStringSync(), isNot(contains('\r')));
+      });
+
       test('are the ones given, which are not printed', () {
         final result = write({'PATH': Platform.environment['PATH']!, ...real});
 
         expect(result.exitCode, 0, reason: '${result.stdout}');
         final ids = AdIds.parse(copy.readAsStringSync());
+        expect(ids.appId, real['WORDRIS_ADMOB_APP_ID']);
         expect(ids.rewarded, real['WORDRIS_AD_REWARDED']);
         expect(ids.interstitial, real['WORDRIS_AD_INTERSTITIAL']);
         expect(
@@ -688,6 +845,11 @@ WORDRIS_AD_REWARDED = ca-app-pub-123/1
           {...real, 'WORDRIS_ADMOB_APP_ID': real['WORDRIS_AD_REWARDED']!},
           {...real, 'WORDRIS_AD_REWARDED': 'ca-app-pub-123/1'},
           {...real, 'WORDRIS_AD_REWARDED': real['WORDRIS_AD_INTERSTITIAL']!},
+          {...real, 'WORDRIS_ADMOB_APP_ID': ''},
+          {
+            ...real,
+            'WORDRIS_ADMOB_APP_ID': 'x\n${real['WORDRIS_ADMOB_APP_ID']}',
+          },
           {
             ...real,
             'WORDRIS_AD_INTERSTITIAL': 'ca-app-pub-9999999999999999/2222222222',
@@ -700,6 +862,7 @@ WORDRIS_AD_REWARDED = ca-app-pub-123/1
           expect(result.exitCode, 1, reason: '$variables');
           expect(result.stdout, contains('HATA'));
           expect(copy.readAsStringSync(), file.readAsStringSync());
+          expect(folder.listSync(), hasLength(1));
         }
       });
     });

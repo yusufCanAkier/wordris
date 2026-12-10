@@ -100,6 +100,12 @@ workflows:
           fi
           LATEST="$(app-store-connect get-latest-testflight-build-number "$APP_ID")"
           BUILD_NUMBER=$(( ${LATEST:-0} + 1 ))
+          # The number after the + in pubspec.yaml is the lowest a build may
+          # get; TestFlight's count wins once it has passed it.
+          FLOOR="$(sed -n 's/^version: *[0-9.]*+\([0-9][0-9]*\) *$/\1/p' pubspec.yaml)"
+          if [ "${FLOOR:-0}" -gt "$BUILD_NUMBER" ]; then
+            BUILD_NUMBER="$FLOOR"
+          fi
           echo "IOS_BUILD_NUMBER=$BUILD_NUMBER" >> "$CM_ENV"
           echo "Son derleme numarası: ${LATEST:-yok}; bu derleme: $BUILD_NUMBER"
 
@@ -110,6 +116,23 @@ workflows:
             --build-number="$IOS_BUILD_NUMBER" \
             --dart-define=WORDRIS_BUILD="ios-$IOS_BUILD_NUMBER-$(git rev-parse --short=7 HEAD)" \
             --export-options-plist="$HOME/export_options.plist"
+
+      # Looks at what was built, before anything is uploaded: a build that
+      # would quit as it starts stops here. The package is also moved out of
+      # the folder the upload takes it from, so a refused build cannot be
+      # published whatever happens after a failed step.
+      - name: Paket denetimi
+        script: |
+          set -e
+          VERSION="$(sed -n 's/^version: *\([0-9.]*\).*$/\1/p' pubspec.yaml)"
+          if ! python3 ios/ci_scripts/check_ipa.py build/ios/ipa/*.ipa \
+            --bundle-id "$BUNDLE_ID" \
+            --build-number "$IOS_BUILD_NUMBER" \
+            --version "$VERSION"; then
+            mkdir -p build/ios/refused
+            mv build/ios/ipa/*.ipa build/ios/refused/
+            exit 1
+          fi
 
     artifacts:
       - build/ios/ipa/*.ipa

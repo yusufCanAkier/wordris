@@ -132,6 +132,16 @@ Kurallar:
   neyin denenemediği yazılmalı. Derleme Codemagic'in ücretsiz dakikalarını
   harcar: `mac_mini_m2` dışında makine seçme, her gönderimde başlayan
   tetikleyici ekleme.
+- Bulut derlemesi çıkan paketi yüklemeden önce denetler
+  (`ios/ci_scripts/check_ipa.py`, "Paket denetimi" adımı): reklam uygulama
+  kimliği, iOS'un istediği `Info.plist` alanları ve cihazda bulunmayacak
+  zorunlu kitaplıklar. Bu adımı kaldırma ya da hatasını uyarıya çevirme;
+  açılışta kapanmaya yol açabilecek yeni bir şey eklenince (yeni `Info.plist`
+  zorunluluğu, yeni sistem çerçevesi) denetime ve
+  `test/ios_package_check_test.dart` dosyasına ekle. Bağlama ayarları
+  `ios/Linking.xcconfig` içindedir. Oyun, geçerli bir reklam uygulama kimliği
+  olmadan Google'ın reklam yazılımını çağırmaz (`AdIds.usable`); yeni bir
+  çağrı eklerken `GoogleAdNetwork._usableIds` üzerinden geç.
 - Kayıt ve ayarlar `KeyValueStore` arkasındadır: tarayıcıda `localStorage`
   (`key_value_store_web.dart`), iOS'ta uygulama tercihleri
   (`key_value_store_native.dart`, `shared_preferences`). Depo uygulama

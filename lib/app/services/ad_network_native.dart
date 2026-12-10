@@ -24,18 +24,34 @@ class GoogleAdNetwork implements AdNetwork {
   /// still: after the explanation before it has gone.
   static const _beforeAsking = Duration(milliseconds: 400);
 
+  GoogleAdNetwork({Future<AdIds> Function()? readIds})
+    : _readIds = readIds ?? _bundledIds;
+
+  final Future<AdIds> Function() _readIds;
   late final Future<AdIds> _ids = _readIds();
 
-  static Future<AdIds> _readIds() async {
+  static Future<AdIds> _bundledIds() async {
     try {
       return AdIds.parse(await rootBundle.loadString(AdIds.asset));
     } on Object {
-      return AdIds.test;
+      return AdIds.none;
     }
   }
 
+  /// The identifiers, once it is certain that Google's software may be
+  /// called. It ends the app when it is started without a well-formed app
+  /// identifier in `Info.plist`; a build that has none is refused by the
+  /// cloud build, and should one get out all the same, every call into the
+  /// software stops here and the game goes on without ads.
+  Future<AdIds> _usableIds() async {
+    final ids = await _ids;
+    if (!ids.usable) throw const AdsUnavailable();
+    return ids;
+  }
+
   @override
-  Future<void> refreshConsent() {
+  Future<void> refreshConsent() async {
+    await _usableIds();
     final done = Completer<void>();
     void finish() {
       if (!done.isCompleted) done.complete();
@@ -46,16 +62,19 @@ class GoogleAdNetwork implements AdNetwork {
       finish,
       (_) => finish(),
     );
-    return done.future.timeout(_consentWait, onTimeout: () {});
+    await done.future.timeout(_consentWait, onTimeout: () {});
   }
 
   @override
-  Future<bool> consentFormDue() async =>
-      await ConsentInformation.instance.getConsentStatus() ==
-      ConsentStatus.required;
+  Future<bool> consentFormDue() async {
+    await _usableIds();
+    return await ConsentInformation.instance.getConsentStatus() ==
+        ConsentStatus.required;
+  }
 
   @override
-  Future<void> showConsentForm() {
+  Future<void> showConsentForm() async {
+    await _usableIds();
     final done = Completer<void>();
     unawaited(
       ConsentForm.loadAndShowConsentFormIfRequired((_) {
@@ -66,15 +85,22 @@ class GoogleAdNetwork implements AdNetwork {
   }
 
   @override
-  Future<bool> canRequestAds() => ConsentInformation.instance.canRequestAds();
+  Future<bool> canRequestAds() async {
+    await _usableIds();
+    return ConsentInformation.instance.canRequestAds();
+  }
 
   @override
-  Future<bool> privacyOptionsDue() async =>
-      await ConsentInformation.instance.getPrivacyOptionsRequirementStatus() ==
-      PrivacyOptionsRequirementStatus.required;
+  Future<bool> privacyOptionsDue() async {
+    await _usableIds();
+    return await ConsentInformation.instance
+            .getPrivacyOptionsRequirementStatus() ==
+        PrivacyOptionsRequirementStatus.required;
+  }
 
   @override
-  Future<void> showPrivacyOptions() {
+  Future<void> showPrivacyOptions() async {
+    await _usableIds();
     final done = Completer<void>();
     unawaited(
       ConsentForm.showPrivacyOptionsForm((_) {
@@ -105,14 +131,20 @@ class GoogleAdNetwork implements AdNetwork {
   }
 
   @override
-  Future<void> start() => MobileAds.instance.initialize();
+  Future<void> start() async {
+    await _usableIds();
+    await MobileAds.instance.initialize();
+  }
 
   @override
-  Future<void> setMuted(bool muted) => MobileAds.instance.setAppMuted(muted);
+  Future<void> setMuted(bool muted) async {
+    await _usableIds();
+    await MobileAds.instance.setAppMuted(muted);
+  }
 
   @override
   Future<LoadedAd?> load(AdKind kind, {required bool personalised}) async {
-    final unit = (await _ids).of(kind);
+    final unit = (await _usableIds()).of(kind);
     final request = AdRequest(nonPersonalizedAds: personalised ? null : true);
     final loaded = Completer<LoadedAd?>();
     switch (kind) {
@@ -137,6 +169,16 @@ class GoogleAdNetwork implements AdNetwork {
     }
     return loaded.future;
   }
+}
+
+/// Thrown instead of calling Google's software in an app that was built
+/// without a well-formed ad app identifier.
+class AdsUnavailable implements Exception {
+  const AdsUnavailable();
+
+  @override
+  String toString() =>
+      'AdsUnavailable: the app has no well-formed ad app identifier';
 }
 
 /// Completes once with how a full-screen ad ended.
