@@ -290,11 +290,42 @@ void main() {
         'itself', () {
       expect(
         read('pubspec.yaml'),
-        matches(RegExp(r'^version: \d+\.\d+\.\d+\+1$', multiLine: true)),
+        matches(RegExp(r'^version: 1\.0\.0\+3$', multiLine: true)),
       );
       expect(workflow, isNot(contains('--build-name')));
       expect(workflow, contains('get-latest-testflight-build-number'));
       expect(workflow, contains(r'--build-number="$IOS_BUILD_NUMBER"'));
+    });
+
+    test('numbers a build no lower than pubspec.yaml says', () {
+      final script = RegExp(
+        r'- name: Derleme numarası\n\s*script: \|\n((?:(?: {10}.*)?\n)+)',
+      ).firstMatch(workflow)!.group(1)!;
+      final lines = script.split('\n').map((line) => line.trim()).toList();
+      final start = lines.indexWhere(
+        (line) => line.startsWith('BUILD_NUMBER='),
+      );
+      final end = lines.indexWhere((line) => line.startsWith('echo'), start);
+
+      // The step, with the answer of App Store Connect put in its place.
+      String number(String latest) {
+        final result = Process.runSync('sh', [
+          '-c',
+          [
+            'LATEST="$latest"',
+            ...lines.sublist(start, end),
+            r'echo "$BUILD_NUMBER"',
+          ].join('\n'),
+        ]);
+        expect(result.exitCode, 0, reason: '${result.stderr}');
+        return (result.stdout as String).trim();
+      }
+
+      expect(number(''), '3');
+      expect(number('1'), '3');
+      expect(number('2'), '3');
+      expect(number('3'), '4');
+      expect(number('41'), '42');
     });
 
     test('runs on the machine the free minutes are for', () {

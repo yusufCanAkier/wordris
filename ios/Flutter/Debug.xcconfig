@@ -1,3 +1,4 @@
 #include "Generated.xcconfig"
 #include "../AppIdentity.xcconfig"
 #include "../AdIdentity.xcconfig"
+#include "../Linking.xcconfig"

@@ -2,7 +2,7 @@ name: wordris
 description: "Lettiko (kod adı wordris): düşen harflerle kelime oyunu"
 publish_to: none
 
-version: 1.0.0+1
+version: 1.0.0+3
 
 environment:
   sdk: ^3.14.2

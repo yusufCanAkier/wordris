@@ -42,7 +42,8 @@ Bundle kimliği, ilk derleme App Store Connect'e yüklendikten sonra
 | İzleme izni metni | Türkçe ve İngilizce; telefonun diline göre | `ios/Runner/tr.lproj/`, `en.lproj/InfoPlist.strings` |
 | SKAdNetwork listesi | Google'ın yayımladığı 50 kimlik (9 Aralık 2026) | `Info.plist` |
 | Eklentiler | Swift Package Manager; `Podfile` yok | Flutter 3.50 varsayılanı |
-| Sürüm | `pubspec.yaml` içindeki `version` (şu an 1.0.0). Derleme numarasını bulut verir: TestFlight'taki en yüksek sürümün son derleme numarasının bir fazlası; sürüm yükselince kaldığı yerden saymaya devam eder | `pubspec.yaml`, `codemagic.yaml` |
+| Sürüm | `pubspec.yaml` içindeki `version` (şu an 1.0.0+3). Derleme numarasını bulut verir: TestFlight'taki en yüksek sürümün son derleme numarasının bir fazlası; sürüm yükselince kaldığı yerden saymaya devam eder. `+` işaretinden sonraki sayı alt sınırdır: derleme bundan küçük numara almaz | `pubspec.yaml`, `codemagic.yaml` |
+| Bağlama (linker) | `MarketplaceKit` zayıf bağlanır: Google'ın reklam yazılımı bu sistem çerçevesini ister, çerçeve ise iOS 17.4 ile geldi; zorunlu bağlanırsa uygulama daha eski iOS'ta açılmadan kapanır | `ios/Linking.xcconfig` |
 | Gizlilik politikası | Ana ekranın altındaki "Gizlilik politikası" bağlantısı sayfayı telefonun tarayıcısında açar (App Review 5.1.1(i)). Aynı adres App Store Connect'teki "Privacy Policy URL" alanına yazılır | `lib/app/services/links.dart` |
 
 Simge, açılış görseli ve web simgeleri (`web/favicon.png`, `web/icons/`) aynı
@@ -59,14 +60,19 @@ yanıtları birlikte güncellenmelidir.
 
 1. **Kimlik denetimi.** Bundle kimliği yer tutucuysa ya da gizli değerler
    eksikse durur ve eksik olanı yazar.
-2. **Bağımlılıklar.** `flutter pub get`.
-3. **İmzalama dosyaları.** Dağıtım sertifikasını ve App Store profilini
+2. **Reklam kimlikleri.** Codemagic değişkenlerindeki üç kimliği
+   `ios/AdIdentity.xcconfig` dosyasına yazar; bkz. "Reklam kimlikleri".
+3. **Bağımlılıklar.** `flutter pub get`.
+4. **İmzalama dosyaları.** Dağıtım sertifikasını ve App Store profilini
    Apple'dan alır; yoksa oluşturur. Elle sertifika ya da profil hazırlamak
    gerekmez.
-4. **Derleme numarası.** TestFlight'taki son derleme numarasına 1 ekler; hiç
-   derleme yoksa 1.
-5. **iOS derlemesi.** `flutter build ipa`.
-6. **Yükleme.** `.ipa` App Store Connect'e yüklenir; Apple işledikten sonra
+5. **Derleme numarası.** TestFlight'taki son derleme numarasına 1 ekler;
+   sonuç `pubspec.yaml` içindeki `+` sonrasındaki sayıdan küçükse o sayıyı
+   alır.
+6. **iOS derlemesi.** `flutter build ipa`.
+7. **Paket denetimi.** Çıkan `.ipa` dosyasına bakar; açılışta kapanacak bir
+   paketi yüklemeden durdurur. Bkz. "Paket denetimi".
+8. **Yükleme.** `.ipa` App Store Connect'e yüklenir; Apple işledikten sonra
    TestFlight'ta görünür.
 
 İş akışının Codemagic'te hazır bulması gerekenler:
@@ -93,6 +99,33 @@ birleşmede güncellenir.
 Yüklenen derleme, App Store Connect'te "otomatik dağıtım" açık bir iç test
 grubu varsa o gruba kendiliğinden gider. Dış testçilere gönderme elle yapılır
 (ilk derleme Apple incelemesinden geçer).
+
+### Paket denetimi
+
+Derlemeden sonra `ios/ci_scripts/check_ipa.py` çıkan paketi açar ve
+açılışta kapanmaya yol açan kusurları arar. Biri bile varsa adım `HATA:`
+satırlarıyla durur, paket yükleme klasöründen çıkarılır
+(`build/ios/refused/`) ve App Store Connect'e hiçbir şey gitmez.
+
+| Bakılan | Neden |
+| --- | --- |
+| `Info.plist` içindeki `GADApplicationIdentifier` var, dolu ve biçimi doğru (`ca-app-pub-…~…`); içinde çözülmemiş `$(…)` kalmamış | Google'ın reklam yazılımı, bu kimlik eksik ya da bozukken başlatılırsa uygulamayı kapatır |
+| Paketin içindeki `AdIdentity.xcconfig` aynı uygulama kimliğini taşıyor; iki reklam birimi aynı AdMob hesabından | Oyun birimleri bu kopyadan okur; `Info.plist` ile ayrı düşmemeli |
+| Codemagic'teki `WORDRIS_ADMOB_APP_ID` pakettekiyle aynı | Değişken verildiği hâlde paket deneme kimliğiyle çıkmasın |
+| `NSUserTrackingUsageDescription`, `SKAdNetworkItems`, açılış ekranı, sahne tanımı | İzleme sorusu açıklamasız sorulursa iOS uygulamayı kapatır; ötekiler eksikse uygulama açılmaz ya da reddedilir |
+| Bundle kimliği, sürüm ve derleme numarası istenenle aynı | Yanlış paket yüklenmesin |
+| Uygulamanın ve içindeki çerçevelerin **zorunlu** yüklediği kitaplıklar: en düşük iOS'ta (15.0) bulunmayan sistem çerçevesi (`MarketplaceKit`, iOS 17.4) ve pakete konmamış `@rpath` çerçevesi | Zorunlu bir kitaplık bulunamazsa uygulama, kendi kodu hiç çalışmadan kapanır; hata ekranı ya da kayıt çıkmaz |
+
+Paket Google'ın deneme kimlikleriyle çıkmışsa adım durmaz, `UYARI:` yazar.
+Kimliklerin kendisi günlüğe yazılmaz. Betik yalnızca Python 3 ister ve
+elle de çalıştırılabilir:
+`python3 ios/ci_scripts/check_ipa.py <dosya.ipa>`. Sahte paketlerle test
+edilir (`test/ios_package_check_test.dart`).
+
+`MarketplaceKit` hatası çıkarsa `ios/Linking.xcconfig` içindeki zayıf
+bağlama satırı etkisiz kalmış demektir; düzeltme depoda yapılır. Yeni bir
+sistem çerçevesi aynı sorunu çıkarırsa betikteki `NEWER_SYSTEM_FRAMEWORKS`
+listesine ve `ios/Linking.xcconfig` dosyasına eklenir.
 
 ## Ücretsiz kullanım koşulları
 
@@ -209,6 +242,20 @@ yeniden yazar. Değişkenler yoksa derleme deneme reklamlarıyla çıkar ve bunu
 günlüğe yazar; eksik ya da biçimi bozuk bir değer derlemeyi durdurur (yanlış
 uygulama kimliği uygulamayı açılışta kapatır).
 
+Eksik ya da bozuk bir uygulama kimliğine karşı üç ayrı önlem vardır:
+
+1. **Yazarken.** Betik değerlerin başındaki ve sonundaki boşlukları
+   (yapıştırırken gelen satır sonu dahil) atar, biçimi denetler, dosyayı
+   önce bir kopyaya yazar ve kopyayı yeniden okuyup denetledikten sonra
+   yerine koyar. Değişken verilmemişse depodaki dosyayı aynı biçimde
+   denetler.
+2. **Paketlerken.** "Paket denetimi" adımı, çıkan paketin `Info.plist`
+   dosyasındaki kimliğe bakar; geçerli değilse paket yüklenmez.
+3. **Çalışırken.** Oyun, paketteki `AdIdentity.xcconfig` içinde geçerli bir
+   uygulama kimliği bulamazsa Google'ın reklam yazılımını hiç çağırmaz
+   (`AdIds.usable`, `GoogleAdNetwork`): reklam çıkmaz, reklam düğmeleri
+   "Reklam yüklenemedi" der, oyun çalışmaya devam eder.
+
 ### Gizlilik
 
 - Uygulamanın gizlilik bildirimi (`PrivacyInfo.xcprivacy`) değişmedi: Apple
@@ -274,6 +321,17 @@ yazıldı; ilk bulut derlemesinde görülecek:
   sesi. Reklam mantığı sahte bir reklam ağıyla test edildi
   (`test/ads_test.dart`); Google'ın paketine giden çağrılar hiç çalışmadı.
 
+- `MarketplaceKit` için zayıf bağlama satırının (`ios/Linking.xcconfig`)
+  gerçek bir Xcode derlemesindeki etkisi ve paket denetiminin gerçek bir
+  `.ipa` üzerindeki sonucu. Betik sahte paketlerle test edildi; gerçek
+  paketi ilk kez 3. derlemede görecek. Gerçek pakette haksız yere durursa
+  Codemagic günlüğündeki `HATA:` satırı neyi beğenmediğini söyler.
+- Eklentilerin getirdiği Swift paketlerinin sürümü sabit değildir: Google
+  Mobile Ads her derlemede o gün çıkmış en yeni 13.x sürümüyle gelir
+  (depoda `Package.resolved` yok; dosyayı ancak bir Mac üretebilir). İki
+  derleme arasında reklam yazılımı değişebilir; açılışta kapanma gibi bir
+  sorun derlemeden derlemeye çıkıp kaybolursa ilk bakılacak yer burasıdır.
+
 Linux'ta denetlenebilenler denetlendi: Xcode projesi `xcodeproj` aracıyla
 açılıyor ve bundle kimliği `ios/AppIdentity.xcconfig`'ten çözülüyor;
 Codemagic'in imza ayarlayan aracı (`xcode-project use-profiles`) sahte bir
@@ -309,8 +367,8 @@ Codemagic'teki hata satırı yeterlidir; düzeltme depoda yapılır.
 Reklamlar için (ilk derlemeler Google'ın deneme reklamlarıyla çıkar; üstünde
 "Test Ad" / "Test mode" yazar):
 
-1. Uygulama açılıyor mu? Açılır açılmaz kapanıyorsa neden büyük olasılıkla
-   reklam uygulama kimliğidir.
+1. Uygulama açılıyor mu? Açılır açılmaz kapanıyorsa "Açılışta kapanırsa"
+   başlığına bak.
 2. İlk 5 bölümde hiçbir şey sorulmamalı, hiçbir reklam çıkmamalı.
 3. 5. bölümü bitirdikten sonra ana ekrana dönünce (ya da bir sonraki bölüm
    sonunda) önce "Reklamlar hakkında" açıklaması, **Devam**'a basınca
@@ -332,3 +390,34 @@ Reklamlar için (ilk derlemeler Google'ın deneme reklamlarıyla çıkar; üstü
 Derleme "google_mobile_ads", "GoogleMobileAds", "webview_flutter" ya da
 "app_tracking_transparency" adını anan bir hatayla durursa Codemagic'teki
 hata satırı yeterlidir.
+
+## Açılışta kapanırsa
+
+Apple, 1.0.0 sürümünün 2. derlemesini "uygulama açılışta kapandı" diyerek
+reddetti (Guideline 2.1, Aralık 2026). Aynı derleme geliştiricinin kendi
+iPhone'unda açılıyordu; depodaki dosyalarda her cihazda kapanmaya yol
+açacak bir kusur bulunamadı. Yani neden incelemecinin cihazına ya da iOS
+sürümüne bağlıdır ve **kesin nedeni yalnızca çökme kaydı söyler**.
+
+Çökme kaydının bulunduğu yerler, sırayla:
+
+1. App Store Connect → uygulama → **App Review** → ret mesajı. Apple çoğu
+   zaman çökme kaydını (`.ips` / `.crash`) ve denediği cihazı ile iOS
+   sürümünü bu mesaja ekler.
+2. App Store Connect → **TestFlight** → derleme → **Crashes**.
+3. Bir Mac varsa Xcode → Window → Organizer → Crashes.
+
+Kayıtta bakılacak satırlar:
+
+| Kayıtta görülen | Anlamı |
+| --- | --- |
+| `Termination Reason: DYLD` ve `Library not loaded: …` | Uygulama, cihazda olmayan bir kitaplığı zorunlu istiyor; adı satırda yazar. "Paket denetimi" bunu arar |
+| `GADInvalidInitializationException` | Reklam uygulama kimliği eksik ya da bozuk |
+| `NSUserTrackingUsageDescription` anan bir satır | İzleme sorusunun açıklaması eksik |
+| `0x8badf00d` | Uygulama açılırken çok uzun bekledi (iOS kapattı) |
+| Bunların hiçbiri | Kaydın "Crashed Thread" bölümündeki ilk satırlar, hangi parçanın kapandığını söyler; kayıt depoya değil sohbete getirilir |
+
+Kayıt olmadan denenebilecekler, aynı derlemeyle: uygulamayı silip yeniden
+kurmak (ilk açılış), telefonun dilini İngilizce ve bölgesini ABD yapmak,
+uçak modunda açmak, varsa bir iPad'de açmak (uygulama orada iPhone
+boyutunda çalışır).

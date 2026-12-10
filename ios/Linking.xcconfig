@@ -1,0 +1,14 @@
+// Linker settings every build configuration of the iOS app needs.
+//
+// Google's ad software (Google Mobile Ads 13.12 and later, which the build
+// picks up through Swift Package Manager) lists MarketplaceKit among the
+// system frameworks to link. MarketplaceKit came with iOS 17.4, and the app
+// supports iOS 15. A binary that asks for the framework outright cannot be
+// loaded where the framework does not exist: the app ends before any of its
+// code runs (dyld: Library not loaded), and nothing reports it. Asked for
+// weakly, the framework is simply absent on an older iOS.
+//
+// ios/ci_scripts/check_ipa.py looks at the built app and stops the cloud
+// build should the framework be required after all. docs/ios.md, "Paket
+// denetimi".
+OTHER_LDFLAGS = $(inherited) -Wl,-weak_framework,MarketplaceKit
