@@ -14,6 +14,7 @@ import 'package:wordris/app/feedback/key_value_store.dart';
 import 'package:wordris/app/feedback/settings.dart';
 import 'package:wordris/app/feedback/sound.dart';
 import 'package:wordris/app/game/board_component.dart';
+import 'package:wordris/app/game/effects.dart';
 import 'package:wordris/app/game/prototype_game.dart';
 import 'package:wordris/app/game/realtime_view.dart';
 import 'package:wordris/app/game/tile_component.dart';
@@ -898,6 +899,38 @@ void main() {
       // The face above the letter, and the darker rim beneath the face.
       expect(at(50, 10), WordrisColors.disc);
       expect(at(50, 92), WordrisColors.discEdge);
+    });
+
+    testWidgets('the word on the card over the board stands out from the '
+        'card', (tester) async {
+      final banner = WordBanner(
+        words: const [('ÖRMEK', WordAxis.vertical)],
+        points: 240,
+        center: Vector2.zero(),
+        cell: 100,
+        maxWidth: 600,
+      )..update(0);
+      final width = banner.size.x.ceil();
+      final height = banner.size.y.ceil();
+      final recorder = PictureRecorder();
+      banner.render(Canvas(recorder));
+      final pixels = await tester.runAsync(() async {
+        final image = await recorder.endRecording().toImage(width, height);
+        return (await image.toByteData())!;
+      });
+      // Nothing else on the card is nearly white: its ground is dark, the
+      // points are green and the arrow is coral.
+      var light = 0;
+      for (var i = 0; i < width * height * 4; i += 4) {
+        final color = Color.fromARGB(
+          255,
+          pixels!.getUint8(i),
+          pixels.getUint8(i + 1),
+          pixels.getUint8(i + 2),
+        );
+        if (color.computeLuminance() > 0.7) light++;
+      }
+      expect(light, greaterThan(width * height ~/ 50));
     });
   });
 

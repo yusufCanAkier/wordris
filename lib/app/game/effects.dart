@@ -203,12 +203,12 @@ class WordBanner extends PositionComponent {
           ),
         );
 
-    // The banner is a dark card laid over the board, like the cards of the
-    // screens, and keeps their colours.
+    // The banner is a dark card laid over the light board, so its word is
+    // written in the colour of the letters on a disc.
     // Shrink long words to fit the board.
     final available = maxWidth - cell * 1.6;
     var wordSize = cell * 0.62;
-    var wordPaint = paint(wordSize, WordrisColors.ink, spacing: 2);
+    var wordPaint = paint(wordSize, WordrisColors.onDisc, spacing: 2);
     var widest = 0.0;
     for (final (word, _) in words) {
       widest = math.max(widest, wordPaint.getLineMetrics(word).width);
@@ -216,7 +216,7 @@ class WordBanner extends PositionComponent {
     if (widest > available) {
       wordSize *= available / widest;
       widest = available;
-      wordPaint = paint(wordSize, WordrisColors.ink, spacing: 2);
+      wordPaint = paint(wordSize, WordrisColors.onDisc, spacing: 2);
     }
     _wordPaint = wordPaint;
     _wordSize = wordSize;
