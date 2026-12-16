@@ -7,6 +7,7 @@ import 'app_name.dart';
 import 'feedback/game_feedback.dart';
 import 'feedback/key_value_store.dart';
 import 'feedback/settings.dart';
+import 'l10n/texts.dart';
 import 'launch_options.dart';
 import 'platform/safe_area.dart';
 import 'screens/home_screen.dart';
@@ -18,7 +19,13 @@ import 'services/rewarded_ads.dart';
 import 'theme.dart';
 
 class WordrisApp extends StatefulWidget {
-  const WordrisApp({super.key, this.services, this.store, this.launchOptions});
+  const WordrisApp({
+    super.key,
+    this.services,
+    this.store,
+    this.launchOptions,
+    this.uiLanguage,
+  });
 
   /// Overridable for tests.
   final AppServices? services;
@@ -28,11 +35,16 @@ class WordrisApp extends StatefulWidget {
   final KeyValueStore? store;
   final LaunchOptions? launchOptions;
 
+  /// The language the game speaks in. Without one the link decides
+  /// (`arayuz`), then the device: Turkish on a Turkish device, English on
+  /// any other.
+  final UiLanguage? uiLanguage;
+
   @override
   State<WordrisApp> createState() => _WordrisAppState();
 }
 
-class _WordrisAppState extends State<WordrisApp> {
+class _WordrisAppState extends State<WordrisApp> with WidgetsBindingObserver {
   late final LaunchOptions _options =
       widget.launchOptions ?? LaunchOptions.fromUri(Uri.base);
   late final AppServices _services = widget.services ?? _deviceServices();
@@ -88,14 +100,41 @@ class _WordrisAppState extends State<WordrisApp> {
     onPause: () => _services.saveNow(),
   );
 
+  UiLanguage get _uiLanguage =>
+      widget.uiLanguage ??
+      _options.uiLanguage ??
+      UiLanguage.forLocale(WidgetsBinding.instance.platformDispatcher.locale);
+
   @override
   void initState() {
     super.initState();
+    // Before the services: the first screen is built in this language.
+    useUiLanguage(_uiLanguage);
     _lifecycle;
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  // The device can say what it is set to after the first frame, and the
+  // player can change it while the game is open.
+  @override
+  void didChangeLocales(List<Locale>? locales) {
+    final language = _uiLanguage;
+    if (language == texts.language) return;
+    useUiLanguage(language);
+    // The texts are not an inherited widget, so every screen on the stack
+    // is told to build again.
+    void rebuild(Element element) {
+      element.markNeedsBuild();
+      element.visitChildren(rebuild);
+    }
+
+    setState(() {});
+    context.visitChildElements(rebuild);
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _lifecycle.dispose();
     super.dispose();
   }

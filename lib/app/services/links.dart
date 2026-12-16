@@ -1,5 +1,7 @@
 import 'package:url_launcher/url_launcher.dart';
 
+import '../l10n/texts.dart';
+
 /// Where the privacy policy is published. App Review asks for it to be
 /// reachable from inside the app (guideline 5.1.1(i)); the same address goes
 /// into the store listing. The site is served from its own domain
@@ -7,6 +9,13 @@ import 'package:url_launcher/url_launcher.dart';
 final Uri privacyPolicyAddress = Uri.parse(
   'https://lettiko.diagrun.com/privacy/',
 );
+
+/// The same policy in the language the game speaks: the Turkish page is the
+/// one above, the English one lies under it (`web/privacy/en/`).
+Uri privacyPolicyFor(UiLanguage language) => switch (language) {
+  UiLanguage.turkish => privacyPolicyAddress,
+  UiLanguage.english => privacyPolicyAddress.resolve('en/'),
+};
 
 /// Opens a web page outside the game; false when it could not be opened.
 typedef LinkOpener = Future<bool> Function(Uri address);

@@ -10,6 +10,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:wordris_core/wordris_core.dart';
 
 import '../feedback/game_feedback.dart';
+import '../l10n/texts.dart';
 import '../feedback/haptics.dart';
 import '../feedback/sound.dart';
 import '../score_display.dart';
@@ -360,13 +361,13 @@ abstract class PrototypeGame extends FlameGame {
 
       final String? headline;
       if (event.chain > 1) {
-        headline = 'ZİNCİR x${event.chain}';
+        headline = texts.chain(event.chain);
         _shake(0.25 + 0.1 * event.chain);
         feedback
           ..play(SoundKind.chain, step: event.chain - 1)
           ..buzz(HapticStrength.heavy);
       } else if (streak > 1) {
-        headline = 'SERİ x$streak';
+        headline = texts.streak(streak);
         feedback
           ..play(SoundKind.streak, step: streak - 2)
           ..buzz(HapticStrength.heavy);

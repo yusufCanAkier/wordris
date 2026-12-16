@@ -1,6 +1,7 @@
 import 'package:wordris_core/wordris_core.dart';
 
 import 'game_mode.dart';
+import 'l10n/texts.dart';
 
 /// Options read from the page address, so a link can open a given place
 /// directly or try a later level. What a link opens or fills in is kept in
@@ -8,6 +9,8 @@ import 'game_mode.dart';
 ///
 /// `?mod=ana|sonsuz|bonus|harita|kapisma` what to open,
 /// `&dil=tr|en` the word language,
+/// `&arayuz=tr|en` the language the game speaks in, whatever the device is
+/// set to,
 /// `&bolum=12` opens that level (and everything before it),
 /// `&ilerleme=23` counts the first 23 levels as done, with sample stars,
 /// `&bonus=2` which bonus round `mod=bonus` opens,
@@ -22,6 +25,7 @@ class LaunchOptions {
   const LaunchOptions({
     this.mode,
     this.language,
+    this.uiLanguage,
     this.seed,
     this.level,
     this.completed,
@@ -44,6 +48,7 @@ class LaunchOptions {
     return LaunchOptions(
       mode: GameMode.byCode(parameters['mod']),
       language: Language.byCode(parameters['dil'] ?? ''),
+      uiLanguage: UiLanguage.byCode(parameters['arayuz']),
       seed: int.tryParse(parameters['tohum'] ?? ''),
       // `ogretici=1` opened the tutorial of the first prototype; the first
       // level is that now.
@@ -61,7 +66,13 @@ class LaunchOptions {
   }
 
   final GameMode? mode;
+
+  /// The language of the words on the board.
   final Language? language;
+
+  /// The language of the texts, when the link sets it; the device decides
+  /// otherwise.
+  final UiLanguage? uiLanguage;
   final int? seed;
 
   /// The level to open.

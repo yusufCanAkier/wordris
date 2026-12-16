@@ -6,6 +6,7 @@ import 'package:flutter/painting.dart' show FontWeight, TextStyle;
 import 'package:wordris_core/wordris_core.dart';
 
 import '../theme.dart';
+import '../l10n/texts.dart';
 
 import '../feedback/haptics.dart';
 import '../feedback/sound.dart';
@@ -110,7 +111,10 @@ class RealtimeView extends PrototypeGame {
   @override
   Future<void> onLoad() async {
     await super.onLoad();
-    _nextLabel = TextComponent(text: 'SIRADAKİ', anchor: Anchor.centerRight);
+    _nextLabel = TextComponent(
+      text: texts.endless.next,
+      anchor: Anchor.centerRight,
+    );
     board.add(_nextLabel);
     _placeLabel();
   }

@@ -219,6 +219,7 @@ sonuna eklenir:
 | Parametre | Anlamı |
 | --- | --- |
 | `dil=tr` / `dil=en` | Kelime dili. |
+| `arayuz=en` / `arayuz=tr` | Arayüz dili: ekranlardaki yazılar. Verilmezse telefonun ya da tarayıcının dili belirler (Türkçe ise Türkçe, başka her dilde İngilizce). Kelime dilinden ayrıdır; oyuncu kelime dilini hiç seçmediyse kelimeler de arayüz diliyle başlar. Kayda geçmez; bağlantıda durdukça geçerlidir. |
 | `bolum=38` | O bölümü açar (öncekiler açılmış sayılır). |
 | `mod=harita` | Haritayı açar. |
 | `ilerleme=23` | İlk 23 bölümü örnek yıldızlarla bitmiş sayar. |
@@ -235,7 +236,11 @@ açılan bölümler sonraki ziyarette de açık kalır. Baştan başlamak için 
 ekrandaki **İlerlemeyi sıfırla**.
 
 Örnek: `https://lettiko.diagrun.com/?mod=harita&ilerleme=23`,
-`https://lettiko.diagrun.com/?bolum=60&dil=en`.
+`https://lettiko.diagrun.com/?bolum=60&dil=en`,
+`https://lettiko.diagrun.com/?arayuz=en` (İngilizce arayüz).
+
+Bir telefonda ana ekrana eklenmiş (kısayol) oyunda adres çubuğu yoktur;
+İngilizce arayüzü orada denemek için telefonun dilini değiştirmek gerekir.
 
 ## Bu sürümde olmayanlar
 

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:wordris_core/wordris_core.dart';
 
+import '../l10n/texts.dart';
 import '../services/app_services.dart';
 import '../services/level_repository.dart';
 import '../theme.dart';
@@ -106,7 +107,7 @@ class _MapScreenState extends State<MapScreen> {
 
   Future<void> _tapLevel(int id) async {
     if (!_progress.isLevelOpen(id)) {
-      _say('Önce Bölüm ${_progress.nextLevel} bitmeli.');
+      _say(texts.finishFirst(_progress.nextLevel));
       return;
     }
     final play = await showGameSheet<bool>(
@@ -127,11 +128,11 @@ class _MapScreenState extends State<MapScreen> {
   Future<void> _tapBonus(int number) async {
     final played = _progress.bonus(number);
     if (played != null) {
-      _say('Bu bonus oynandı: ${tierName(played.tier)}.');
+      _say(texts.bonusPlayed(tierName(played.tier)));
       return;
     }
     if (!_progress.isBonusOpen(number)) {
-      _say('Bölüm ${levelBeforeBonus(number)} bitince açılır.');
+      _say(texts.opensAfter(levelBeforeBonus(number)));
       return;
     }
     if (_opening) return;
@@ -155,11 +156,11 @@ class _MapScreenState extends State<MapScreen> {
                   height: 48,
                   child: Row(
                     children: [
-                      const BackToPrevious(tooltip: 'Ana ekrana dön'),
-                      const Expanded(
+                      BackToPrevious(tooltip: texts.backToHome),
+                      Expanded(
                         child: Text(
-                          'Harita',
-                          style: TextStyle(
+                          texts.map,
+                          style: const TextStyle(
                             fontSize: 22,
                             fontWeight: FontWeight.w900,
                             color: WordrisColors.ink,
@@ -422,7 +423,7 @@ class _LevelStop extends StatelessWidget {
     final record = this.record;
     return Semantics(
       button: true,
-      label: 'Bölüm $id${open ? '' : ', kilitli'}',
+      label: texts.levelTooltip(id, open: open),
       child: GestureDetector(
         key: ValueKey('map-level-$id'),
         behavior: HitTestBehavior.opaque,
@@ -459,7 +460,7 @@ class _LevelStop extends StatelessWidget {
               else
                 Text(
                   current
-                      ? 'Oyna'
+                      ? texts.play
                       : special
                       ? '$id · ${kindLabel(kind)}'
                       : '$id',
@@ -502,7 +503,7 @@ class _BonusStop extends StatelessWidget {
     final fresh = open && record == null;
     return Semantics(
       button: true,
-      label: 'Bonus $number${open ? '' : ', kilitli'}',
+      label: texts.bonusTooltip(number, open: open),
       child: GestureDetector(
         key: ValueKey('map-bonus-$number'),
         behavior: HitTestBehavior.opaque,
@@ -530,7 +531,7 @@ class _BonusStop extends StatelessWidget {
               ),
               const SizedBox(height: 2),
               Text(
-                record != null ? tierName(record.tier) : 'Bonus',
+                record != null ? tierName(record.tier) : texts.bonus,
                 maxLines: 1,
                 style: TextStyle(
                   fontSize: 11.5,
@@ -560,14 +561,6 @@ class _LevelSheet extends StatelessWidget {
   final Language language;
   final int id;
 
-  static String _obstacleName(TileKind kind) => switch (kind) {
-    TileKind.stone => 'taş',
-    TileKind.ice => 'buzlu harf',
-    TileKind.ice2 => 'çift katlı buz',
-    TileKind.lock => 'kilitli harf',
-    TileKind.letter || TileKind.wild => 'harf',
-  };
-
   @override
   Widget build(BuildContext context) {
     final record = services.progress.level(id);
@@ -595,7 +588,7 @@ class _LevelSheet extends StatelessWidget {
                   children: [
                     Expanded(
                       child: Text(
-                        'Bölüm $id',
+                        texts.level(id),
                         style: const TextStyle(
                           fontSize: 24,
                           fontWeight: FontWeight.w900,
@@ -640,21 +633,24 @@ class _LevelSheet extends StatelessWidget {
                     icon: Glyph.blocks,
                     text: [
                       for (final group in level.obstacles)
-                        '${group.count} ${_obstacleName(group.type)}',
+                        texts.obstacles(group.count, group.type),
                     ].join(', '),
                   ),
                 if (level.minWordLength > 3)
                   _SheetLine(
                     icon: Glyph.alert,
-                    text: 'Kelimeler en az ${level.minWordLength} harfli',
+                    text: texts.wordsAtLeast(level.minWordLength),
                   ),
                 if (thresholds != null)
                   _SheetLine(
                     icon: Glyph.star,
-                    text:
-                        '3 yıldız: ${thresholds.three} hamle · '
-                        '2 yıldız: ${thresholds.two} hamle'
-                        '${record == null || record.bestMoves == 0 ? '' : ' · en iyin: ${record.bestMoves}'}',
+                    text: texts.starMoves(
+                      three: thresholds.three,
+                      two: thresholds.two,
+                      best: record == null || record.bestMoves == 0
+                          ? null
+                          : record.bestMoves,
+                    ),
                   ),
                 const SizedBox(height: 4),
                 JokerShelf(services: services, language: language),
@@ -662,8 +658,8 @@ class _LevelSheet extends StatelessWidget {
                 PillButton(
                   key: const ValueKey('start-level'),
                   label: id < services.progress.nextLevel
-                      ? 'Tekrar oyna'
-                      : 'Oyna',
+                      ? texts.playAgain
+                      : texts.play,
                   glyph: Glyph.play,
                   height: 56,
                   fontSize: 18,

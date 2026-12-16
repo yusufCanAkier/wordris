@@ -6,6 +6,7 @@ import 'package:wordris_core/wordris_core.dart';
 
 import '../game/prototype_game.dart';
 import '../game/turn_based_view.dart';
+import '../l10n/texts.dart';
 import '../score_display.dart';
 import '../services/app_services.dart';
 import '../services/rewarded_ads.dart';
@@ -511,7 +512,7 @@ class LevelScreenState extends State<LevelScreen>
         onShowRules: () => showRulesSheet(
           context,
           game: view,
-          title: 'Bölüm ${_level.id} · kurallar',
+          title: texts.levelRulesTitle(_level.id),
           lines: _rules(_level),
         ),
       ),
@@ -565,11 +566,11 @@ class LevelScreenState extends State<LevelScreen>
         if (view.erasing)
           NoteCard(
             key: const ValueKey('eraser-pick'),
-            text: 'Silmek istediğin en üstteki harfe dokun.',
+            text: texts.eraserPick,
             actions: [
               LinkButton(
                 key: const ValueKey('eraser-cancel'),
-                label: 'Vazgeç',
+                label: texts.cancel,
                 minWidth: 72,
                 onPressed: view.stopErasing,
               ),
@@ -579,14 +580,14 @@ class LevelScreenState extends State<LevelScreen>
           NoteCard(
             key: const ValueKey('joker-lesson'),
             text:
-                '${_gifted ? 'Hediye: 1 ${jokerName(_lessonJoker!)}. ' : ''}'
+                '${_gifted ? texts.lessonGift(_lessonJoker!) : ''}'
                 '${LevelLessons.beforeJoker[_lessonJoker]}',
           )
         else if (view.guidePhase != null)
           _GuidedMoveCard(view: view, onContinue: _continueTutorial)
         else if (view.inputLocked)
-          const NoteCard(
-            key: ValueKey('mixer-lesson'),
+          NoteCard(
+            key: const ValueKey('mixer-lesson'),
             text: LevelLessons.beforeMix,
           )
         else if (_afterJoker case final kind?)
@@ -596,7 +597,7 @@ class LevelScreenState extends State<LevelScreen>
             actions: [
               PillButton(
                 key: const ValueKey('lesson-read'),
-                label: 'Tamam',
+                label: texts.ok,
                 onPressed: () => setState(() => _afterJoker = null),
               ),
             ],
@@ -608,16 +609,14 @@ class LevelScreenState extends State<LevelScreen>
             actions: [
               PillButton(
                 key: const ValueKey('lesson-read'),
-                label: 'Tamam',
+                label: texts.ok,
                 onPressed: () => setState(() => _lessonRead = true),
               ),
             ],
           )
         else if (_level.id <= GameConfig.unlosableLevels)
           FirstMoveHint(
-            text:
-                'Alttan bir harf seç, sonra bir sütuna dokun. '
-                'Harfi sürükleyip de bırakabilirsin.',
+            text: texts.firstMoveHint,
             visible: !view.hasInteracted,
           ),
         if (view.finished && view.won)
@@ -647,33 +646,19 @@ class LevelScreenState extends State<LevelScreen>
     );
   }
 
-  static List<String> _rules(LevelSpec level) => [
-    'Alttaki üç harften birini seç ve bir sütuna bırak.',
-    'Kelimeler soldan sağa ya da yukarıdan aşağıya okunur.',
-    'En az ${level.minWordLength} harfli bir kelime oluşunca sayılır ve '
-        'tahtadan kalkar.',
-    'Hedefe ulaşınca bölüm biter. Hamle sınırı yok; az hamle daha çok '
-        'yıldız getirir.',
-    'Tahta tamamen dolarsa bölüm kaybedilir.',
-    'Karıştır düğmesi tahtadaki harflerin yerini değiştirir; hamle saymaz. '
-        'Her denemede bir kez ücretsizdir.',
-    'Jokerler: ipucu kurulabilecek bir kelimeyi gösterir, silgi bir harfi '
-        'siler, joker harf her harfin yerine geçer. Bir denemede en çok '
-        '${GameConfig.jokersPerGame} joker kullanılır.',
-    if (level.obstacleCount > 0)
-      'Taş ve buz, yanında bir kelime kurulunca kırılır. Kilitli harf, '
-          'içinde olduğu kelimeyle birlikte gider.',
-    'Kelime kalkınca üstündeki harfler aşağı iner; yeni bir kelime '
-        'kurarlarsa zincir olur ve her zincir adımı puanı katlar.',
-  ];
+  static List<String> _rules(LevelSpec level) => texts.levelRules(
+    minWordLength: level.minWordLength,
+    jokersPerGame: GameConfig.jokersPerGame,
+    obstacles: level.obstacleCount > 0,
+  );
 }
 
 /// How a goal reads, e.g. "Kelime" with "3/7".
 String goalLabel(Goal goal) => switch (goal) {
-  ScoreGoal() => 'Puan',
-  WordsGoal() => 'Kelime',
-  LongWordsGoal(:final minLen) => '$minLen+ harfli',
-  ObstaclesGoal() => 'Engel',
+  ScoreGoal() => texts.goalScore,
+  WordsGoal() => texts.goalWords,
+  LongWordsGoal(:final minLen) => texts.goalLongWords(minLen),
+  ObstaclesGoal() => texts.goalObstacles,
 };
 
 Glyph goalIcon(Goal goal) => switch (goal) {
@@ -685,19 +670,18 @@ Glyph goalIcon(Goal goal) => switch (goal) {
 
 /// The goal as a sentence, for the map and the cards.
 String goalSentence(Goal goal, Language language) => switch (goal) {
-  ScoreGoal() => '${shownPoints(goal.pointsFor(language.code))} puan topla',
-  WordsGoal(:final count) => '$count kelime kur',
-  LongWordsGoal(:final count, :final minLen) =>
-    '$minLen ve daha çok harfli $count kelime kur',
-  ObstaclesGoal() => 'Bütün engelleri temizle',
+  ScoreGoal() => texts.goalScoreSentence(
+    shownPoints(goal.pointsFor(language.code)),
+  ),
+  WordsGoal(:final count) => texts.goalWordsSentence(count),
+  LongWordsGoal(:final count, :final minLen) => texts.goalLongWordsSentence(
+    count,
+    minLen,
+  ),
+  ObstaclesGoal() => texts.goalObstaclesSentence,
 };
 
-String kindLabel(LevelKind kind) => switch (kind) {
-  LevelKind.tutorial => 'Öğretici',
-  LevelKind.normal => 'Normal',
-  LevelKind.hard => 'Zor',
-  LevelKind.boss => 'Boss',
-};
+String kindLabel(LevelKind kind) => texts.kindLabel(kind);
 
 class _LevelHeader extends StatelessWidget {
   const _LevelHeader({
@@ -721,11 +705,7 @@ class _LevelHeader extends StatelessWidget {
           flex: 3,
           child: Stat(
             key: const ValueKey('level-number'),
-            label: switch (level.kind) {
-              LevelKind.hard => 'ZOR BÖLÜM',
-              LevelKind.boss => 'BOSS',
-              _ => 'BÖLÜM',
-            },
+            label: texts.levelHeader(level.kind),
             value: '${level.id}',
             large: true,
             color: switch (level.kind) {
@@ -739,7 +719,7 @@ class _LevelHeader extends StatelessWidget {
           flex: 3,
           child: Stat(
             key: const ValueKey('move-count'),
-            label: 'HAMLE',
+            label: texts.movesLabel,
             value: '${game.moves}',
           ),
         ),
@@ -747,20 +727,20 @@ class _LevelHeader extends StatelessWidget {
           flex: 3,
           child: Stat(
             key: const ValueKey('score'),
-            label: 'PUAN',
+            label: texts.scoreLabel,
             value: '${shownPoints(game.score)}',
           ),
         ),
         RoundButton(
           key: const ValueKey('show-rules'),
           glyph: Glyph.help,
-          tooltip: 'Kurallar',
+          tooltip: texts.rules,
           onPressed: onShowRules,
         ),
         RoundButton(
           key: const ValueKey('restart-level'),
           glyph: Glyph.restart,
-          tooltip: 'Baştan başla',
+          tooltip: texts.startOver,
           onPressed: onRestart,
         ),
       ],
@@ -882,12 +862,12 @@ class _StarStrip extends StatelessWidget {
     final reach = earned ?? game.starsInReach;
     final String text;
     if (earned != null) {
-      text = '${game.moves} hamlede bitti';
+      text = texts.finishedIn(game.moves);
     } else if (thresholds == null || reach <= 1) {
-      text = 'hamle sınırı yok';
+      text = texts.noMoveLimit;
     } else {
       final limit = reach == 3 ? thresholds.three : thresholds.two;
-      text = '$reach yıldız için ${limit - game.moves} hamle kaldı';
+      text = texts.movesLeftFor(reach, limit - game.moves);
     }
     final minimum = game.rules.minWordLength;
     return SizedBox(
@@ -905,7 +885,7 @@ class _StarStrip extends StatelessWidget {
               Text(text, key: const ValueKey('star-moves'), style: stripStyle),
               const SizedBox(width: 12),
               Text(
-                'en az $minimum harf',
+                texts.minLetters(minimum),
                 style: minimum > 3
                     ? stripStyle.copyWith(color: WordrisColors.coral)
                     : stripStyle,
@@ -934,10 +914,9 @@ class _GuidedMoveCard extends StatelessWidget {
     final text = switch (phase) {
       GuidePhase.pickLetter =>
         step.letter == Tile.wildMark
-            ? 'Alttaki parlayan joker harfe dokun.'
-            : 'Alttaki parlayan ${step.letter} harfine dokun.',
-      GuidePhase.pickColumn =>
-        'Şimdi parlayan sütuna dokun. Harfi sürükleyip de bırakabilirsin.',
+            ? texts.guidePickWild
+            : texts.guidePickLetter(step.letter),
+      GuidePhase.pickColumn => texts.guidePickColumn,
       GuidePhase.watching => '${step.word}!',
       GuidePhase.lesson => step.lesson,
     };
@@ -951,7 +930,7 @@ class _GuidedMoveCard extends StatelessWidget {
         if (phase == GuidePhase.lesson)
           PillButton(
             key: const ValueKey('tutorial-continue'),
-            label: 'Devam',
+            label: texts.continueOn,
             onPressed: onContinue,
           ),
       ],
@@ -997,29 +976,28 @@ class _WinCard extends StatelessWidget {
     return ResultCard(
       key: const ValueKey('level-won'),
       children: [
-        ResultTitle('Bölüm ${level.id} tamam!'),
+        ResultTitle(texts.levelDone(level.id)),
         const SizedBox(height: 4),
         StarRow(key: ValueKey('stars-$stars'), filled: stars, size: 40),
         ResultNote(
           [
-            '${game.moves} hamle',
-            '${shownPoints(game.score)} puan',
-            '${game.words.length} kelime',
+            texts.moveCount(game.moves),
+            texts.pointCount(shownPoints(game.score)),
+            texts.wordCount(game.words.length),
           ].join(' · '),
         ),
-        if (game.continued)
-          const ResultNote('Devam kullanıldı: en çok 2 yıldız.'),
+        if (game.continued) ResultNote(texts.continueUsed),
         if (endless && outcome != null && outcome.openedEndless)
-          const UnlockNote(
-            key: ValueKey('endless-unlocked'),
+          UnlockNote(
+            key: const ValueKey('endless-unlocked'),
             icon: Glyph.endless,
-            text: 'Sonsuz mod açıldı',
+            text: texts.endless.opened,
           ),
         if (outcome?.openedBonus != null)
-          const UnlockNote(
-            key: ValueKey('bonus-unlocked'),
+          UnlockNote(
+            key: const ValueKey('bonus-unlocked'),
             icon: Glyph.gift,
-            text: 'Haritada bonus bölüm açıldı',
+            text: texts.bonusOpened,
           ),
         for (final grant in earned)
           UnlockNote(
@@ -1030,7 +1008,7 @@ class _WinCard extends StatelessWidget {
         const SizedBox(height: 6),
         CardButton(
           key: const ValueKey('next-level'),
-          label: loadingNext ? 'Yükleniyor…' : 'Sonraki bölüm',
+          label: loadingNext ? texts.loading : texts.nextLevel,
           onPressed: busy ? null : onNext,
         ),
         Wrap(
@@ -1038,12 +1016,12 @@ class _WinCard extends StatelessWidget {
           children: [
             CardLink(
               key: const ValueKey('replay-level'),
-              label: 'Tekrar',
+              label: texts.replay,
               onPressed: busy ? null : onReplay,
             ),
             CardLink(
               key: const ValueKey('to-map'),
-              label: 'Harita',
+              label: texts.map,
               onPressed: busy ? null : onMap,
             ),
           ],
@@ -1077,7 +1055,7 @@ class _LossCard extends StatelessWidget {
     return ResultCard(
       key: const ValueKey('level-lost'),
       children: [
-        const ResultTitle('Tahta doldu'),
+        ResultTitle(texts.boardFull),
         for (final goal in game.progress)
           ResultNote(
             '${goalLabel(goal.goal)}: '
@@ -1090,21 +1068,21 @@ class _LossCard extends StatelessWidget {
         if (canContinue)
           CardButton(
             key: const ValueKey('continue-level'),
-            label: 'Devam et',
+            label: texts.keepPlaying,
             detail: continueIsFree
-                ? 'ilk seferlik ücretsiz · üstten yer açılır'
-                : 'reklam izle · üstten yer açılır',
+                ? texts.keepPlayingFree
+                : texts.keepPlayingForAd,
             onPressed: busy ? null : onContinue,
           ),
         CardButton(
           key: const ValueKey('retry-level'),
-          label: 'Baştan başla',
-          detail: 'aynı tahta, yeni harfler',
+          label: texts.startOver,
+          detail: texts.startOverDetail,
           primary: !canContinue,
           onPressed: busy ? null : onRestart,
         ),
         CardLink(
-          label: 'Haritaya dön',
+          label: texts.backToMap,
           onPressed: () => Navigator.of(context).pop(LevelExit.map),
         ),
       ],

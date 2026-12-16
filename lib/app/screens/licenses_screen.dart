@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/texts.dart';
 import '../theme.dart';
 import 'play_widgets.dart';
 
@@ -75,17 +76,24 @@ class _LicensesScreenState extends State<LicensesScreen> {
             constraints: const BoxConstraints(maxWidth: 480),
             child: Column(
               children: [
-                const SizedBox(
+                SizedBox(
                   height: 48,
                   child: Row(
                     children: [
-                      BackToPrevious(tooltip: 'Ana ekrana dön'),
-                      Text(
-                        'Sözlük ve lisanslar',
-                        style: TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w900,
-                          color: WordrisColors.ink,
+                      BackToPrevious(tooltip: texts.backToHome),
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            texts.licensesTitle,
+                            maxLines: 1,
+                            style: const TextStyle(
+                              fontSize: 22,
+                              fontWeight: FontWeight.w900,
+                              color: WordrisColors.ink,
+                            ),
+                          ),
                         ),
                       ),
                     ],

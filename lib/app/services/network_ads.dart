@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../kit/kit.dart';
+import '../l10n/texts.dart';
 import 'ad_consent.dart';
 import 'ad_network.dart';
 import 'interstitial_ads.dart';
@@ -385,11 +386,11 @@ class _LoadingNotice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const DialogCard(
-      key: ValueKey('ad-loading'),
+    return DialogCard(
+      key: const ValueKey('ad-loading'),
       centered: true,
-      title: 'Reklam yükleniyor…',
-      content: Center(child: Spinner(size: 36)),
+      title: texts.adLoading,
+      content: const Center(child: Spinner(size: 36)),
     );
   }
 }
@@ -404,19 +405,12 @@ Future<void> showTrackingExplainer(BuildContext context) => showGameCard<void>(
   dismissible: false,
   builder: (context) => DialogCard(
     key: const ValueKey('tracking-explainer'),
-    title: 'Reklamlar hakkında',
-    body:
-        'Bu oyun ücretsiz; masrafını reklamlar karşılıyor.\n\n'
-        'Birazdan iPhone, bu uygulamanın seni başka şirketlerin uygulama '
-        've sitelerinde izlemesine izin verip vermediğini soracak. İzin '
-        'verirsen ilgini çekebilecek reklamlar görürsün. Vermezsen '
-        'reklam sayısı değişmez; yalnızca sana göre seçilmezler.\n\n'
-        'Oyunun hiçbir özelliği bu seçime bağlı değil. Kararını sonradan '
-        'iPhone ayarlarından değiştirebilirsin.',
+    title: texts.trackingTitle,
+    body: texts.trackingBody,
     actions: [
       PillButton(
         key: const ValueKey('tracking-explainer-continue'),
-        label: 'Devam',
+        label: texts.continueOn,
         minWidth: 120,
         onPressed: () => Navigator.of(context).pop(),
       ),

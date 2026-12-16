@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:wordris_core/wordris_core.dart';
 
+import '../l10n/texts.dart';
 import '../score_display.dart';
 import '../services/app_services.dart';
 import '../theme.dart';
@@ -41,14 +42,14 @@ class StatsScreen extends StatelessWidget {
             constraints: const BoxConstraints(maxWidth: 480),
             child: Column(
               children: [
-                const SizedBox(
+                SizedBox(
                   height: 48,
                   child: Row(
                     children: [
-                      BackToPrevious(tooltip: 'Ana ekrana dön'),
+                      BackToPrevious(tooltip: texts.backToHome),
                       Text(
-                        'İstatistikler',
-                        style: TextStyle(
+                        texts.statsTitle,
+                        style: const TextStyle(
                           fontSize: 22,
                           fontWeight: FontWeight.w900,
                           color: WordrisColors.ink,
@@ -66,26 +67,26 @@ class StatsScreen extends StatelessWidget {
                           _Stat(
                             id: 'total-words',
                             icon: Glyph.words,
-                            label: 'Toplam kelime',
+                            label: texts.totalWords,
                             value: '${stats.totalWords}',
                           ),
                           _Stat(
                             id: 'daily-streak',
                             icon: Glyph.fire,
-                            label: 'Günlük seri',
-                            value: '${stats.streakOn(services.today)} gün',
-                            detail: 'En iyi: ${stats.bestStreak} gün',
+                            label: texts.dailyStreak,
+                            value: texts.days(stats.streakOn(services.today)),
+                            detail: texts.bestDays(stats.bestStreak),
                           ),
                         ],
                       ),
                       _Stat(
                         id: 'longest-word',
                         icon: Glyph.ruler,
-                        label: 'En uzun kelime',
+                        label: texts.longestWord,
                         value: longest ?? '—',
                         detail: longest == null
-                            ? 'Henüz kelime yok'
-                            : '${longest.runes.length} harf'
+                            ? texts.noWordsYet
+                            : '${texts.letterCount(longest.runes.length)}'
                                   '${longestLanguage == null ? '' : ' · ${longestLanguage.name}'}',
                       ),
                       _Row(
@@ -93,13 +94,13 @@ class StatsScreen extends StatelessWidget {
                           _Stat(
                             id: 'levels-done',
                             icon: Glyph.flag,
-                            label: 'Biten bölüm',
+                            label: texts.levelsDone,
                             value: '${progress.completedLevels}',
                           ),
                           _Stat(
                             id: 'stars',
                             icon: Glyph.star,
-                            label: 'Toplam yıldız',
+                            label: texts.totalStars,
                             value: '${progress.totalStars}',
                           ),
                         ],
@@ -109,17 +110,18 @@ class StatsScreen extends StatelessWidget {
                           _Stat(
                             id: 'best-chain',
                             icon: Glyph.bolt,
-                            label: 'En uzun zincir',
+                            label: texts.longestChain,
                             value: '${stats.bestChain}',
                           ),
                           _Stat(
                             id: 'duel-wins',
                             icon: Glyph.trophy,
-                            label: 'Kapışma',
-                            value: '${progress.duelWins} galibiyet',
-                            detail:
-                                'Yenilen: $beatenRivals / '
-                                '${GameConfig.duelRivals.length}',
+                            label: texts.duelTitle,
+                            value: texts.wins(progress.duelWins),
+                            detail: texts.rivalsBeaten(
+                              beatenRivals,
+                              GameConfig.duelRivals.length,
+                            ),
                           ),
                         ],
                       ),
@@ -130,14 +132,16 @@ class StatsScreen extends StatelessWidget {
                               _Stat(
                                 id: 'endless-best-${language.code}',
                                 icon: Glyph.endless,
-                                label: 'Sonsuz · ${language.name}',
+                                label: texts.endless.statsBest(language.name),
                                 value:
                                     '${shownPoints(progress.endlessBest(language.code)?.score ?? 0)}',
                                 detail: switch (progress.endlessBest(
                                   language.code,
                                 )) {
-                                  final best? => 'Kademe ${best.stage}',
-                                  null => 'Henüz oynanmadı',
+                                  final best? => texts.endless.stage(
+                                    best.stage,
+                                  ),
+                                  null => texts.endless.notPlayedYet,
                                 },
                               ),
                           ],
@@ -147,16 +151,16 @@ class StatsScreen extends StatelessWidget {
                             _Stat(
                               id: 'endless-games',
                               icon: Glyph.restart,
-                              label: 'Sonsuz oyun',
+                              label: texts.endless.statsGames,
                               value: '${stats.endlessGames}',
                             ),
                           ],
                         ),
                       ],
                       const SizedBox(height: 14),
-                      const Text(
-                        'KELİME UZUNLUKLARI',
-                        style: TextStyle(
+                      Text(
+                        texts.wordLengths,
+                        style: const TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
                           letterSpacing: 1.2,
@@ -173,10 +177,9 @@ class StatsScreen extends StatelessWidget {
                           share: count / most,
                         ),
                       const SizedBox(height: 14),
-                      const Text(
-                        'Bu kayıtlar yalnızca bu cihazda tutulur; hiçbir yere '
-                        'gönderilmez.',
-                        style: TextStyle(
+                      Text(
+                        texts.statsNote,
+                        style: const TextStyle(
                           fontSize: 12,
                           color: WordrisColors.inkMuted,
                         ),
@@ -300,9 +303,9 @@ class _LengthBar extends StatelessWidget {
       child: Row(
         children: [
           SizedBox(
-            width: 52,
+            width: 64,
             child: Text(
-              '$label harf',
+              texts.lettersLong(label),
               style: const TextStyle(fontSize: 13, color: WordrisColors.ink),
             ),
           ),

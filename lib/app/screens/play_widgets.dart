@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../feedback/game_feedback.dart';
 import '../game/prototype_game.dart';
 import '../kit/kit.dart';
+import '../l10n/texts.dart';
 import '../theme.dart';
 
 export '../kit/kit.dart';
@@ -119,15 +120,16 @@ class BoardArea extends StatelessWidget {
 }
 
 class BackToPrevious extends StatelessWidget {
-  const BackToPrevious({super.key, this.tooltip = 'Geri dön'});
+  const BackToPrevious({super.key, this.tooltip});
 
-  final String tooltip;
+  /// Where it leads; "back" when not given.
+  final String? tooltip;
 
   @override
   Widget build(BuildContext context) => RoundButton(
     key: const ValueKey('leave-game'),
     glyph: Glyph.back,
-    tooltip: tooltip,
+    tooltip: tooltip ?? texts.back,
     onPressed: () => Navigator.of(context).maybePop(),
   );
 }
@@ -221,7 +223,7 @@ class RulesStrip extends StatelessWidget {
     );
     const gap = SizedBox(width: 12);
     final minimum = Text(
-      'en az $minWordLength harf',
+      texts.minLetters(minWordLength),
       style: minWordLength > 3
           ? stripStyle.copyWith(color: WordrisColors.coral)
           : stripStyle,
@@ -237,11 +239,11 @@ class RulesStrip extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (freeDirection)
-                direction(Glyph.allWays, 'komşu harfler, her yöne')
+                direction(Glyph.allWays, texts.anyDirection)
               else ...[
-                direction(Glyph.arrowRight, 'soldan sağa'),
+                direction(Glyph.arrowRight, texts.leftToRight),
                 gap,
-                direction(Glyph.arrowDown, 'yukarıdan aşağıya'),
+                direction(Glyph.arrowDown, texts.topToBottom),
               ],
               gap,
               minimum,
@@ -531,8 +533,7 @@ class CardLink extends StatelessWidget {
       LinkButton(label: label, onPressed: onPressed);
 }
 
-void showAdFailed(BuildContext context) =>
-    showNotice(context, 'Reklam yüklenemedi. Sonra dene.');
+void showAdFailed(BuildContext context) => showNotice(context, texts.adFailed);
 
 /// The rules in full, behind the "?" button.
 Future<void> showRulesSheet(
@@ -593,7 +594,7 @@ Future<void> showRulesSheet(
               alignment: Alignment.centerRight,
               child: PillButton(
                 key: const ValueKey('close-rules'),
-                label: 'Tamam',
+                label: texts.ok,
                 onPressed: () => Navigator.of(context).pop(),
               ),
             ),

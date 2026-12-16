@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wordris_core/wordris_core.dart';
 
 import '../game/prototype_game.dart';
+import '../l10n/texts.dart';
 import '../services/app_services.dart';
 import '../services/rewarded_ads.dart';
 import '../theme.dart';
@@ -115,7 +116,7 @@ mixin MixerHost<T extends StatefulWidget> on State<T> {
     );
     if (plan == null) {
       logMix('no_effect');
-      showNotice(context, 'Bu tahtada karıştırmak işe yaramıyor.');
+      showNotice(context, texts.mixNoEffect);
       onMixerAbandoned();
       return false;
     }
@@ -204,18 +205,18 @@ class _MixerButtonState extends State<MixerButton>
   }
 
   String get _label => switch (widget.look) {
-    MixerLook.free || MixerLook.ad => 'Karıştır',
-    MixerLook.noAd => 'reklam yok',
-    MixerLook.doneToday => 'bugünlük bitti',
-    MixerLook.spent => 'hak bitti',
+    MixerLook.free || MixerLook.ad => texts.mixer,
+    MixerLook.noAd => texts.noAd,
+    MixerLook.doneToday => texts.mixerDoneToday,
+    MixerLook.spent => texts.usesSpent,
   };
 
   String get _description => switch (widget.look) {
-    MixerLook.free => 'Karıştır: 1 ücretsiz hak',
-    MixerLook.ad => 'Karıştır: reklam izleyerek',
-    MixerLook.noAd => 'Karıştır: reklam yok',
-    MixerLook.doneToday => 'Karıştır: bugünlük bitti',
-    MixerLook.spent => 'Karıştır: hak bitti',
+    MixerLook.free => texts.mixerFreeTooltip,
+    MixerLook.ad => texts.mixerAdTooltip,
+    MixerLook.noAd => texts.mixerNoAdTooltip,
+    MixerLook.doneToday => texts.mixerDoneTodayTooltip,
+    MixerLook.spent => texts.mixerSpentTooltip,
   };
 
   @override
