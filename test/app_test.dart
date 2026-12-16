@@ -757,7 +757,7 @@ void main() {
         'other screen yet', (tester) async {
       await _pumpApp(tester);
 
-      final home = Theme.of(tester.element(find.text('Oyna')));
+      final home = Theme.of(tester.element(_key('play-main')));
       expect(home.scaffoldBackgroundColor, LightColors.ground);
       expect(home.textTheme.bodyMedium!.fontFamily, lightFont);
 
