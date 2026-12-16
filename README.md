@@ -94,8 +94,9 @@ Durdurmak için üç yol var:
 
 `.github/workflows/` altını değiştiren PR'lar da kendiliğinden birleşir.
 Birleşmeden önce senin bir şey yapman gereken PR taslak olarak ya da
-`no-automerge` etiketiyle açılır; hazır olunca taslaktan çıkar ya da etiketi
-kaldır.
+`no-automerge` etiketiyle açılır. Hazır olunca PR'ı elle birleştir; ya da
+taslaktan çıkar / etiketi kaldır ve CI'ı yeniden çalıştır (PR bir sonraki
+başarılı CI koşusunda birleşir).
 
 ## Geliştirme
 
