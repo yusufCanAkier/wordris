@@ -581,7 +581,7 @@ void main() {
       await tester.pump();
 
       expect(
-        find.textContaining('https://yusufcanakier.github.io/wordris/privacy/'),
+        find.textContaining('https://lettiko.diagrun.com/privacy/'),
         findsOneWidget,
       );
     });
@@ -5477,9 +5477,7 @@ void main() {
 
         await tester.tap(_key('privacy-policy'));
         await tester.pump();
-        expect(opened, [
-          Uri.parse('https://yusufcanakier.github.io/wordris/privacy/'),
-        ]);
+        expect(opened, [Uri.parse('https://lettiko.diagrun.com/privacy/')]);
         expect(find.byType(SnackBar), findsNothing);
       });
 

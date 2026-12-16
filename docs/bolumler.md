@@ -234,7 +234,8 @@ Bağlantının açtığı ya da doldurduğu şey de kayda geçer: `ilerleme=23` 
 açılan bölümler sonraki ziyarette de açık kalır. Baştan başlamak için ana
 ekrandaki **İlerlemeyi sıfırla**.
 
-Örnek: `…/wordris/?mod=harita&ilerleme=23`, `…/wordris/?bolum=60&dil=en`.
+Örnek: `https://lettiko.diagrun.com/?mod=harita&ilerleme=23`,
+`https://lettiko.diagrun.com/?bolum=60&dil=en`.
 
 ## Bu sürümde olmayanlar
 
