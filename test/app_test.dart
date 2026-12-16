@@ -2,6 +2,8 @@ import 'dart:io';
 import 'dart:ui' show PictureRecorder, PointerDeviceKind;
 
 import 'package:flame/components.dart' show Vector2;
+import 'package:flutter/foundation.dart'
+    show LicenseEntryWithLineBreaks, LicenseRegistry;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -18,7 +20,6 @@ import 'package:wordris/app/game/tile_component.dart';
 import 'package:wordris/app/game/turn_based_view.dart';
 import 'package:wordris/app/game_mode.dart';
 import 'package:wordris/app/launch_options.dart';
-import 'package:wordris/app/light_theme.dart';
 import 'package:wordris/app/platform/safe_area.dart';
 import 'package:wordris/app/score_display.dart';
 import 'package:wordris/app/screens/bonus_screen.dart';
@@ -554,7 +555,6 @@ void main() {
     // The fonts the app ships with, so that text is as wide as on a phone;
     // the test font is far wider.
     const fonts = {
-      'Poppins': ['Medium', 'SemiBold', 'Bold'],
       'Nunito': ['SemiBold', 'Bold', 'Black'],
     };
     for (final MapEntry(key: family, value: weights) in fonts.entries) {
@@ -786,24 +786,89 @@ void main() {
     });
   });
 
-  group('the look under trial', () {
-    testWidgets('is worn by the home screen and by the board, and by no '
-        'other screen yet', (tester) async {
+  group('the look of the game', () {
+    /// The screen on top has nothing of Material's own on it: no stock
+    /// button, no stock icon, no stock dialog.
+    void expectOwnParts(String screen) {
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is ButtonStyleButton ||
+              widget is IconButton ||
+              widget is Icon ||
+              widget is InkResponse ||
+              widget is Dialog ||
+              widget is BottomSheet ||
+              widget is SnackBar ||
+              widget is ProgressIndicator,
+        ),
+        findsNothing,
+        reason: screen,
+      );
+    }
+
+    testWidgets('is one theme on every screen', (tester) async {
       await _pumpApp(tester);
 
       final home = Theme.of(tester.element(_key('play-main')));
-      expect(home.scaffoldBackgroundColor, LightColors.ground);
-      expect(home.textTheme.bodyMedium!.fontFamily, lightFont);
+      expect(home.scaffoldBackgroundColor, WordrisColors.ground);
+      expect(home.textTheme.bodyMedium!.fontFamily, wordrisFont);
 
       await tester.tap(_key('play-main'));
       await _pumpFor(tester, 600);
-      final level = Theme.of(tester.element(_key('board-area')));
-      expect(level.scaffoldBackgroundColor, WordrisColors.background);
-      expect(level.textTheme.bodyMedium!.fontFamily, wordrisFont);
+      expect(Theme.of(tester.element(_key('board-area'))), same(home));
       expect(
         _levelScreen(tester).view.children.whereType<TableComponent>(),
         hasLength(1),
       );
+    });
+
+    testWidgets('is built from the game\'s own buttons, signs and cards', (
+      tester,
+    ) async {
+      final services = _services()..progress.unlockThrough(7);
+      await _pumpApp(tester, services: services);
+      expectOwnParts('home');
+
+      await tester.ensureVisible(_key('reset-progress'));
+      await tester.tap(_key('reset-progress'));
+      await tester.pumpAndSettle();
+      expect(_key('confirm-reset'), findsOneWidget);
+      expectOwnParts('reset card');
+      await tester.tap(_key('confirm-reset-no'));
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(_key('open-stats'));
+      await tester.tap(_key('open-stats'));
+      await _pumpFor(tester, 600);
+      expectOwnParts('statistics');
+      await tester.tap(find.byTooltip('Ana ekrana dön'));
+      await _pumpFor(tester, 600);
+
+      await tester.ensureVisible(_key('play-duel'));
+      await tester.tap(_key('play-duel'));
+      await _pumpFor(tester, 600);
+      expect(find.byType(DuelLobbyScreen), findsOneWidget);
+      expectOwnParts('rivals');
+      await tester.tap(find.byTooltip('Ana ekrana dön'));
+      await _pumpFor(tester, 600);
+
+      await tester.tap(_key('open-map'));
+      await _pumpFor(tester, 600);
+      expectOwnParts('map');
+      await tester.tap(_key('map-level-${services.progress.nextLevel}'));
+      await tester.pumpAndSettle();
+      expect(_key('level-sheet'), findsOneWidget);
+      expectOwnParts('level sheet');
+      await tester.tap(_key('start-level'));
+      await _pumpFor(tester, 800);
+      expect(find.byType(LevelScreen), findsOneWidget);
+      expectOwnParts('level');
+
+      await tester.tap(_key('show-rules'));
+      await tester.pumpAndSettle();
+      expect(_key('rules-sheet'), findsOneWidget);
+      expectOwnParts('rules');
     });
 
     testWidgets('a letter is a round disc: the corners of its cell stay '
@@ -831,8 +896,8 @@ void main() {
         expect(at(x, y).a, 0, reason: '$x, $y');
       }
       // The face above the letter, and the darker rim beneath the face.
-      expect(at(50, 10), LightColors.disc);
-      expect(at(50, 92), LightColors.discEdge);
+      expect(at(50, 10), WordrisColors.disc);
+      expect(at(50, 92), WordrisColors.discEdge);
     });
   });
 
@@ -2046,7 +2111,7 @@ void main() {
       expect(state.game.board.tileCount, 20);
       expect(view.board.tiles.length, 20 + state.game.tray.length);
       expect(services.progress.freeContinueUsed, isTrue);
-      expect(find.byType(Dialog), findsNothing);
+      expect(_key('fake-ad'), findsNothing);
 
       // The second time the board fills there is no continue left.
       await _fillBoard(tester, view);
@@ -2237,10 +2302,8 @@ void main() {
             of: _key(locked),
             matching: find.byWidgetPredicate(
               (widget) =>
-                  widget is Icon &&
-                  (widget.icon == Icons.lock_outline ||
-                      widget.icon == Icons.lock_rounded ||
-                      widget.icon == Icons.card_giftcard_rounded),
+                  widget is GameIcon &&
+                  (widget.glyph == Glyph.lock || widget.glyph == Glyph.gift),
             ),
           ),
           findsOneWidget,
@@ -2304,7 +2367,9 @@ void main() {
       expect(
         find.descendant(
           of: _key('map-level-1'),
-          matching: find.byIcon(Icons.star_rounded),
+          matching: find.byWidgetPredicate(
+            (widget) => widget is GameIcon && widget.glyph == Glyph.star,
+          ),
         ),
         findsNWidgets(3),
       );
@@ -3203,7 +3268,7 @@ void main() {
       await mix(tester);
       expect(state.game.mixesUsed, 0);
       expect(state.game.board.toRows().last, 'KU.Ç..');
-      expect(find.byType(SnackBar), findsNothing);
+      expect(_key('notice'), findsNothing);
 
       await tester.pumpWidget(const SizedBox());
       state = await openStuck(
@@ -5333,10 +5398,10 @@ void main() {
 
       await tester.pumpWidget(const SizedBox());
       await _pumpApp(tester, services: _services(recorder: recorder));
-      final languages = tester.widget<SegmentedButton<Language>>(
-        find.byType(SegmentedButton<Language>),
+      final languages = tester.widget<ChoicePills<Language>>(
+        _key('language-choice'),
       );
-      expect(languages.selected, {Language.english});
+      expect(languages.selected, Language.english);
     });
 
     testWidgets('the statistics show the records', (tester) async {
@@ -5415,9 +5480,14 @@ void main() {
           expect(play.right, lessThanOrEqualTo(size.width));
           expect(_key('play-endless'), endless ? findsOneWidget : findsNothing);
           for (final key in [
+            'play-duel',
             'open-map',
             if (endless) 'play-endless',
             'toggle-sound',
+            'open-stats',
+            'how-to-play',
+            'reset-progress',
+            'open-licenses',
           ]) {
             final target = tester.getSize(_key(key));
             expect(target.height, greaterThanOrEqualTo(44), reason: key);
@@ -5425,6 +5495,65 @@ void main() {
           }
         });
       }
+
+      testWidgets('the card that asks before a reset fits $name', (
+        tester,
+      ) async {
+        await _pumpApp(tester, size: size);
+        await tester.ensureVisible(_key('reset-progress'));
+        await tester.tap(_key('reset-progress'));
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        final card = tester.getRect(_key('confirm-reset'));
+        expect(card.left, greaterThanOrEqualTo(0));
+        expect(card.right, lessThanOrEqualTo(size.width));
+        expect(card.top, greaterThanOrEqualTo(0));
+        expect(card.bottom, lessThanOrEqualTo(size.height));
+        _expectTouchTargets(tester, [
+          'confirm-reset-no',
+          'confirm-reset-yes',
+        ], size);
+      });
+
+      testWidgets('the licences fit $name', (tester) async {
+        LicenseRegistry.addLicense(
+          () => Stream.value(
+            const LicenseEntryWithLineBreaks([
+              'A word list with a long name',
+            ], 'You may use these words.'),
+          ),
+        );
+        await _pumpApp(tester, size: size);
+        await tester.ensureVisible(_key('open-licenses'));
+        await tester.tap(_key('open-licenses'));
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(_key('license-list'), findsOneWidget);
+        final row = tester.getRect(
+          find
+              .descendant(
+                of: _key('license-list'),
+                matching: find.byType(Pressable),
+              )
+              .first,
+        );
+        expect(row.height, greaterThanOrEqualTo(44));
+        expect(row.right, lessThanOrEqualTo(size.width));
+
+        await tester.tap(find.text('A word list with a long name').first);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(find.text('You may use these words.'), findsWidgets);
+        await tester.tapAt(const Offset(10, 10));
+        await tester.pumpAndSettle();
+        expect(find.text('You may use these words.'), findsNothing);
+
+        await tester.tap(find.byTooltip('Ana ekrana dön'));
+        await tester.pumpAndSettle();
+        expect(_key('play-main'), findsOneWidget);
+      });
 
       testWidgets('the home screen with the privacy options fits $name', (
         tester,
@@ -5478,7 +5607,7 @@ void main() {
         await tester.tap(_key('privacy-policy'));
         await tester.pump();
         expect(opened, [Uri.parse('https://lettiko.diagrun.com/privacy/')]);
-        expect(find.byType(SnackBar), findsNothing);
+        expect(_key('notice'), findsNothing);
       });
 
       testWidgets('a boss level with obstacles fits $name', (tester) async {

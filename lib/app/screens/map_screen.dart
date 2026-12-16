@@ -20,9 +20,8 @@ Future<void> openMap(
   final index = await services.levels.index();
   if (!context.mounted) return;
   await Navigator.of(context).push(
-    MaterialPageRoute<void>(
-      builder: (_) =>
-          MapScreen(services: services, language: language, index: index),
+    gameRoute<void>(
+      (_) => MapScreen(services: services, language: language, index: index),
     ),
   );
 }
@@ -103,21 +102,15 @@ class _MapScreenState extends State<MapScreen> {
   static int _indexOfLevel(int id) =>
       id - 1 + (id - 1) ~/ GameConfig.bonusEvery;
 
-  void _say(String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
-  }
+  void _say(String message) => showNotice(context, message);
 
   Future<void> _tapLevel(int id) async {
     if (!_progress.isLevelOpen(id)) {
       _say('Önce Bölüm ${_progress.nextLevel} bitmeli.');
       return;
     }
-    final play = await showModalBottomSheet<bool>(
-      context: context,
-      backgroundColor: WordrisColors.panel,
-      isScrollControlled: true,
+    final play = await showGameSheet<bool>(
+      context,
       builder: (_) => _LevelSheet(
         services: widget.services,
         language: widget.language,
@@ -167,14 +160,14 @@ class _MapScreenState extends State<MapScreen> {
                         child: Text(
                           'Harita',
                           style: TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w700,
-                            color: WordrisColors.textPrimary,
+                            fontSize: 22,
+                            fontWeight: FontWeight.w900,
+                            color: WordrisColors.ink,
                           ),
                         ),
                       ),
-                      const Icon(
-                        Icons.star_rounded,
+                      const GameIcon(
+                        Glyph.star,
                         size: 22,
                         color: WordrisColors.gold,
                       ),
@@ -183,9 +176,9 @@ class _MapScreenState extends State<MapScreen> {
                         '${_progress.totalStars}',
                         key: const ValueKey('total-stars'),
                         style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
-                          color: WordrisColors.textPrimary,
+                          fontSize: 19,
+                          fontWeight: FontWeight.w900,
+                          color: WordrisColors.ink,
                         ),
                       ),
                       const SizedBox(width: 16),
@@ -311,9 +304,9 @@ class _PathPainter extends CustomPainter {
     final center = Offset(_x(position, size.width), size.height / 2);
     Paint line(bool lit) => Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 6
+      ..strokeWidth = 7
       ..strokeCap = StrokeCap.round
-      ..color = lit ? WordrisColors.slotHighlight : WordrisColors.panel;
+      ..color = lit ? _litPath : WordrisColors.cardEdge;
     // Each row draws its half of the way to its neighbours.
     if (above != null) {
       final edge = Offset((center.dx + _x(above!, size.width)) / 2, 0);
@@ -336,11 +329,72 @@ class _PathPainter extends CustomPainter {
       old.reached != reached;
 }
 
+/// The path as far as the player has come.
+const _litPath = Color(0xFF9AA5DC);
+
 Color _kindColor(LevelKind kind) => switch (kind) {
   LevelKind.hard => WordrisColors.hard,
   LevelKind.boss => WordrisColors.boss,
-  _ => WordrisColors.accent,
+  _ => WordrisColors.disc,
 };
+
+/// A stop of the path drawn like a letter disc of the board: a round face
+/// on a darker rim that shows below it.
+class _StopDisc extends StatelessWidget {
+  const _StopDisc({
+    required this.size,
+    required this.face,
+    required this.rim,
+    required this.child,
+    this.radius,
+    this.halo,
+  });
+
+  final double size;
+  final Color face;
+  final Color rim;
+  final Widget child;
+
+  /// The corners of a stop that is not round.
+  final double? radius;
+
+  /// The colour that glows around the stop to play next.
+  final Color? halo;
+
+  static const _lip = 4.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final corners = BorderRadius.circular(radius ?? size);
+    return Container(
+      width: size,
+      height: size + _lip,
+      alignment: Alignment.topCenter,
+      decoration: BoxDecoration(
+        color: rim,
+        borderRadius: corners,
+        boxShadow: halo == null
+            ? null
+            : [
+                BoxShadow(
+                  color: halo!.withValues(alpha: 0.4),
+                  blurRadius: 0,
+                  spreadRadius: 5,
+                ),
+              ],
+      ),
+      child: Container(
+        width: size,
+        height: size,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(color: face, borderRadius: corners),
+        child: child,
+      ),
+    );
+  }
+}
+
+Color _rimOf(Color face) => Color.lerp(face, const Color(0xFF000000), 0.26)!;
 
 class _LevelStop extends StatelessWidget {
   const _LevelStop({
@@ -361,10 +415,11 @@ class _LevelStop extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = _kindColor(kind);
-    final size = kind == LevelKind.boss ? 60.0 : 52.0;
-    final record = this.record;
     final special = kind == LevelKind.hard || kind == LevelKind.boss;
+    // The level to play next wears the game's second colour.
+    final color = current && !special ? WordrisColors.coral : _kindColor(kind);
+    final size = kind == LevelKind.boss ? 58.0 : 50.0;
+    final record = this.record;
     return Semantics(
       button: true,
       label: 'Bölüm $id${open ? '' : ', kilitli'}',
@@ -378,45 +433,24 @@ class _LevelStop extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Container(
-                width: size,
-                height: size,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: !open
-                      ? WordrisColors.panel
-                      : current
-                      ? color
-                      : WordrisColors.slot,
-                  border: Border.all(
-                    color: open ? color : WordrisColors.slot,
-                    width: current ? 4 : 3,
-                  ),
-                  boxShadow: current
-                      ? [
-                          BoxShadow(
-                            color: color.withValues(alpha: 0.45),
-                            blurRadius: 14,
-                          ),
-                        ]
-                      : null,
-                ),
+              _StopDisc(
+                size: size,
+                face: open ? color : WordrisColors.well,
+                rim: open ? _rimOf(color) : WordrisColors.cardEdge,
+                halo: current ? color : null,
                 child: open
                     ? Text(
                         '$id',
                         style: TextStyle(
-                          fontSize: id >= 100 ? 17 : 20,
-                          fontWeight: FontWeight.w700,
-                          color: current
-                              ? WordrisColors.tileText
-                              : WordrisColors.textPrimary,
+                          fontSize: id >= 100 ? 17 : 21,
+                          fontWeight: FontWeight.w900,
+                          color: WordrisColors.onDisc,
                         ),
                       )
-                    : Icon(
-                        special ? Icons.lock_rounded : Icons.lock_outline,
+                    : GameIcon(
+                        Glyph.lock,
                         size: 20,
-                        color: special ? color : WordrisColors.textMuted,
+                        color: special ? color : WordrisColors.stone,
                       ),
               ),
               const SizedBox(height: 2),
@@ -430,10 +464,10 @@ class _LevelStop extends StatelessWidget {
                       ? '$id · ${kindLabel(kind)}'
                       : '$id',
                   style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
+                    fontSize: 11.5,
+                    fontWeight: current ? FontWeight.w900 : FontWeight.w700,
                     height: 1.2,
-                    color: special || current ? color : WordrisColors.textMuted,
+                    color: special || current ? color : WordrisColors.inkMuted,
                   ),
                 ),
             ],
@@ -464,7 +498,8 @@ class _BonusStop extends StatelessWidget {
         ? tierColor(record.tier)
         : open
         ? WordrisColors.gold
-        : WordrisColors.textMuted;
+        : WordrisColors.stone;
+    final fresh = open && record == null;
     return Semantics(
       button: true,
       label: 'Bonus $number${open ? '' : ', kilitli'}',
@@ -478,28 +513,19 @@ class _BonusStop extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Container(
-                width: 46,
-                height: 46,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: open && record == null
-                      ? WordrisColors.gold
-                      : WordrisColors.panel,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: open ? color : WordrisColors.slot,
-                    width: 3,
-                  ),
-                ),
-                child: Icon(
-                  record != null
-                      ? Icons.workspace_premium_rounded
-                      : Icons.card_giftcard_rounded,
+              _StopDisc(
+                size: 44,
+                radius: 15,
+                face: fresh ? WordrisColors.gold : WordrisColors.card,
+                rim: fresh
+                    ? _rimOf(WordrisColors.gold)
+                    : open
+                    ? color
+                    : WordrisColors.cardEdge,
+                child: GameIcon(
+                  record != null ? Glyph.medal : Glyph.gift,
                   size: 24,
-                  color: open && record == null
-                      ? WordrisColors.tileText
-                      : color,
+                  color: fresh ? WordrisColors.onDisc : color,
                 ),
               ),
               const SizedBox(height: 2),
@@ -507,10 +533,10 @@ class _BonusStop extends StatelessWidget {
                 record != null ? tierName(record.tier) : 'Bonus',
                 maxLines: 1,
                 style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
                   height: 1.2,
-                  color: color,
+                  color: open ? _rimOf(color) : WordrisColors.inkMuted,
                 ),
               ),
             ],
@@ -546,8 +572,9 @@ class _LevelSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final record = services.progress.level(id);
     return SafeArea(
+      top: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
+        padding: const EdgeInsets.fromLTRB(20, 14, 20, 12),
         child: FutureBuilder<LevelSpec>(
           future: services.levels.level(id),
           builder: (context, snapshot) {
@@ -555,7 +582,7 @@ class _LevelSheet extends StatelessWidget {
             if (level == null) {
               return const SizedBox(
                 height: 120,
-                child: Center(child: CircularProgressIndicator()),
+                child: Center(child: Spinner()),
               );
             }
             final thresholds = level.starsFor(language.code);
@@ -570,9 +597,9 @@ class _LevelSheet extends StatelessWidget {
                       child: Text(
                         'Bölüm $id',
                         style: const TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w700,
-                          color: WordrisColors.textPrimary,
+                          fontSize: 24,
+                          fontWeight: FontWeight.w900,
+                          color: WordrisColors.ink,
                         ),
                       ),
                     ),
@@ -585,14 +612,14 @@ class _LevelSheet extends StatelessWidget {
                         ),
                         decoration: BoxDecoration(
                           color: _kindColor(level.kind),
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: BorderRadius.circular(12),
                         ),
                         child: Text(
                           kindLabel(level.kind),
                           style: const TextStyle(
                             fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                            color: WordrisColors.tileText,
+                            fontWeight: FontWeight.w900,
+                            color: WordrisColors.onDisc,
                           ),
                         ),
                       ),
@@ -610,7 +637,7 @@ class _LevelSheet extends StatelessWidget {
                   ),
                 if (level.obstacles.isNotEmpty)
                   _SheetLine(
-                    icon: Icons.grid_view_rounded,
+                    icon: Glyph.blocks,
                     text: [
                       for (final group in level.obstacles)
                         '${group.count} ${_obstacleName(group.type)}',
@@ -618,12 +645,12 @@ class _LevelSheet extends StatelessWidget {
                   ),
                 if (level.minWordLength > 3)
                   _SheetLine(
-                    icon: Icons.priority_high_rounded,
+                    icon: Glyph.alert,
                     text: 'Kelimeler en az ${level.minWordLength} harfli',
                   ),
                 if (thresholds != null)
                   _SheetLine(
-                    icon: Icons.star_rounded,
+                    icon: Glyph.star,
                     text:
                         '3 yıldız: ${thresholds.three} hamle · '
                         '2 yıldız: ${thresholds.two} hamle'
@@ -632,14 +659,16 @@ class _LevelSheet extends StatelessWidget {
                 const SizedBox(height: 4),
                 JokerShelf(services: services, language: language),
                 const SizedBox(height: 12),
-                FilledButton(
+                PillButton(
                   key: const ValueKey('start-level'),
-                  style: FilledButton.styleFrom(minimumSize: const Size(0, 52)),
+                  label: id < services.progress.nextLevel
+                      ? 'Tekrar oyna'
+                      : 'Oyna',
+                  glyph: Glyph.play,
+                  height: 56,
+                  fontSize: 18,
+                  expand: true,
                   onPressed: () => Navigator.of(context).pop(true),
-                  child: Text(
-                    id < services.progress.nextLevel ? 'Tekrar oyna' : 'Oyna',
-                    style: const TextStyle(fontSize: 17),
-                  ),
                 ),
               ],
             );
@@ -653,7 +682,7 @@ class _LevelSheet extends StatelessWidget {
 class _SheetLine extends StatelessWidget {
   const _SheetLine({required this.icon, required this.text});
 
-  final IconData icon;
+  final Glyph icon;
   final String text;
 
   @override
@@ -662,7 +691,7 @@ class _SheetLine extends StatelessWidget {
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, size: 20, color: WordrisColors.accent),
+        GameIcon(icon, size: 20, color: WordrisColors.coral),
         const SizedBox(width: 10),
         Expanded(
           child: Text(
@@ -670,7 +699,7 @@ class _SheetLine extends StatelessWidget {
             style: const TextStyle(
               fontSize: 15,
               height: 1.3,
-              color: WordrisColors.textPrimary,
+              color: WordrisColors.ink,
             ),
           ),
         ),

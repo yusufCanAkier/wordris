@@ -5,7 +5,8 @@ import 'package:flame/components.dart';
 import 'package:flutter/painting.dart' show FontWeight, TextStyle;
 import 'package:wordris_core/wordris_core.dart';
 
-import '../light_theme.dart';
+import '../theme.dart';
+
 import 'tile_component.dart';
 
 /// Draws the grid and owns the tile components.
@@ -68,12 +69,12 @@ class BoardComponent extends PositionComponent {
     }
     _hintPaint = TextPaint(
       style: TextStyle(
-        fontFamily: lightFont,
+        fontFamily: wordrisFont,
         fontWeight: FontWeight.w900,
         fontSize: cell * 0.2,
         height: 1,
         letterSpacing: cell * 0.01,
-        color: LightColors.matchedEdge,
+        color: WordrisColors.matchedEdge,
       ),
     );
   }
@@ -139,13 +140,13 @@ class BoardComponent extends PositionComponent {
       Radius.circular(cell * 0.5),
     );
     canvas
-      ..drawRRect(panel, Paint()..color = LightColors.card)
+      ..drawRRect(panel, Paint()..color = WordrisColors.card)
       ..drawRRect(
         panel,
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = 1.5
-          ..color = LightColors.cardEdge,
+          ..color = WordrisColors.cardEdge,
       );
     if (picking) {
       canvas.drawRRect(
@@ -153,7 +154,7 @@ class BoardComponent extends PositionComponent {
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = cell * 0.08
-          ..color = LightColors.wildEdge.withValues(
+          ..color = WordrisColors.wildEdge.withValues(
             alpha: 0.6 + 0.4 * math.sin(_clock * 6),
           ),
       );
@@ -163,13 +164,13 @@ class BoardComponent extends PositionComponent {
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = cell * 0.06
-          ..color = LightColors.danger,
+          ..color = WordrisColors.danger,
       );
     }
 
     // An empty cell is a round well that a disc covers.
-    final well = Paint()..color = LightColors.well;
-    final lit = Paint()..color = LightColors.wellLit;
+    final well = Paint()..color = WordrisColors.well;
+    final lit = Paint()..color = WordrisColors.wellLit;
     final radius = cell * 0.4;
     for (var row = 0; row < rows; row++) {
       for (var col = 0; col < columns; col++) {
@@ -184,7 +185,7 @@ class BoardComponent extends PositionComponent {
     if (hintCells.isNotEmpty) {
       final wave = 0.5 + 0.5 * math.sin(_clock * 4);
       final glow = Paint()
-        ..color = LightColors.matched.withValues(alpha: 0.2 + 0.16 * wave);
+        ..color = WordrisColors.matched.withValues(alpha: 0.2 + 0.16 * wave);
       for (final MapEntry(key: hint, value: word) in hintCells.entries) {
         final center = Offset((hint.col + 0.5) * cell, (hint.row + 0.5) * cell);
         canvas.drawCircle(center, radius, glow);
@@ -211,7 +212,8 @@ class BoardComponent extends PositionComponent {
           ),
           Radius.circular(cell / 2),
         ),
-        Paint()..color = LightColors.coral.withValues(alpha: 0.14 + 0.2 * wave),
+        Paint()
+          ..color = WordrisColors.coral.withValues(alpha: 0.14 + 0.2 * wave),
       );
       final tip = Offset(
         (beckon.col + 0.5) * cell,
@@ -223,7 +225,7 @@ class BoardComponent extends PositionComponent {
           ..lineTo(tip.dx - cell * 0.22, tip.dy - cell * 0.3)
           ..lineTo(tip.dx + cell * 0.22, tip.dy - cell * 0.3)
           ..close(),
-        Paint()..color = LightColors.coral,
+        Paint()..color = WordrisColors.coral,
       );
     }
 
@@ -235,7 +237,7 @@ class BoardComponent extends PositionComponent {
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = cell * 0.05
-          ..color = LightColors.falling,
+          ..color = WordrisColors.falling,
       );
     }
   }
@@ -253,7 +255,7 @@ class TableComponent extends PositionComponent {
         Rect.fromLTWH(0, 0, size.x, size.y),
         const Radius.circular(24),
       ),
-      Paint()..color = LightColors.ground,
+      Paint()..color = WordrisColors.ground,
     );
   }
 }
@@ -264,7 +266,7 @@ class SelectionPath extends PositionComponent {
   SelectionPath() : super(priority: -1);
 
   List<Vector2> points = const [];
-  Color color = LightColors.coralEdge;
+  Color color = WordrisColors.coralEdge;
   double thickness = 8;
 
   @override

@@ -49,8 +49,8 @@ Future<void> openDuelLobby(
   bool twoPlayers = false,
   int? seed,
 }) => Navigator.of(context).push(
-  MaterialPageRoute<void>(
-    builder: (_) => DuelLobbyScreen(
+  gameRoute<void>(
+    (_) => DuelLobbyScreen(
       services: services,
       language: language,
       startRival: rival,
@@ -115,8 +115,8 @@ class _DuelLobbyScreenState extends State<DuelLobbyScreen> {
       );
       if (!mounted) return;
       await Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => DuelScreen(
+        gameRoute<void>(
+          (_) => DuelScreen(
             services: widget.services,
             language: widget.language,
             dictionary: dictionary,
@@ -160,9 +160,9 @@ class _DuelLobbyScreenState extends State<DuelLobbyScreen> {
                         Text(
                           'Kapışma',
                           style: TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w700,
-                            color: WordrisColors.textPrimary,
+                            fontSize: 22,
+                            fontWeight: FontWeight.w900,
+                            color: WordrisColors.ink,
                           ),
                         ),
                       ],
@@ -180,7 +180,7 @@ class _DuelLobbyScreenState extends State<DuelLobbyScreen> {
                             style: TextStyle(
                               fontSize: 14,
                               height: 1.35,
-                              color: WordrisColors.textMuted,
+                              color: WordrisColors.inkMuted,
                             ),
                           ),
                           const SizedBox(height: 12),
@@ -203,20 +203,20 @@ class _DuelLobbyScreenState extends State<DuelLobbyScreen> {
                           const SizedBox(height: 6),
                           _LobbyEntry(
                             key: const ValueKey('duel-two-players'),
-                            leading: const Icon(
-                              Icons.people_alt_rounded,
+                            leading: const GameIcon(
+                              Glyph.people,
                               size: 24,
-                              color: WordrisColors.tileText,
+                              color: WordrisColors.onDisc,
                             ),
-                            leadingColor: WordrisColors.accent,
+                            leadingColor: WordrisColors.disc,
                             title: 'İki kişi, aynı telefonda',
                             about:
                                 'Telefonu ortaya koyun, sırayla oynayın: '
                                 'Mavi Turuncu\'ya karşı.',
                             loading: _opening == 0,
-                            trailing: const Icon(
-                              Icons.chevron_right_rounded,
-                              color: WordrisColors.accent,
+                            trailing: const GameIcon(
+                              Glyph.chevronRight,
+                              color: WordrisColors.coral,
                             ),
                             onTap: () => _open(null),
                           ),
@@ -257,10 +257,10 @@ class _RivalEntry extends StatelessWidget {
       leading: Text(
         rival.name.characters.first,
         style: const TextStyle(
-          fontSize: 19,
-          fontWeight: FontWeight.w700,
+          fontSize: 20,
+          fontWeight: FontWeight.w900,
           height: 1,
-          color: WordrisColors.tileText,
+          color: WordrisColors.onDisc,
         ),
       ),
       leadingColor: open ? WordrisColors.sideSecond : WordrisColors.stone,
@@ -269,13 +269,13 @@ class _RivalEntry extends StatelessWidget {
       dimmed: !open,
       loading: loading,
       trailing: !open
-          ? const Icon(Icons.lock_rounded, color: WordrisColors.textMuted)
+          ? const GameIcon(Glyph.lock, size: 22, color: WordrisColors.stoneEdge)
           : record.wins > 0
           ? Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(
-                  Icons.emoji_events_rounded,
+                const GameIcon(
+                  Glyph.trophy,
                   size: 18,
                   color: WordrisColors.gold,
                 ),
@@ -286,15 +286,12 @@ class _RivalEntry extends StatelessWidget {
                   style: const TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
-                    color: WordrisColors.textPrimary,
+                    color: WordrisColors.ink,
                   ),
                 ),
               ],
             )
-          : const Icon(
-              Icons.chevron_right_rounded,
-              color: WordrisColors.accent,
-            ),
+          : const GameIcon(Glyph.chevronRight, color: WordrisColors.coral),
       onTap: onTap,
     );
   }
@@ -328,35 +325,29 @@ class _LobbyEntry extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: WordrisColors.panel,
-      borderRadius: BorderRadius.circular(16),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
+    return Pressable(
+      onTap: onTap,
+      builder: (context, pressed) => DecoratedBox(
+        decoration: cardDecoration(
+          radius: 24,
+          color: pressed ? WordrisColors.well : WordrisColors.card,
+        ),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 60),
+          constraints: const BoxConstraints(minHeight: 64),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(12, 8, 10, 8),
             child: Row(
               children: [
                 Container(
-                  width: 40,
-                  height: 40,
+                  width: 44,
+                  height: 44,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     color: leadingColor,
                     shape: BoxShape.circle,
                   ),
                   child: loading
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2.5,
-                            color: WordrisColors.tileText,
-                          ),
-                        )
+                      ? const Spinner(size: 24, color: WordrisColors.onDisc)
                       : leading,
                 ),
                 const SizedBox(width: 10),
@@ -372,11 +363,11 @@ class _LobbyEntry extends StatelessWidget {
                           title,
                           maxLines: 1,
                           style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
+                            fontSize: 17,
+                            fontWeight: FontWeight.w900,
                             color: dimmed
-                                ? WordrisColors.textMuted
-                                : WordrisColors.textPrimary,
+                                ? WordrisColors.inkMuted
+                                : WordrisColors.ink,
                           ),
                         ),
                       ),
@@ -385,7 +376,7 @@ class _LobbyEntry extends StatelessWidget {
                         style: const TextStyle(
                           fontSize: 12.5,
                           height: 1.25,
-                          color: WordrisColors.textMuted,
+                          color: WordrisColors.inkMuted,
                         ),
                       ),
                     ],
@@ -676,8 +667,9 @@ class DuelScreenState extends State<DuelScreen> {
               ),
             ),
           ],
-          IconButton(
+          RoundButton(
             key: const ValueKey('show-rules'),
+            glyph: Glyph.help,
             tooltip: 'Kurallar',
             onPressed: () => showRulesSheet(
               context,
@@ -699,7 +691,6 @@ class DuelScreenState extends State<DuelScreen> {
                 'Bu modda joker ve karıştırma yoktur.',
               ],
             ),
-            icon: const Icon(Icons.help_outline_rounded),
           ),
         ],
       ),
@@ -716,20 +707,17 @@ class DuelScreenState extends State<DuelScreen> {
             text: _introSteps[introStep],
             progress: '${introStep + 1} / ${_introSteps.length}',
             actions: [
-              TextButton(
+              LinkButton(
                 key: const ValueKey('intro-skip'),
-                style: TextButton.styleFrom(minimumSize: const Size(56, 48)),
+                label: 'Geç',
+                minWidth: 56,
                 onPressed: () => _nextIntroStep(skip: true),
-                child: const Text('Geç'),
               ),
               const SizedBox(width: 4),
-              FilledButton(
+              PillButton(
                 key: const ValueKey('intro-continue'),
-                style: FilledButton.styleFrom(minimumSize: const Size(96, 48)),
+                label: introStep + 1 == _introSteps.length ? 'Başla' : 'Devam',
                 onPressed: _nextIntroStep,
-                child: Text(
-                  introStep + 1 == _introSteps.length ? 'Başla' : 'Devam',
-                ),
               ),
             ],
           )
@@ -784,7 +772,7 @@ class DuelScreenState extends State<DuelScreen> {
                     style: TextStyle(
                       fontSize: 30,
                       fontWeight: FontWeight.w700,
-                      color: WordrisColors.textMuted,
+                      color: WordrisColors.inkMuted,
                     ),
                   ),
                 ),
@@ -812,7 +800,7 @@ class DuelScreenState extends State<DuelScreen> {
         if (_openedNext)
           UnlockNote(
             key: const ValueKey('rival-unlocked'),
-            icon: Icons.emoji_events_rounded,
+            icon: Glyph.trophy,
             text: 'Yeni rakip açıldı: ${rivalNumbered(rival! + 1).name}',
           ),
         const SizedBox(height: 6),
@@ -863,13 +851,13 @@ class _SideScore extends StatelessWidget {
     return Container(
       key: ValueKey('duel-side-${side.name}'),
       margin: const EdgeInsets.symmetric(vertical: 3),
-      padding: const EdgeInsets.symmetric(horizontal: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12),
       decoration: BoxDecoration(
-        color: active ? WordrisColors.slot : WordrisColors.panel,
-        borderRadius: BorderRadius.circular(12),
+        color: WordrisColors.card,
+        borderRadius: BorderRadius.circular(21),
         border: Border.all(
-          color: active ? color : WordrisColors.panel,
-          width: 2,
+          color: active ? color : WordrisColors.cardEdge,
+          width: active ? 2.5 : 1.5,
         ),
       ),
       child: Row(
@@ -887,7 +875,7 @@ class _SideScore extends StatelessWidget {
                     maxLines: 1,
                     style: TextStyle(
                       fontSize: 11,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w900,
                       height: 1.1,
                       color: color,
                     ),
@@ -902,9 +890,9 @@ class _SideScore extends StatelessWidget {
                     maxLines: 1,
                     style: const TextStyle(
                       fontSize: 19,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w900,
                       height: 1.15,
-                      color: WordrisColors.textPrimary,
+                      color: WordrisColors.ink,
                     ),
                   ),
                 ),
@@ -923,7 +911,7 @@ class _SideScore extends StatelessWidget {
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
                   height: 1.1,
-                  color: WordrisColors.textPrimary,
+                  color: WordrisColors.ink,
                 ),
               ),
               const Text(
@@ -932,7 +920,7 @@ class _SideScore extends StatelessWidget {
                   fontSize: 9.5,
                   fontWeight: FontWeight.w600,
                   height: 1.1,
-                  color: WordrisColors.textMuted,
+                  color: WordrisColors.inkMuted,
                 ),
               ),
             ],
@@ -980,7 +968,7 @@ class _TurnStrip extends StatelessWidget {
                 key: const ValueKey('duel-turn-text'),
                 style: stripStyle.copyWith(
                   fontSize: 13,
-                  color: WordrisColors.textPrimary,
+                  color: WordrisColors.ink,
                 ),
               ),
             ],
@@ -1023,9 +1011,9 @@ class _FinalScore extends StatelessWidget {
           key: ValueKey('duel-final-${side.name}'),
           style: TextStyle(
             fontSize: 40,
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w900,
             height: 1.1,
-            color: won ? WordrisColors.accent : WordrisColors.textPrimary,
+            color: won ? duelSideColor(side) : WordrisColors.inkMuted,
           ),
         ),
       ],

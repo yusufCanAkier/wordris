@@ -7,9 +7,8 @@ import '../theme.dart';
 import 'play_widgets.dart';
 
 Future<void> openStats(BuildContext context, AppServices services) =>
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => StatsScreen(services: services)),
-    );
+    Navigator.of(context)
+        .push(gameRoute<void>((_) => StatsScreen(services: services)));
 
 /// The player's own records, kept on the device.
 class StatsScreen extends StatelessWidget {
@@ -50,9 +49,9 @@ class StatsScreen extends StatelessWidget {
                       Text(
                         'İstatistikler',
                         style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w700,
-                          color: WordrisColors.textPrimary,
+                          fontSize: 22,
+                          fontWeight: FontWeight.w900,
+                          color: WordrisColors.ink,
                         ),
                       ),
                     ],
@@ -66,13 +65,13 @@ class StatsScreen extends StatelessWidget {
                         children: [
                           _Stat(
                             id: 'total-words',
-                            icon: Icons.text_fields_rounded,
+                            icon: Glyph.words,
                             label: 'Toplam kelime',
                             value: '${stats.totalWords}',
                           ),
                           _Stat(
                             id: 'daily-streak',
-                            icon: Icons.local_fire_department_rounded,
+                            icon: Glyph.fire,
                             label: 'Günlük seri',
                             value: '${stats.streakOn(services.today)} gün',
                             detail: 'En iyi: ${stats.bestStreak} gün',
@@ -81,7 +80,7 @@ class StatsScreen extends StatelessWidget {
                       ),
                       _Stat(
                         id: 'longest-word',
-                        icon: Icons.straighten_rounded,
+                        icon: Glyph.ruler,
                         label: 'En uzun kelime',
                         value: longest ?? '—',
                         detail: longest == null
@@ -93,13 +92,13 @@ class StatsScreen extends StatelessWidget {
                         children: [
                           _Stat(
                             id: 'levels-done',
-                            icon: Icons.flag_rounded,
+                            icon: Glyph.flag,
                             label: 'Biten bölüm',
                             value: '${progress.completedLevels}',
                           ),
                           _Stat(
                             id: 'stars',
-                            icon: Icons.star_rounded,
+                            icon: Glyph.star,
                             label: 'Toplam yıldız',
                             value: '${progress.totalStars}',
                           ),
@@ -109,13 +108,13 @@ class StatsScreen extends StatelessWidget {
                         children: [
                           _Stat(
                             id: 'best-chain',
-                            icon: Icons.bolt_rounded,
+                            icon: Glyph.bolt,
                             label: 'En uzun zincir',
                             value: '${stats.bestChain}',
                           ),
                           _Stat(
                             id: 'duel-wins',
-                            icon: Icons.emoji_events_rounded,
+                            icon: Glyph.trophy,
                             label: 'Kapışma',
                             value: '${progress.duelWins} galibiyet',
                             detail:
@@ -130,7 +129,7 @@ class StatsScreen extends StatelessWidget {
                             for (final language in Language.all)
                               _Stat(
                                 id: 'endless-best-${language.code}',
-                                icon: Icons.all_inclusive_rounded,
+                                icon: Glyph.endless,
                                 label: 'Sonsuz · ${language.name}',
                                 value:
                                     '${shownPoints(progress.endlessBest(language.code)?.score ?? 0)}',
@@ -147,7 +146,7 @@ class StatsScreen extends StatelessWidget {
                           children: [
                             _Stat(
                               id: 'endless-games',
-                              icon: Icons.replay_rounded,
+                              icon: Glyph.restart,
                               label: 'Sonsuz oyun',
                               value: '${stats.endlessGames}',
                             ),
@@ -161,7 +160,7 @@ class StatsScreen extends StatelessWidget {
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
                           letterSpacing: 1.2,
-                          color: WordrisColors.textMuted,
+                          color: WordrisColors.inkMuted,
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -179,7 +178,7 @@ class StatsScreen extends StatelessWidget {
                         'gönderilmez.',
                         style: TextStyle(
                           fontSize: 12,
-                          color: WordrisColors.textMuted,
+                          color: WordrisColors.inkMuted,
                         ),
                       ),
                     ],
@@ -223,7 +222,7 @@ class _Stat extends StatelessWidget {
   });
 
   final String id;
-  final IconData icon;
+  final Glyph icon;
   final String label;
   final String value;
   final String? detail;
@@ -232,17 +231,14 @@ class _Stat extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-      decoration: BoxDecoration(
-        color: WordrisColors.panel,
-        borderRadius: BorderRadius.circular(14),
-      ),
+      padding: const EdgeInsets.fromLTRB(14, 10, 12, 10),
+      decoration: cardDecoration(radius: 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(icon, size: 16, color: WordrisColors.accent),
+              GameIcon(icon, size: 17, color: WordrisColors.coral),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
@@ -251,7 +247,7 @@ class _Stat extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     fontSize: 12.5,
-                    color: WordrisColors.textMuted,
+                    color: WordrisColors.inkMuted,
                   ),
                 ),
               ),
@@ -266,9 +262,9 @@ class _Stat extends StatelessWidget {
               key: ValueKey('stat-$id'),
               maxLines: 1,
               style: const TextStyle(
-                fontSize: 24,
-                fontWeight: FontWeight.w700,
-                color: WordrisColors.textPrimary,
+                fontSize: 25,
+                fontWeight: FontWeight.w900,
+                color: WordrisColors.disc,
               ),
             ),
           ),
@@ -277,7 +273,7 @@ class _Stat extends StatelessWidget {
               detail,
               style: const TextStyle(
                 fontSize: 12,
-                color: WordrisColors.textMuted,
+                color: WordrisColors.inkMuted,
               ),
             ),
         ],
@@ -307,21 +303,14 @@ class _LengthBar extends StatelessWidget {
             width: 52,
             child: Text(
               '$label harf',
-              style: const TextStyle(
-                fontSize: 13,
-                color: WordrisColors.textPrimary,
-              ),
+              style: const TextStyle(fontSize: 13, color: WordrisColors.ink),
             ),
           ),
           Expanded(
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: LinearProgressIndicator(
-                value: share,
-                minHeight: 10,
-                backgroundColor: WordrisColors.slot,
-                color: WordrisColors.matched,
-              ),
+            child: ProgressBar(
+              value: share,
+              height: 12,
+              color: WordrisColors.disc,
             ),
           ),
           SizedBox(
@@ -332,7 +321,7 @@ class _LengthBar extends StatelessWidget {
               style: const TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
-                color: WordrisColors.textPrimary,
+                color: WordrisColors.ink,
               ),
             ),
           ),

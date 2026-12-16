@@ -5,9 +5,10 @@ import 'package:flutter/animation.dart' show Curves;
 import 'package:flutter/painting.dart' show FontWeight, TextStyle;
 import 'package:wordris_core/wordris_core.dart';
 
+import '../theme.dart';
+
 import '../feedback/haptics.dart';
 import '../feedback/sound.dart';
-import '../light_theme.dart';
 import 'prototype_game.dart';
 import 'tile_component.dart';
 
@@ -124,11 +125,11 @@ class RealtimeView extends PrototypeGame {
     _nextLabel
       ..textRenderer = TextPaint(
         style: TextStyle(
-          fontFamily: lightFont,
+          fontFamily: wordrisFont,
           fontWeight: FontWeight.w700,
           fontSize: board.cell * 0.22,
           letterSpacing: 1,
-          color: LightColors.inkMuted,
+          color: WordrisColors.inkMuted,
         ),
       )
       ..position = previewCenter(0) - Vector2(board.cell * 0.45, 0);

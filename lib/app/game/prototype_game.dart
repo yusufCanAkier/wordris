@@ -13,7 +13,6 @@ import '../feedback/game_feedback.dart';
 import '../feedback/haptics.dart';
 import '../feedback/sound.dart';
 import '../score_display.dart';
-import '../light_theme.dart';
 import '../theme.dart';
 import 'board_component.dart';
 import 'effects.dart';
@@ -98,7 +97,7 @@ abstract class PrototypeGame extends FlameGame {
   bool get busy => _steps.isNotEmpty || _wait > 0;
 
   @override
-  Color backgroundColor() => WordrisColors.background;
+  Color backgroundColor() => WordrisColors.ground;
 
   @override
   Future<void> onLoad() async {
@@ -301,7 +300,7 @@ abstract class PrototypeGame extends FlameGame {
           Burst(
             center:
                 board.centerOf(placement.cell) + Vector2(0, board.cell * 0.42),
-            color: LightColors.stoneEdge,
+            color: WordrisColors.stoneEdge,
             reach: board.cell * 0.45,
             count: 5,
             lifetime: 0.28,
@@ -394,7 +393,7 @@ abstract class PrototypeGame extends FlameGame {
         board.add(
           Burst(
             center: center,
-            color: LightColors.matched,
+            color: WordrisColors.matched,
             reach: board.cell * 1.1,
             particleSize: board.cell * 0.13,
           ),
@@ -427,8 +426,8 @@ abstract class PrototypeGame extends FlameGame {
           Burst(
             center: center,
             color: hit.before.kind == TileKind.stone
-                ? LightColors.stoneEdge
-                : LightColors.frost,
+                ? WordrisColors.stoneEdge
+                : WordrisColors.frost,
             reach: board.cell * 0.8,
             count: 8,
             particleSize: board.cell * 0.11,
@@ -526,7 +525,7 @@ abstract class PrototypeGame extends FlameGame {
       board.add(
         Burst(
           center: center,
-          color: LightColors.wildEdge,
+          color: WordrisColors.wildEdge,
           reach: board.cell * 0.9,
           count: 8,
           particleSize: board.cell * 0.12,

@@ -21,8 +21,8 @@ Future<void> openBonus(
   final dictionary = await services.dictionaries.loadWide(language);
   if (!context.mounted) return;
   await Navigator.of(context).push(
-    MaterialPageRoute<void>(
-      builder: (_) => BonusScreen(
+    gameRoute<void>(
+      (_) => BonusScreen(
         services: services,
         language: language,
         dictionary: dictionary,
@@ -40,7 +40,7 @@ String tierName(BonusTier tier) => switch (tier) {
 };
 
 Color tierColor(BonusTier tier) => switch (tier) {
-  BonusTier.none => WordrisColors.textMuted,
+  BonusTier.none => WordrisColors.inkMuted,
   BonusTier.bronze => WordrisColors.bronze,
   BonusTier.silver => WordrisColors.silver,
   BonusTier.gold => WordrisColors.gold,
@@ -151,29 +151,24 @@ class BonusScreenState extends State<BonusScreen> with MixerHost<BonusScreen> {
   }
 
   Future<bool> _confirmStop() async {
-    final stop = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        key: const ValueKey('confirm-finish'),
-        backgroundColor: WordrisColors.panel,
-        title: const Text('Bonus bitsin mi?'),
-        content: Text(
+    final stop = await showGameDialog<bool>(
+      context,
+      key: const ValueKey('confirm-finish'),
+      title: 'Bonus bitsin mi?',
+      body:
           'Bu bonus bir kez oynanır. Şu anki kademen: ${tierName(game.tier)}.',
+      actions: (context) => [
+        LinkButton(
+          label: 'Sürdür',
+          minWidth: 72,
+          onPressed: () => Navigator.of(context).pop(false),
         ),
-        actions: [
-          TextButton(
-            style: TextButton.styleFrom(minimumSize: const Size(72, 48)),
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Sürdür'),
-          ),
-          FilledButton(
-            key: const ValueKey('confirm-finish-yes'),
-            style: FilledButton.styleFrom(minimumSize: const Size(72, 48)),
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Bitir'),
-          ),
-        ],
-      ),
+        PillButton(
+          key: const ValueKey('confirm-finish-yes'),
+          label: 'Bitir',
+          onPressed: () => Navigator.of(context).pop(true),
+        ),
+      ],
     );
     return stop ?? false;
   }
@@ -261,8 +256,9 @@ class BonusScreenState extends State<BonusScreen> with MixerHost<BonusScreen> {
                 color: tierColor(game.tier),
               ),
             ),
-            IconButton(
+            RoundButton(
               key: const ValueKey('show-rules'),
+              glyph: Glyph.help,
               tooltip: 'Kurallar',
               onPressed: () => showRulesSheet(
                 context,
@@ -280,7 +276,6 @@ class BonusScreenState extends State<BonusScreen> with MixerHost<BonusScreen> {
                       'oynanır.',
                 ],
               ),
-              icon: const Icon(Icons.help_outline_rounded),
             ),
           ],
         ),
@@ -332,10 +327,8 @@ class BonusScreenState extends State<BonusScreen> with MixerHost<BonusScreen> {
               key: const ValueKey('bonus-result'),
               children: [
                 const ResultTitle('Bonus bitti'),
-                Icon(
-                  game.tier == BonusTier.none
-                      ? Icons.sentiment_neutral_rounded
-                      : Icons.workspace_premium_rounded,
+                GameIcon(
+                  game.tier == BonusTier.none ? Glyph.neutral : Glyph.medal,
                   size: 56,
                   color: tierColor(game.tier),
                 ),
@@ -344,7 +337,7 @@ class BonusScreenState extends State<BonusScreen> with MixerHost<BonusScreen> {
                   key: const ValueKey('result-tier'),
                   style: TextStyle(
                     fontSize: 24,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w900,
                     color: tierColor(game.tier),
                   ),
                 ),
@@ -356,7 +349,7 @@ class BonusScreenState extends State<BonusScreen> with MixerHost<BonusScreen> {
                   UnlockNote(
                     key: const ValueKey('bonus-reward'),
                     icon: grant.given == null
-                        ? Icons.inventory_2_rounded
+                        ? Glyph.box
                         : jokerIcon(grant.given!),
                     text: grantText(grant),
                   )
@@ -420,15 +413,16 @@ class TierBar extends StatelessWidget {
                 Container(
                   height: 10,
                   decoration: BoxDecoration(
-                    color: WordrisColors.panel,
+                    color: WordrisColors.card,
                     borderRadius: BorderRadius.circular(5),
+                    border: Border.all(color: WordrisColors.cardEdge),
                   ),
                 ),
                 Container(
                   height: 10,
                   width: width * (score / full).clamp(0.0, 1.0),
                   decoration: BoxDecoration(
-                    color: WordrisColors.accent,
+                    color: WordrisColors.coral,
                     borderRadius: BorderRadius.circular(5),
                   ),
                 ),
@@ -442,17 +436,17 @@ class TierBar extends StatelessWidget {
                         shape: BoxShape.circle,
                         color: score >= threshold
                             ? tierColor(tiers[index])
-                            : WordrisColors.slot,
+                            : WordrisColors.card,
                         border: Border.all(
                           color: tierColor(tiers[index]),
                           width: 2,
                         ),
                       ),
-                      child: Icon(
-                        Icons.star_rounded,
+                      child: GameIcon(
+                        Glyph.star,
                         size: 14,
                         color: score >= threshold
-                            ? WordrisColors.tileText
+                            ? WordrisColors.onDisc
                             : tierColor(tiers[index]),
                       ),
                     ),
@@ -479,11 +473,6 @@ class _WordControls extends StatelessWidget {
   final VoidCallback onFinish;
   final Widget mixer;
 
-  static final _side = OutlinedButton.styleFrom(
-    padding: const EdgeInsets.symmetric(horizontal: 6),
-    minimumSize: const Size(0, 48),
-  );
-
   @override
   Widget build(BuildContext context) {
     final game = view.game;
@@ -493,10 +482,11 @@ class _WordControls extends StatelessWidget {
       children: [
         Expanded(
           flex: 3,
-          child: OutlinedButton(
+          child: Pill(
             key: const ValueKey('clear-word'),
             onPressed: word.isEmpty ? null : view.clearSelection,
-            style: _side,
+            tone: PillTone.plain,
+            padding: 6,
             child: const FittedBox(
               fit: BoxFit.scaleDown,
               child: Text('Temizle', maxLines: 1),
@@ -506,15 +496,11 @@ class _WordControls extends StatelessWidget {
         const SizedBox(width: 8),
         Expanded(
           flex: 5,
-          child: FilledButton(
+          child: Pill(
             key: const ValueKey('submit-word'),
             onPressed: word.isEmpty ? null : view.submit,
-            style: FilledButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              minimumSize: const Size(0, 48),
-              backgroundColor: isWord ? WordrisColors.matched : null,
-              foregroundColor: isWord ? WordrisColors.tileText : null,
-            ),
+            tone: isWord ? PillTone.good : PillTone.primary,
+            padding: 8,
             child: word.isEmpty
                 ? const Text(
                     'Harf seç',
@@ -534,7 +520,6 @@ class _WordControls extends StatelessWidget {
                           maxLines: 1,
                           style: const TextStyle(
                             fontSize: 18,
-                            fontWeight: FontWeight.w700,
                             letterSpacing: 1.5,
                             height: 1.1,
                           ),
@@ -544,7 +529,7 @@ class _WordControls extends StatelessWidget {
                         'GÖNDER',
                         style: TextStyle(
                           fontSize: 10,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: FontWeight.w700,
                           letterSpacing: 1,
                           height: 1.2,
                         ),
@@ -556,10 +541,11 @@ class _WordControls extends StatelessWidget {
         const SizedBox(width: 8),
         Expanded(
           flex: 3,
-          child: OutlinedButton(
+          child: Pill(
             key: const ValueKey('finish-bonus'),
             onPressed: game.isOver ? null : onFinish,
-            style: _side,
+            tone: PillTone.plain,
+            padding: 6,
             child: const Text('Bitir', maxLines: 1),
           ),
         ),
