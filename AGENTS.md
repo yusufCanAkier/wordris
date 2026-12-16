@@ -11,8 +11,25 @@ bitmelidir.
 
 ## Dil
 
-- Kullanıcıya görünen her şey Türkçe: uygulama metinleri, `README.md`, `docs/`,
-  PR başlığı ve açıklaması, CI adım adları.
+- Kullanıcının okuduğu her şey Türkçe: `README.md`, `docs/`, PR başlığı ve
+  açıklaması, CI adım adları.
+- Oyunun arayüzü iki dillidir: telefonun (ya da tarayıcının) dili Türkçe ise
+  Türkçe, başka her dilde İngilizce açılır (`UiLanguage.forLocale`). Oyuncunun
+  okuduğu her metin `lib/app/l10n/` içindeki tablodadır (`Texts`;
+  `texts_tr.dart` ve `texts_en.dart`) ve ekranlar onu `texts.…` ile okur.
+  Ekranlara, servislere ya da Flame koduna doğrudan metin yazma: yeni metin
+  tabloya eklenir ve **iki dilde birden** yazılır (biri eksikse derleme
+  durur). Sonsuz modun metinleri `endless_texts.dart` içindedir.
+  `test/ui_language_test.dart` tabloları, `test/app_test.dart` iki dilde
+  ekranların sığmasını denetler.
+- Arayüz dili kelime dilinden ayrıdır: kelime dilini oyuncu ana ekrandan
+  seçer (`Language`, `dil=` bağlantısı). Oyuncu hiç seçmediyse kelime dili
+  arayüz diliyle başlar. Arayüz dilini bağlantı da belirleyebilir
+  (`arayuz=en` / `arayuz=tr`); uygulamada ayrı bir arayüz dili ayarı yoktur.
+- Testler Türkçe'ye sabitlenmiştir (`test/flutter_test_config.dart`); İngilizce
+  ekranı deneyen test bunu kendisi değiştirir (`_speak`).
+- İngilizce adlar: Kapışma "Face-Off", Karıştır "Shuffle", Bölüm "Level",
+  jokerler "Hint / Eraser / Wild letter". Aynı şeye iki ayrı ad verme.
 - Kod, kod içi yorumlar, test adları ve commit mesajları İngilizce.
 - Türkçe harfleri ASCII'ye çevirme (`İ`, `I`, `Ş`, `Ğ`, `Ü`, `Ö`, `Ç`).
   Büyük/küçük harf dönüşümünde `toUpperCase()` kullanma; `Language.normalize`
@@ -27,6 +44,7 @@ bitmelidir.
 | `lib/app/kit/` | Oyunun kendi arayüz parçaları: düğmeler, kartlar, alt sayfa, bildirim ve çizilmiş işaretler (`Glyph`). |
 | `lib/app/screens/` | Flutter ekranları: ana ekran, Kapışma (rakipler ve oyun), harita, bölüm, bonus, sonsuz mod. Ortak parçalar `play_widgets.dart` içinde. |
 | `lib/app/services/` | Ekranların paylaştığı servisler (`AppServices`): bölüm verisi, ilerleme, reklam, ölçüm. |
+| `lib/app/l10n/` | Oyuncunun okuduğu bütün metinler, Türkçe ve İngilizce (`Texts`, `texts`); hangi dilin kullanılacağı (`UiLanguage`). |
 | `lib/app/feedback/` | Ses, titreşim ve küçük ayarlar; her biri bir arayüzün arkasında. |
 | `lib/app/platform/` | Tarayıcıya özgü parçalar (güvenli alan). |
 | `ios/` | iOS uygulamasının Xcode projesi. Kimlik `ios/AppIdentity.xcconfig` içinde. |
@@ -63,7 +81,9 @@ Kurallar:
   eklersen aynı denetimi koy.
 - Oyuncunun gördüğü metinlerde (uygulama, `web/`, mağaza metinleri) "düşen",
   "düşür" ve "patla-" geçmez: kelime "kurulur", "sayılır", "tahtadan kalkar";
-  harf "bırakılır". `test/wording_test.dart` bunu denetler. Kod içi adlar,
+  harf "bırakılır". İngilizce'de de aynı: "falling", "drop", "pop", "burst"
+  geçmez; harf "is placed", kelime "is built", "counts", "leaves the board".
+  `test/wording_test.dart` bunu denetler. Kod içi adlar,
   yorumlar ve geliştirici dokümanları bu kuralın dışındadır.
 - Kapışma'nın kuralı çekirdektedir (`src/modes/duel_game.dart`): sıra, taraf
   başına puan ve hamle, oyun sonu. Bilgisayarın hamlesi `DuelRival`
@@ -72,7 +92,7 @@ Kurallar:
   listesi, harf dağıtımı ya da bir oyun kuralı değişince ölçüm yeniden
   çalıştırılır ve [docs/kapisma.md](docs/kapisma.md) içindeki tablo
   güncellenir. Ekranda `DuelView` rakibin sırasını oynatır; rakiplerin adları
-  `lib/app/screens/duel_screen.dart` içindedir ve sayısı
+  metin tablosundadır (`Texts.rivals`, iki dilde) ve sayısı
   `GameConfig.duelRivals` ile aynı kalmalıdır. Bu modda joker ve Mixer yoktur.
   Biten oyun `AppServices.bookDuel` ile yazılır: bilgisayara karşı yalnızca
   oyuncunun kendi kelimeleri, iki kişilik oyunda hiçbir kelime.

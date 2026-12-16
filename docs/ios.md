@@ -61,12 +61,13 @@ da (`AppDelegate`, `SceneDelegate`) `Lettiko` modülünde durur.
 | Gizlilik bildirimi | Uygulamanın kendi kodu için: toplanan veri yok; `UserDefaults` kullanımı (kayıt ve ayarlar, gerekçe `CA92.1`). Reklam paketlerinin topladıkları kendi bildirimlerindedir; bkz. "Reklamlar" | `ios/Runner/PrivacyInfo.xcprivacy` |
 | Reklam kimlikleri | Depoda yalnızca Google'ın deneme kimlikleri; gerçekleri derlemede Codemagic değişkenlerinden gelir | `ios/AdIdentity.xcconfig` |
 | İzleme izni metni | Türkçe ve İngilizce; telefonun diline göre | `ios/Runner/tr.lproj/`, `en.lproj/InfoPlist.strings` |
+| Arayüz dili | Türkçe ve İngilizce. Telefonun dili Türkçe ise Türkçe, başka her dilde İngilizce; uygulamada ayrı bir ayar yok. iOS'a iki dil `CFBundleLocalizations` ile bildirilir (App Store kaydındaki "Diller" satırı ve iPhone Ayarları'ndaki uygulama dili seçimi buradan gelir); iki dilden biri olmayan telefonda iOS'un kendi soruları da İngilizce çıkar (`developmentRegion = en`) | `Info.plist`, `lib/app/l10n/` |
 | SKAdNetwork listesi | Google'ın yayımladığı 50 kimlik (9 Aralık 2026) | `Info.plist` |
 | Eklentiler | Swift Package Manager; `Podfile` yok | Flutter 3.50 varsayılanı |
 | Sürüm | `pubspec.yaml` içindeki `version` (şu an 1.0.0+4). Derleme numarasını bulut verir: TestFlight'taki en yüksek sürümün son derleme numarasının bir fazlası; sürüm yükselince kaldığı yerden saymaya devam eder. `+` işaretinden sonraki sayı alt sınırdır: derleme bundan küçük numara almaz | `pubspec.yaml`, `codemagic.yaml` |
 | Bağlama (linker) | `MarketplaceKit` zayıf bağlanır: Google'ın reklam yazılımı bu sistem çerçevesini ister, çerçeve ise iOS 17.4 ile geldi; zorunlu bağlanırsa uygulama daha eski iOS'ta açılmadan kapanır | `ios/Linking.xcconfig` |
 | Simge yazı tipi | Yok. Oyun kendi işaretlerini çizer (`lib/app/kit/glyphs.dart`); Material'ın simge yazı tipi pakete konmaz. `Icons.` kullanan bir yer eklenirse simge boş kutu görünür; `test/fonts_test.dart` bunu denetler | `pubspec.yaml` (`uses-material-design: false`) |
-| Gizlilik politikası | Ana ekranın altındaki "Gizlilik politikası" bağlantısı sayfayı telefonun tarayıcısında açar (App Review 5.1.1(i)). Aynı adres App Store Connect'teki "Privacy Policy URL" alanına yazılır | `lib/app/services/links.dart` |
+| Gizlilik politikası | Ana ekranın altındaki "Gizlilik politikası" bağlantısı sayfayı telefonun tarayıcısında açar (App Review 5.1.1(i)); arayüz İngilizce ise bağlantı "Privacy policy" yazar ve İngilizce sayfayı (`privacy/en/`) açar. Aynı adres App Store Connect'teki "Privacy Policy URL" alanına yazılır | `lib/app/services/links.dart` |
 
 Simge, açılış görseli ve web simgeleri (`web/favicon.png`, `web/icons/`) aynı
 işaretten üretilir: `python3 tool/icons/make_icons.py` (Python 3 ve Pillow
@@ -425,6 +426,27 @@ Telefonda (TestFlight):
 3. Simgenin altındaki ad ve Ayarlar'daki ad yine `Lettiko` olmalı.
 4. Ekranlarda boş kutu gibi görünen bir simge olmamalı (simge yazı tipi
    paketten çıkarıldı).
+
+### Arayüz dili için
+
+Bu makinede denenemedi: iPhone'un oyuna hangi dili bildirdiği ve iOS'un iki
+dili tanıyıp tanımadığı. Mantık testlerde sahte bir cihaz diliyle denendi
+(`test/app_test.dart`, "the language of the screens").
+
+1. Telefonun dili Türkçe iken oyun Türkçe açılmalı (şimdiye kadarki gibi).
+2. **Ayarlar → Genel → Dil ve Bölge**'den telefonun dilini İngilizce (ya da
+   Türkçe dışında herhangi bir dil) yap, oyunu yeniden aç: ana ekran,
+   Kapışma (**Face-Off**), bir bölüm, joker çekmecesi, harita ve
+   **Statistics** İngilizce olmalı; Türkçe kalmış bir yazı ya da kutusuna
+   sığmayan bir yazı varsa ekran görüntüsüyle haber ver.
+3. Oyun ilk kez İngilizce açılıyorsa (kayıt yokken) kelime dili de
+   **English** seçili gelmeli; daha önce Türkçe seçilmişse Türkçe kalmalı.
+4. İlk açılışta bir an Türkçe görünüp İngilizce'ye dönüyorsa haber ver
+   (telefon dilini geç bildiriyor demektir; oyun bunu yerinde düzeltir ama
+   görünmemesi gerekir).
+5. **Ayarlar → Lettiko → Dil** satırı çıkıyorsa oradan yalnızca oyunun dili
+   de değiştirilebilir (Türkçe / English).
+6. İzleme sorusundaki açıklama ve "Reklamlar hakkında" kartı aynı dilde mi?
 
 ### Ses ve titreşim için
 

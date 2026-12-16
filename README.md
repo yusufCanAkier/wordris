@@ -67,7 +67,10 @@ başlatır. İleri bir bölümü denemek için adresin sonuna parametre eklenir,
 `?mod=kapisma&rakip=3`
 ([tam liste](docs/bolumler.md#bağlantıyla-doğrudan-açma)).
 
-Kelime dili, ses ve titreşim ana ekrandan seçilir.
+Kelime dili, ses ve titreşim ana ekrandan seçilir. Arayüzün dili telefonun
+(ya da tarayıcının) dilini izler: Türkçe cihazda Türkçe, başka her dilde
+İngilizce. Türkçe bir cihazda İngilizce arayüzü görmek için adresin sonuna
+`?arayuz=en` eklenir: <https://lettiko.diagrun.com/?arayuz=en>.
 
 | Belge | İçerik |
 | --- | --- |

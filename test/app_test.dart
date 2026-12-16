@@ -5626,7 +5626,7 @@ void main() {
       expect(find.text('İstatistikler'), findsNothing);
       expect(find.text('Statistics'), findsOneWidget);
 
-      await tester.tap(find.byTooltip('Back to the home screen'));
+      await tester.tap(find.byTooltip('Back to home'));
       await tester.pumpAndSettle();
       expect(_textOf(tester, 'privacy-policy'), 'Privacy policy');
     });
@@ -5785,9 +5785,7 @@ void main() {
         expect(find.text('You may use these words.'), findsNothing);
 
         await tester.tap(
-          find.byTooltip(
-            turkish ? 'Ana ekrana dön' : 'Back to the home screen',
-          ),
+          find.byTooltip(turkish ? 'Ana ekrana dön' : 'Back to home'),
         );
         await tester.pumpAndSettle();
         expect(_key('play-main'), findsOneWidget);
