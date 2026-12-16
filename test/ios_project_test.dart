@@ -267,7 +267,54 @@ void main() {
       ]) {
         expect(script, contains(path), reason: path);
       }
-      expect(script, contains('LETTER = "L"'));
+      // The mark is shapes only: no letter, and so no typeface to load.
+      expect(script, isNot(contains('ImageFont')));
+      expect(script, isNot(contains('LETTER')));
+    });
+
+    test('wear the colours of the game, and every page starts on its '
+        'ground', () {
+      final theme = read('lib/app/theme.dart');
+      String hex(String name) =>
+          RegExp('static const $name = Color\\(0xFF([0-9A-F]{6})\\);')
+              .firstMatch(theme)!
+              .group(1)!;
+      String tuple(String hex) =>
+          '(0x${hex.substring(0, 2)}, 0x${hex.substring(2, 4)}, '
+          '0x${hex.substring(4)})';
+
+      final script = read('tool/icons/make_icons.py');
+      for (final (name, colour) in [
+        ('GROUND', 'ground'),
+        ('DISC', 'disc'),
+        ('DISC_EDGE', 'discEdge'),
+        ('CORAL', 'coral'),
+        ('CORAL_EDGE', 'coralEdge'),
+      ]) {
+        expect(script, contains('$name = ${tuple(hex(colour))}'), reason: name);
+      }
+
+      final ground = '#${hex('ground')}';
+      final page = read('web/index.html');
+      expect(page, contains('background: $ground;'));
+      expect(page, contains('<meta name="theme-color" content="$ground">'));
+      final manifest = read('web/manifest.json');
+      expect(manifest, contains('"background_color": "$ground"'));
+      expect(manifest, contains('"theme_color": "$ground"'));
+      expect(read('web/pages.css'), contains('background: $ground;'));
+
+      final launch = RegExp(
+        r'<color key="backgroundColor" red="([\d.]+)" green="([\d.]+)" '
+        r'blue="([\d.]+)" alpha="1"',
+      ).firstMatch(read('ios/Runner/Base.lproj/LaunchScreen.storyboard'))!;
+      final painted = [
+        for (var part = 1; part <= 3; part++)
+          (double.parse(launch.group(part)!) * 255)
+              .round()
+              .toRadixString(16)
+              .padLeft(2, '0'),
+      ].join();
+      expect('#$painted', ground.toLowerCase());
     });
   });
 
