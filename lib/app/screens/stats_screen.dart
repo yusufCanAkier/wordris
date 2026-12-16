@@ -116,10 +116,10 @@ class StatsScreen extends StatelessWidget {
                           _Stat(
                             id: 'duel-wins',
                             icon: Icons.emoji_events_rounded,
-                            label: 'Kapışma galibiyeti',
-                            value: '${progress.duelWins}',
+                            label: 'Kapışma',
+                            value: '${progress.duelWins} galibiyet',
                             detail:
-                                'Yenilen rakip: $beatenRivals / '
+                                'Yenilen: $beatenRivals / '
                                 '${GameConfig.duelRivals.length}',
                           ),
                         ],

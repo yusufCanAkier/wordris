@@ -5353,7 +5353,7 @@ void main() {
       expect(_textOf(tester, 'stat-total-words'), '3');
       expect(_textOf(tester, 'stat-longest-word'), 'KALEMLİK');
       expect(_textOf(tester, 'stat-daily-streak'), '2 gün');
-      expect(_textOf(tester, 'stat-duel-wins'), '0');
+      expect(_textOf(tester, 'stat-duel-wins'), '0 galibiyet');
       expect(_key('stat-endless-games'), findsNothing);
       expect(find.textContaining('Sonsuz'), findsNothing);
       expect(tester.takeException(), isNull);
@@ -5368,8 +5368,8 @@ void main() {
       await tester.tap(_key('open-stats'));
       await tester.pumpAndSettle();
 
-      expect(_textOf(tester, 'stat-duel-wins'), '1');
-      expect(find.text('Yenilen rakip: 1 / 5'), findsOneWidget);
+      expect(_textOf(tester, 'stat-duel-wins'), '1 galibiyet');
+      expect(find.text('Yenilen: 1 / 5'), findsOneWidget);
       expect(_textOf(tester, 'stat-endless-games'), '0');
       expect(_key('stat-endless-best-tr'), findsOneWidget);
       expect(tester.takeException(), isNull);

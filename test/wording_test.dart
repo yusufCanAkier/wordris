@@ -65,6 +65,17 @@ void main() {
     expectNone(pages.where((path) => path.contains('/en/')), english);
   });
 
+  test('the support pages do not answer questions about the endless mode', () {
+    for (final path in [
+      'web/support/index.html',
+      'web/support/en/index.html',
+    ]) {
+      final page = File(path).readAsStringSync().toLowerCase();
+      expect(page, isNot(contains('sonsuz')), reason: path);
+      expect(page, isNot(contains('endless')), reason: path);
+    }
+  });
+
   test('neither does what iOS shows under the icon or when it asks', () {
     final strings = filesUnder(
       'ios/Runner',
