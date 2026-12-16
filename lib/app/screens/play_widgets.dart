@@ -4,7 +4,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../feedback/game_feedback.dart';
 import '../game/prototype_game.dart';
+import '../kit/kit.dart';
 import '../theme.dart';
+
+export '../kit/kit.dart';
 
 /// What the play screens share: the frame around the board, the numbers in
 /// the header, the cards that lie over the board.
@@ -121,11 +124,11 @@ class BackToPrevious extends StatelessWidget {
   final String tooltip;
 
   @override
-  Widget build(BuildContext context) => IconButton(
+  Widget build(BuildContext context) => RoundButton(
     key: const ValueKey('leave-game'),
+    glyph: Glyph.back,
     tooltip: tooltip,
     onPressed: () => Navigator.of(context).maybePop(),
-    icon: const Icon(Icons.arrow_back_rounded),
   );
 }
 
@@ -158,10 +161,10 @@ class Stat extends StatelessWidget {
             maxLines: 1,
             style: const TextStyle(
               fontSize: 10,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w700,
               letterSpacing: 1,
               height: 1.1,
-              color: WordrisColors.textMuted,
+              color: WordrisColors.inkMuted,
             ),
           ),
         ),
@@ -173,11 +176,9 @@ class Stat extends StatelessWidget {
             maxLines: 1,
             style: TextStyle(
               fontSize: large ? 24 : 18,
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w900,
               height: 1.15,
-              color:
-                  color ??
-                  (large ? WordrisColors.accent : WordrisColors.textPrimary),
+              color: color ?? (large ? WordrisColors.disc : WordrisColors.ink),
             ),
           ),
         ),
@@ -188,9 +189,9 @@ class Stat extends StatelessWidget {
 
 const stripStyle = TextStyle(
   fontSize: 12,
-  fontWeight: FontWeight.w600,
+  fontWeight: FontWeight.w700,
   height: 1.1,
-  color: WordrisColors.textMuted,
+  color: WordrisColors.inkMuted,
 );
 
 /// Always on screen: which way words read and how short they may be.
@@ -210,10 +211,10 @@ class RulesStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget direction(IconData icon, String text) => Row(
+    Widget direction(Glyph icon, String text) => Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 15, color: WordrisColors.accent),
+        GameIcon(icon, size: 15, color: WordrisColors.coral),
         const SizedBox(width: 3),
         Text(text, style: stripStyle),
       ],
@@ -222,7 +223,7 @@ class RulesStrip extends StatelessWidget {
     final minimum = Text(
       'en az $minWordLength harf',
       style: minWordLength > 3
-          ? stripStyle.copyWith(color: WordrisColors.accent)
+          ? stripStyle.copyWith(color: WordrisColors.coral)
           : stripStyle,
     );
     return SizedBox(
@@ -236,11 +237,11 @@ class RulesStrip extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (freeDirection)
-                direction(Icons.open_with_rounded, 'komşu harfler, her yöne')
+                direction(Glyph.allWays, 'komşu harfler, her yöne')
               else ...[
-                direction(Icons.arrow_forward_rounded, 'soldan sağa'),
+                direction(Glyph.arrowRight, 'soldan sağa'),
                 gap,
-                direction(Icons.arrow_downward_rounded, 'yukarıdan aşağıya'),
+                direction(Glyph.arrowDown, 'yukarıdan aşağıya'),
               ],
               gap,
               minimum,
@@ -283,7 +284,7 @@ class NoteCard extends StatelessWidget {
           fontSize: 15.5,
           fontWeight: FontWeight.w600,
           height: 1.3,
-          color: WordrisColors.textPrimary,
+          color: WordrisColors.ink,
         ),
       ),
     );
@@ -297,10 +298,10 @@ class NoteCard extends StatelessWidget {
           6,
           actions.isEmpty || beside ? 10 : 6,
         ),
-        decoration: BoxDecoration(
-          color: WordrisColors.panel,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: WordrisColors.accent, width: 1.5),
+        decoration: cardDecoration(
+          radius: 20,
+          edge: WordrisColors.coral,
+          edgeWidth: 2,
         ),
         child: beside
             ? Row(
@@ -324,7 +325,7 @@ class NoteCard extends StatelessWidget {
                             style: const TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
-                              color: WordrisColors.textMuted,
+                              color: WordrisColors.inkMuted,
                             ),
                           ),
                         const Spacer(),
@@ -369,16 +370,16 @@ class FirstMoveHint extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             decoration: BoxDecoration(
               color: const Color(0xE622264A),
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(22),
             ),
             child: Text(
               text,
               textAlign: TextAlign.center,
               style: const TextStyle(
                 fontSize: 14,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w700,
                 height: 1.3,
-                color: WordrisColors.textPrimary,
+                color: WordrisColors.onDisc,
               ),
             ),
           ),
@@ -398,16 +399,13 @@ class ResultCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ColoredBox(
-      color: const Color(0xB3101226),
+      color: WordrisColors.scrim,
       child: Center(
         child: SingleChildScrollView(
           child: Container(
             margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
-            decoration: BoxDecoration(
-              color: WordrisColors.panel,
-              borderRadius: BorderRadius.circular(22),
-            ),
+            decoration: cardDecoration(radius: 28),
             child: Column(mainAxisSize: MainAxisSize.min, children: children),
           ),
         ),
@@ -426,9 +424,9 @@ class ResultTitle extends StatelessWidget {
     text,
     textAlign: TextAlign.center,
     style: const TextStyle(
-      fontSize: 22,
-      fontWeight: FontWeight.w700,
-      color: WordrisColors.textPrimary,
+      fontSize: 24,
+      fontWeight: FontWeight.w900,
+      color: WordrisColors.ink,
     ),
   );
 }
@@ -448,7 +446,7 @@ class ResultNote extends StatelessWidget {
       style: TextStyle(
         fontSize: 14,
         height: 1.3,
-        color: color ?? WordrisColors.textMuted,
+        color: color ?? WordrisColors.inkMuted,
       ),
     ),
   );
@@ -458,7 +456,7 @@ class ResultNote extends StatelessWidget {
 class UnlockNote extends StatelessWidget {
   const UnlockNote({super.key, required this.icon, required this.text});
 
-  final IconData icon;
+  final Glyph icon;
   final String text;
 
   @override
@@ -466,13 +464,13 @@ class UnlockNote extends StatelessWidget {
     margin: const EdgeInsets.only(top: 8),
     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
     decoration: BoxDecoration(
-      color: WordrisColors.slot,
-      borderRadius: BorderRadius.circular(12),
+      color: WordrisColors.well,
+      borderRadius: BorderRadius.circular(18),
     ),
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 20, color: WordrisColors.accent),
+        GameIcon(icon, size: 20, color: WordrisColors.coral),
         const SizedBox(width: 8),
         Flexible(
           child: Text(
@@ -480,7 +478,7 @@ class UnlockNote extends StatelessWidget {
             style: const TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w600,
-              color: WordrisColors.textPrimary,
+              color: WordrisColors.ink,
             ),
           ),
         ),
@@ -507,32 +505,17 @@ class CardButton extends StatelessWidget {
   final bool primary;
 
   @override
-  Widget build(BuildContext context) {
-    final child = Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(label, maxLines: 1, style: const TextStyle(fontSize: 16)),
-        if (detail != null)
-          Text(
-            detail!,
-            maxLines: 1,
-            style: const TextStyle(fontSize: 11, height: 1.2),
-          ),
-      ],
-    );
-    final style = ButtonStyle(
-      minimumSize: const WidgetStatePropertyAll(Size(200, 48)),
-      padding: const WidgetStatePropertyAll(
-        EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      ),
-    );
-    return Padding(
-      padding: const EdgeInsets.only(top: 8),
-      child: primary
-          ? FilledButton(onPressed: onPressed, style: style, child: child)
-          : OutlinedButton(onPressed: onPressed, style: style, child: child),
-    );
-  }
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 8),
+    child: PillButton(
+      label: label,
+      detail: detail,
+      onPressed: onPressed,
+      tone: primary ? PillTone.primary : PillTone.plain,
+      height: 52,
+      minWidth: 200,
+    ),
+  );
 }
 
 class CardLink extends StatelessWidget {
@@ -544,18 +527,8 @@ class CardLink extends StatelessWidget {
   final VoidCallback? onPressed;
 
   @override
-  Widget build(BuildContext context) => TextButton(
-    style: TextButton.styleFrom(minimumSize: const Size(0, 48)),
-    onPressed: onPressed,
-    child: Text(label),
-  );
-}
-
-/// A line at the bottom of the screen that goes away by itself.
-void showNotice(BuildContext context, String text) {
-  ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(text)));
+  Widget build(BuildContext context) =>
+      LinkButton(label: label, onPressed: onPressed);
 }
 
 void showAdFailed(BuildContext context) =>
@@ -569,11 +542,10 @@ Future<void> showRulesSheet(
   required List<String> lines,
 }) async {
   game.pauseEngine();
-  await showModalBottomSheet<void>(
-    context: context,
-    backgroundColor: WordrisColors.panel,
-    isScrollControlled: true,
+  await showGameSheet<void>(
+    context,
     builder: (context) => SafeArea(
+      top: false,
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
         child: Column(
@@ -584,9 +556,9 @@ Future<void> showRulesSheet(
             Text(
               title,
               style: const TextStyle(
-                fontSize: 19,
-                fontWeight: FontWeight.w700,
-                color: WordrisColors.textPrimary,
+                fontSize: 20,
+                fontWeight: FontWeight.w900,
+                color: WordrisColors.ink,
               ),
             ),
             const SizedBox(height: 10),
@@ -598,10 +570,10 @@ Future<void> showRulesSheet(
                   children: [
                     const Padding(
                       padding: EdgeInsets.only(top: 7, right: 10),
-                      child: Icon(
-                        Icons.circle,
+                      child: GameIcon(
+                        Glyph.dot,
                         size: 6,
-                        color: WordrisColors.accent,
+                        color: WordrisColors.coral,
                       ),
                     ),
                     Expanded(
@@ -610,7 +582,7 @@ Future<void> showRulesSheet(
                         style: const TextStyle(
                           fontSize: 14.5,
                           height: 1.35,
-                          color: WordrisColors.textPrimary,
+                          color: WordrisColors.ink,
                         ),
                       ),
                     ),
@@ -619,11 +591,10 @@ Future<void> showRulesSheet(
               ),
             Align(
               alignment: Alignment.centerRight,
-              child: FilledButton(
+              child: PillButton(
                 key: const ValueKey('close-rules'),
-                style: FilledButton.styleFrom(minimumSize: const Size(96, 48)),
+                label: 'Tamam',
                 onPressed: () => Navigator.of(context).pop(),
-                child: const Text('Tamam'),
               ),
             ),
           ],
@@ -646,10 +617,10 @@ class StarRow extends StatelessWidget {
     mainAxisSize: MainAxisSize.min,
     children: [
       for (var star = 1; star <= 3; star++)
-        Icon(
-          star <= filled ? Icons.star_rounded : Icons.star_outline_rounded,
+        GameIcon(
+          star <= filled ? Glyph.star : Glyph.starOutline,
           size: size,
-          color: star <= filled ? WordrisColors.gold : WordrisColors.textMuted,
+          color: star <= filled ? WordrisColors.gold : WordrisColors.stone,
         ),
     ],
   );

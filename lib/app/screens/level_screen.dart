@@ -31,8 +31,8 @@ Future<LevelExit?> openLevel(
   final script = await services.levels.script(level, language);
   if (!context.mounted) return null;
   return Navigator.of(context).push(
-    MaterialPageRoute<LevelExit>(
-      builder: (_) => LevelScreen(
+    gameRoute<LevelExit>(
+      (_) => LevelScreen(
         services: services,
         language: language,
         dictionary: dictionary,
@@ -567,11 +567,11 @@ class LevelScreenState extends State<LevelScreen>
             key: const ValueKey('eraser-pick'),
             text: 'Silmek istediğin en üstteki harfe dokun.',
             actions: [
-              TextButton(
+              LinkButton(
                 key: const ValueKey('eraser-cancel'),
-                style: TextButton.styleFrom(minimumSize: const Size(72, 48)),
+                label: 'Vazgeç',
+                minWidth: 72,
                 onPressed: view.stopErasing,
-                child: const Text('Vazgeç'),
               ),
             ],
           )
@@ -594,11 +594,10 @@ class LevelScreenState extends State<LevelScreen>
             key: const ValueKey('joker-after'),
             text: LevelLessons.afterJoker[kind]!,
             actions: [
-              FilledButton(
+              PillButton(
                 key: const ValueKey('lesson-read'),
-                style: FilledButton.styleFrom(minimumSize: const Size(96, 48)),
+                label: 'Tamam',
                 onPressed: () => setState(() => _afterJoker = null),
-                child: const Text('Tamam'),
               ),
             ],
           )
@@ -607,11 +606,10 @@ class LevelScreenState extends State<LevelScreen>
             key: const ValueKey('lesson-card'),
             text: lesson,
             actions: [
-              FilledButton(
+              PillButton(
                 key: const ValueKey('lesson-read'),
-                style: FilledButton.styleFrom(minimumSize: const Size(96, 48)),
+                label: 'Tamam',
                 onPressed: () => setState(() => _lessonRead = true),
-                child: const Text('Tamam'),
               ),
             ],
           )
@@ -678,11 +676,11 @@ String goalLabel(Goal goal) => switch (goal) {
   ObstaclesGoal() => 'Engel',
 };
 
-IconData goalIcon(Goal goal) => switch (goal) {
-  ScoreGoal() => Icons.bolt_rounded,
-  WordsGoal() => Icons.text_fields_rounded,
-  LongWordsGoal() => Icons.straighten_rounded,
-  ObstaclesGoal() => Icons.grid_view_rounded,
+Glyph goalIcon(Goal goal) => switch (goal) {
+  ScoreGoal() => Glyph.bolt,
+  WordsGoal() => Glyph.words,
+  LongWordsGoal() => Glyph.ruler,
+  ObstaclesGoal() => Glyph.blocks,
 };
 
 /// The goal as a sentence, for the map and the cards.
@@ -753,17 +751,17 @@ class _LevelHeader extends StatelessWidget {
             value: '${shownPoints(game.score)}',
           ),
         ),
-        IconButton(
+        RoundButton(
           key: const ValueKey('show-rules'),
+          glyph: Glyph.help,
           tooltip: 'Kurallar',
           onPressed: onShowRules,
-          icon: const Icon(Icons.help_outline_rounded),
         ),
-        IconButton(
+        RoundButton(
           key: const ValueKey('restart-level'),
+          glyph: Glyph.restart,
           tooltip: 'Baştan başla',
           onPressed: onRestart,
-          icon: const Icon(Icons.refresh_rounded),
         ),
       ],
     );
@@ -810,55 +808,61 @@ class _GoalChip extends StatelessWidget {
     final isScore = goal.goal is ScoreGoal;
     final current = isScore ? shownPoints(goal.current) : goal.current;
     final target = isScore ? shownPoints(goal.target) : goal.target;
-    final color = goal.done ? WordrisColors.matched : WordrisColors.accent;
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(10),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          const ColoredBox(color: WordrisColors.panel),
-          FractionallySizedBox(
-            alignment: Alignment.centerLeft,
-            widthFactor: goal.fraction,
-            child: ColoredBox(color: color.withValues(alpha: 0.28)),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
+    final color = goal.done ? WordrisColors.matched : WordrisColors.coral;
+    return DecoratedBox(
+      position: DecorationPosition.foreground,
+      decoration: const ShapeDecoration(
+        shape: StadiumBorder(
+          side: BorderSide(color: WordrisColors.cardEdge, width: 1.5),
+        ),
+      ),
+      child: ClipPath(
+        clipper: const ShapeBorderClipper(shape: StadiumBorder()),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            const ColoredBox(color: WordrisColors.card),
+            FractionallySizedBox(
               alignment: Alignment.centerLeft,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    goal.done
-                        ? Icons.check_circle_rounded
-                        : goalIcon(goal.goal),
-                    size: 17,
-                    color: color,
-                  ),
-                  const SizedBox(width: 5),
-                  Text(
-                    '${goalLabel(goal.goal)}  ',
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: WordrisColors.textMuted,
+              widthFactor: goal.fraction,
+              child: ColoredBox(color: color.withValues(alpha: 0.26)),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    GameIcon(
+                      goal.done ? Glyph.check : goalIcon(goal.goal),
+                      size: 17,
+                      color: color,
                     ),
-                  ),
-                  Text(
-                    '${current > target ? target : current}/$target',
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      color: WordrisColors.textPrimary,
+                    const SizedBox(width: 5),
+                    Text(
+                      '${goalLabel(goal.goal)}  ',
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: WordrisColors.inkMuted,
+                      ),
                     ),
-                  ),
-                ],
+                    Text(
+                      '${current > target ? target : current}/$target',
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w900,
+                        color: WordrisColors.ink,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -903,7 +907,7 @@ class _StarStrip extends StatelessWidget {
               Text(
                 'en az $minimum harf',
                 style: minimum > 3
-                    ? stripStyle.copyWith(color: WordrisColors.accent)
+                    ? stripStyle.copyWith(color: WordrisColors.coral)
                     : stripStyle,
               ),
             ],
@@ -945,11 +949,10 @@ class _GuidedMoveCard extends StatelessWidget {
           : null,
       actions: [
         if (phase == GuidePhase.lesson)
-          FilledButton(
+          PillButton(
             key: const ValueKey('tutorial-continue'),
-            style: FilledButton.styleFrom(minimumSize: const Size(96, 48)),
+            label: 'Devam',
             onPressed: onContinue,
-            child: const Text('Devam'),
           ),
       ],
     );
@@ -1009,21 +1012,19 @@ class _WinCard extends StatelessWidget {
         if (endless && outcome != null && outcome.openedEndless)
           const UnlockNote(
             key: ValueKey('endless-unlocked'),
-            icon: Icons.all_inclusive_rounded,
+            icon: Glyph.endless,
             text: 'Sonsuz mod açıldı',
           ),
         if (outcome?.openedBonus != null)
           const UnlockNote(
             key: ValueKey('bonus-unlocked'),
-            icon: Icons.card_giftcard_rounded,
+            icon: Glyph.gift,
             text: 'Haritada bonus bölüm açıldı',
           ),
         for (final grant in earned)
           UnlockNote(
             key: ValueKey('joker-earned-${grant.source.name}'),
-            icon: grant.given == null
-                ? Icons.inventory_2_rounded
-                : jokerIcon(grant.given!),
+            icon: grant.given == null ? Glyph.box : jokerIcon(grant.given!),
             text: grantText(grant),
           ),
         const SizedBox(height: 6),

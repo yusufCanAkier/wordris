@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../theme.dart';
+import '../kit/kit.dart';
 
 /// What became of an ad that was due between two games.
 enum InterstitialResult {
@@ -38,28 +38,23 @@ class FakeInterstitialAds implements InterstitialAds {
 
   @override
   Future<InterstitialResult> showIfReady(BuildContext context) async {
-    await showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) => PopScope(
-        canPop: false,
-        child: AlertDialog(
-          key: const ValueKey('fake-interstitial'),
-          backgroundColor: WordrisColors.panel,
-          title: const Text('Reklam (deneme)'),
-          content: const Text(
+    await showGameCard<void>(
+      context,
+      dismissible: false,
+      builder: (context) => DialogCard(
+        key: const ValueKey('fake-interstitial'),
+        title: 'Reklam (deneme)',
+        body:
             'Uygulamada burada, iki oyun arasında, tam ekran bir reklam '
             'çıkar. Kapatınca oyun kaldığı yerden sürer.',
+        actions: [
+          LinkButton(
+            key: const ValueKey('close-interstitial'),
+            label: 'Reklamı kapat',
+            minWidth: 96,
+            onPressed: () => Navigator.of(context).pop(),
           ),
-          actions: [
-            TextButton(
-              key: const ValueKey('close-interstitial'),
-              style: TextButton.styleFrom(minimumSize: const Size(96, 48)),
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Reklamı kapat'),
-            ),
-          ],
-        ),
+        ],
       ),
     );
     return InterstitialResult.shown;

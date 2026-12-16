@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:wordris/app/kit/kit.dart';
 import 'package:wordris/app/services/ad_ids.dart';
 import 'package:wordris/app/services/ad_network.dart';
 import 'package:wordris/app/services/ad_network_native.dart';
@@ -267,7 +268,7 @@ void main() {
         find.descendant(
           of: _key('tracking-explainer'),
           matching: find.byWidgetPredicate(
-            (widget) => widget is ButtonStyleButton,
+            (widget) => widget is PillButton || widget is LinkButton,
           ),
         ),
         findsOneWidget,

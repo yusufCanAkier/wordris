@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
-import '../theme.dart';
+import '../kit/kit.dart';
 import 'ad_consent.dart';
 import 'ad_network.dart';
 import 'interstitial_ads.dart';
@@ -385,33 +385,11 @@ class _LoadingNotice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const PopScope(
-      canPop: false,
-      child: Dialog(
-        key: ValueKey('ad-loading'),
-        backgroundColor: WordrisColors.panel,
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(24, 22, 24, 22),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                'Reklam yükleniyor…',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w700,
-                  color: WordrisColors.textPrimary,
-                ),
-              ),
-              SizedBox(height: 18),
-              LinearProgressIndicator(
-                minHeight: 6,
-                borderRadius: BorderRadius.all(Radius.circular(3)),
-              ),
-            ],
-          ),
-        ),
-      ),
+    return const DialogCard(
+      key: ValueKey('ad-loading'),
+      centered: true,
+      title: 'Reklam yükleniyor…',
+      content: Center(child: Spinner(size: 36)),
     );
   }
 }
@@ -421,35 +399,27 @@ class _LoadingNotice extends StatelessWidget {
 /// It has one button and no way around it: the phone's question is the
 /// place to say no, and Apple does not allow a screen of the app's own to
 /// stand in for it.
-Future<void> showTrackingExplainer(BuildContext context) => showDialog<void>(
-  context: context,
-  barrierDismissible: false,
-  builder: (context) => PopScope(
-    canPop: false,
-    child: AlertDialog(
-      key: const ValueKey('tracking-explainer'),
-      backgroundColor: WordrisColors.panel,
-      title: const Text('Reklamlar hakkında'),
-      content: const SingleChildScrollView(
-        child: Text(
-          'Bu oyun ücretsiz; masrafını reklamlar karşılıyor.\n\n'
-          'Birazdan iPhone, bu uygulamanın seni başka şirketlerin uygulama '
-          've sitelerinde izlemesine izin verip vermediğini soracak. İzin '
-          'verirsen ilgini çekebilecek reklamlar görürsün. Vermezsen '
-          'reklam sayısı değişmez; yalnızca sana göre seçilmezler.\n\n'
-          'Oyunun hiçbir özelliği bu seçime bağlı değil. Kararını sonradan '
-          'iPhone ayarlarından değiştirebilirsin.',
-          style: TextStyle(height: 1.35),
-        ),
+Future<void> showTrackingExplainer(BuildContext context) => showGameCard<void>(
+  context,
+  dismissible: false,
+  builder: (context) => DialogCard(
+    key: const ValueKey('tracking-explainer'),
+    title: 'Reklamlar hakkında',
+    body:
+        'Bu oyun ücretsiz; masrafını reklamlar karşılıyor.\n\n'
+        'Birazdan iPhone, bu uygulamanın seni başka şirketlerin uygulama '
+        've sitelerinde izlemesine izin verip vermediğini soracak. İzin '
+        'verirsen ilgini çekebilecek reklamlar görürsün. Vermezsen '
+        'reklam sayısı değişmez; yalnızca sana göre seçilmezler.\n\n'
+        'Oyunun hiçbir özelliği bu seçime bağlı değil. Kararını sonradan '
+        'iPhone ayarlarından değiştirebilirsin.',
+    actions: [
+      PillButton(
+        key: const ValueKey('tracking-explainer-continue'),
+        label: 'Devam',
+        minWidth: 120,
+        onPressed: () => Navigator.of(context).pop(),
       ),
-      actions: [
-        FilledButton(
-          key: const ValueKey('tracking-explainer-continue'),
-          style: FilledButton.styleFrom(minimumSize: const Size(120, 48)),
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Devam'),
-        ),
-      ],
-    ),
+    ],
   ),
 );

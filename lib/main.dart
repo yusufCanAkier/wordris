@@ -16,7 +16,6 @@ Future<void> main() async {
 /// licence page next to the package licences.
 void registerThirdPartyLicenses() {
   const notices = {
-    'Poppins (font)': 'assets/fonts/OFL.txt',
     'Nunito (font)': 'assets/fonts/Nunito-OFL.txt',
     'SCOWL (English word list)': 'third_party/dict/SCOWL-Copyright.txt',
     'Zemberek-NLP (Turkish word list)':

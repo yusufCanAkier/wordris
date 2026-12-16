@@ -7,7 +7,6 @@ import 'package:flutter/painting.dart' show FontWeight, Shadow, TextStyle;
 
 import 'package:wordris_core/wordris_core.dart' show WordAxis;
 
-import '../light_theme.dart';
 import '../theme.dart';
 
 /// Opacity of an effect of age [t] (0..1) that fades over its last part.
@@ -20,12 +19,12 @@ class PopupText extends PositionComponent {
     this.text, {
     required Vector2 center,
     required double fontSize,
-    Color color = LightColors.ink,
+    Color color = WordrisColors.ink,
     this.lifetime = 0.9,
     this.rise = 40,
   }) : _paint = TextPaint(
          style: TextStyle(
-           fontFamily: lightFont,
+           fontFamily: wordrisFont,
            fontWeight: FontWeight.w900,
            fontSize: fontSize,
            color: color,
@@ -166,14 +165,15 @@ class WordFrame extends PositionComponent {
     canvas
       ..drawRRect(
         shape,
-        Paint()..color = LightColors.matched.withValues(alpha: 0.22 * opacity),
+        Paint()
+          ..color = WordrisColors.matched.withValues(alpha: 0.22 * opacity),
       )
       ..drawRRect(
         shape,
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = cell * 0.09
-          ..color = LightColors.matchedEdge.withValues(alpha: opacity),
+          ..color = WordrisColors.matchedEdge.withValues(alpha: opacity),
       );
   }
 }
@@ -194,7 +194,7 @@ class WordBanner extends PositionComponent {
     TextPaint paint(double fontSize, Color color, {double spacing = 0}) =>
         TextPaint(
           style: TextStyle(
-            fontFamily: lightFont,
+            fontFamily: wordrisFont,
             fontWeight: FontWeight.w900,
             fontSize: fontSize,
             height: 1,
@@ -208,7 +208,7 @@ class WordBanner extends PositionComponent {
     // Shrink long words to fit the board.
     final available = maxWidth - cell * 1.6;
     var wordSize = cell * 0.62;
-    var wordPaint = paint(wordSize, WordrisColors.textPrimary, spacing: 2);
+    var wordPaint = paint(wordSize, WordrisColors.ink, spacing: 2);
     var widest = 0.0;
     for (final (word, _) in words) {
       widest = math.max(widest, wordPaint.getLineMetrics(word).width);
@@ -216,13 +216,13 @@ class WordBanner extends PositionComponent {
     if (widest > available) {
       wordSize *= available / widest;
       widest = available;
-      wordPaint = paint(wordSize, WordrisColors.textPrimary, spacing: 2);
+      wordPaint = paint(wordSize, WordrisColors.ink, spacing: 2);
     }
     _wordPaint = wordPaint;
     _wordSize = wordSize;
     _arrowSize = wordSize * 0.62;
     _pointsPaint = paint(cell * 0.4, WordrisColors.matched);
-    _headlinePaint = paint(cell * 0.3, WordrisColors.accent, spacing: 1.5);
+    _headlinePaint = paint(cell * 0.3, WordrisColors.coral, spacing: 1.5);
     _gap = cell * 0.14;
 
     final hasArrow = words.any((entry) => entry.$2 != WordAxis.path);
@@ -349,7 +349,7 @@ class WordBanner extends PositionComponent {
   void _drawArrow(Canvas canvas, Offset center, {required bool down}) {
     final half = _arrowSize / 2;
     final paint = Paint()
-      ..color = WordrisColors.accent
+      ..color = WordrisColors.coral
       ..style = PaintingStyle.stroke
       ..strokeWidth = _arrowSize * 0.2
       ..strokeCap = StrokeCap.round

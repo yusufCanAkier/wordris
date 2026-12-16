@@ -27,8 +27,8 @@ Future<void> openEndless(
   final dictionary = await services.dictionaries.load(language);
   if (!context.mounted) return;
   await Navigator.of(context).push(
-    MaterialPageRoute<void>(
-      builder: (_) => EndlessScreen(
+    gameRoute<void>(
+      (_) => EndlessScreen(
         services: services,
         language: language,
         dictionary: dictionary,
@@ -420,8 +420,9 @@ class EndlessScreenState extends State<EndlessScreen>
               value: '${game.wordsToNextStage} kelime',
             ),
           ),
-          IconButton(
+          RoundButton(
             key: const ValueKey('show-rules'),
+            glyph: Glyph.help,
             tooltip: 'Kurallar',
             onPressed: () => showRulesSheet(
               context,
@@ -444,12 +445,11 @@ class EndlessScreenState extends State<EndlessScreen>
                     '${GameConfig.jokersPerGame} joker kullanılır.',
               ],
             ),
-            icon: const Icon(Icons.help_outline_rounded),
           ),
-          IconButton(
+          RoundButton(
+            glyph: Glyph.restart,
             tooltip: 'Yeniden başlat',
             onPressed: _restart,
-            icon: const Icon(Icons.refresh_rounded),
           ),
         ],
       ),
@@ -485,11 +485,11 @@ class EndlessScreenState extends State<EndlessScreen>
             key: const ValueKey('eraser-pick'),
             text: 'Silmek istediğin en üstteki harfe dokun.',
             actions: [
-              TextButton(
+              LinkButton(
                 key: const ValueKey('eraser-cancel'),
-                style: TextButton.styleFrom(minimumSize: const Size(72, 48)),
+                label: 'Vazgeç',
+                minWidth: 72,
                 onPressed: view.stopErasing,
-                child: const Text('Vazgeç'),
               ),
             ],
           )
@@ -499,20 +499,17 @@ class EndlessScreenState extends State<EndlessScreen>
             text: _introSteps[introStep],
             progress: '${introStep + 1} / ${_introSteps.length}',
             actions: [
-              TextButton(
+              LinkButton(
                 key: const ValueKey('intro-skip'),
-                style: TextButton.styleFrom(minimumSize: const Size(56, 48)),
+                label: 'Geç',
+                minWidth: 56,
                 onPressed: () => _nextIntroStep(skip: true),
-                child: const Text('Geç'),
               ),
               const SizedBox(width: 4),
-              FilledButton(
+              PillButton(
                 key: const ValueKey('intro-continue'),
-                style: FilledButton.styleFrom(minimumSize: const Size(96, 48)),
+                label: introStep + 1 == _introSteps.length ? 'Başla' : 'Devam',
                 onPressed: _nextIntroStep,
-                child: Text(
-                  introStep + 1 == _introSteps.length ? 'Başla' : 'Devam',
-                ),
               ),
             ],
           )
@@ -533,7 +530,7 @@ class EndlessScreenState extends State<EndlessScreen>
                 style: const TextStyle(
                   fontSize: 96,
                   fontWeight: FontWeight.w700,
-                  color: WordrisColors.accent,
+                  color: WordrisColors.coral,
                 ),
               ),
             ),
@@ -550,7 +547,7 @@ class EndlessScreenState extends State<EndlessScreen>
                   fontSize: 50,
                   fontWeight: FontWeight.w700,
                   height: 1.15,
-                  color: WordrisColors.accent,
+                  color: WordrisColors.coral,
                 ),
               ),
               if (game.score > _bestBefore && game.score > 0)
@@ -569,7 +566,7 @@ class EndlessScreenState extends State<EndlessScreen>
                 UnlockNote(
                   key: const ValueKey('joker-earned'),
                   icon: grant.given == null
-                      ? Icons.inventory_2_rounded
+                      ? Glyph.box
                       : jokerIcon(grant.given!),
                   text: grantText(grant),
                 ),
@@ -616,7 +613,7 @@ class EndlessScreenState extends State<EndlessScreen>
                 Expanded(
                   child: _PadButton(
                     key: const ValueKey('steer-left'),
-                    icon: Icons.chevron_left_rounded,
+                    icon: Glyph.chevronLeft,
                     tooltip: 'Sola',
                     onPressed: () => view.steer(-1),
                   ),
@@ -625,7 +622,7 @@ class EndlessScreenState extends State<EndlessScreen>
                 Expanded(
                   child: _PadButton(
                     key: const ValueKey('drop-now'),
-                    icon: Icons.keyboard_double_arrow_down_rounded,
+                    icon: Glyph.doubleDown,
                     tooltip: 'Hemen bırak',
                     highlighted: true,
                     onPressed: view.dropNow,
@@ -635,7 +632,7 @@ class EndlessScreenState extends State<EndlessScreen>
                 Expanded(
                   child: _PadButton(
                     key: const ValueKey('steer-right'),
-                    icon: Icons.chevron_right_rounded,
+                    icon: Glyph.chevronRight,
                     tooltip: 'Sağa',
                     onPressed: () => view.steer(1),
                   ),
@@ -667,7 +664,7 @@ class _PadButton extends StatelessWidget {
     this.highlighted = false,
   });
 
-  final IconData icon;
+  final Glyph icon;
   final String tooltip;
   final VoidCallback onPressed;
   final bool highlighted;
@@ -677,21 +674,24 @@ class _PadButton extends StatelessWidget {
     return Semantics(
       button: true,
       label: tooltip,
-      child: Material(
-        color: highlighted ? WordrisColors.accent : WordrisColors.panel,
-        borderRadius: BorderRadius.circular(16),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          // Fires on contact: in a falling game the release is too late.
-          onTapDown: (_) => onPressed(),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        // Fires on contact: in a falling game the release is too late.
+        onTapDown: (_) => onPressed(),
+        child: DecoratedBox(
+          decoration: cardDecoration(
+            radius: 26,
+            color: highlighted ? WordrisColors.coral : WordrisColors.card,
+            edge: highlighted
+                ? WordrisColors.coralEdge
+                : WordrisColors.cardEdge,
+          ),
           child: SizedBox(
             height: 52,
-            child: Icon(
+            child: GameIcon(
               icon,
               size: 34,
-              color: highlighted
-                  ? WordrisColors.tileText
-                  : WordrisColors.textPrimary,
+              color: highlighted ? WordrisColors.onDisc : WordrisColors.ink,
             ),
           ),
         ),

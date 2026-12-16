@@ -24,6 +24,7 @@ bitmelidir.
 | --- | --- |
 | `packages/wordris_core/` | Oyun kuralları. Saf Dart; Flutter ya da Flame içe aktarılmaz. |
 | `lib/app/game/` | Flame ile çizim ve animasyon; kuralların ekrandaki görüntüsü. |
+| `lib/app/kit/` | Oyunun kendi arayüz parçaları: düğmeler, kartlar, alt sayfa, bildirim ve çizilmiş işaretler (`Glyph`). |
 | `lib/app/screens/` | Flutter ekranları: ana ekran, Kapışma (rakipler ve oyun), harita, bölüm, bonus, sonsuz mod. Ortak parçalar `play_widgets.dart` içinde. |
 | `lib/app/services/` | Ekranların paylaştığı servisler (`AppServices`): bölüm verisi, ilerleme, reklam, ölçüm. |
 | `lib/app/feedback/` | Ses, titreşim ve küçük ayarlar; her biri bir arayüzün arkasında. |
@@ -140,16 +141,23 @@ Kurallar:
   `(cd packages/wordris_core && WORDRIS_SIM_GAMES=300 dart test test/dealing_measure_test.dart)`.
   `LetterDealing.bag` ilk prototipin dağıtımını aynen verir; karşılaştırma
   onunla yapılır.
-- Ekran testleri gerçek yazı tiplerini (Poppins, Nunito) yükler; Flutter'ın
-  test yazı tipi çok daha geniş olduğu için kartlar onunla yapay olarak taşar.
-- Yeni görünüm denemededir: tahta (`lib/app/game/` içindeki bütün çizim) ve
-  ana ekran `lib/app/light_theme.dart` içindeki açık görünümü kullanır
-  (`LightColors`, yuvarlak harf pulları, Nunito). Öbür ekranlar
-  `lib/app/theme.dart` ile kalır (`WordrisColors`, Poppins). Kullanıcı
-  görünümü onaylamadan öbür ekranları, simgeyi ve açılış görselini yeni
-  görünüme çevirme. Yeni bir yazı tipi eklerken iki dilin bütün harflerinin
-  (İ, ı, Ş, Ğ dahil) dosyada bulunduğunu doğrula; `test/fonts_test.dart`
-  bunu denetler.
+- Ekran testleri gerçek yazı tipini (Nunito) yükler; Flutter'ın test yazı
+  tipi çok daha geniş olduğu için kartlar onunla yapay olarak taşar.
+- Oyunun tek bir görünümü vardır: renkler ve yazı tipi yalnızca
+  `lib/app/theme.dart` içinde durur (`WordrisColors`, `wordrisFont` = Nunito;
+  açık zemin, yuvarlak harf pulları, lacivert ve mercan). Ekrana renk sabiti
+  yazma; paletten al.
+- Düğme, kart, işaret ve bildirim oyunun kendi parçalarıdır
+  (`lib/app/kit/`): `PillButton`, `LinkButton`, `RoundButton`, `ChoicePills`,
+  `showGameDialog` / `DialogCard`, `showGameSheet`, `showNotice`, `Spinner`,
+  `ProgressBar`, `cardDecoration`; işaretler `GameIcon(Glyph.…)` ile çizilir
+  (`glyphs.dart`, 24 birimlik ızgara). Ekranlarda Material'in hazır düğmesi,
+  `Icons.*`, `AlertDialog`, `SnackBar`, alt sayfası ya da ilerleme çubuğu
+  kullanılmaz; `test/app_test.dart` ("the look of the game") bunu denetler.
+  Yeni bir işaret gerekiyorsa `Glyph`'e ekle ve çiz. Yeni ekran `gameRoute`
+  ile açılır.
+- Yeni bir yazı tipi eklerken iki dilin bütün harflerinin (İ, ı, Ş, Ğ dahil)
+  dosyada bulunduğunu doğrula; `test/fonts_test.dart` bunu denetler.
 - Platformlar: web (yayında) ve iOS (`ios/`, bulutta derlenir;
   [docs/ios.md](docs/ios.md)). Android klasörü, paket kimliği belli olunca
   eklenecek; önce ekleme.

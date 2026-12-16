@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../kit/kit.dart';
 import '../theme.dart';
 
 /// How showing a rewarded ad ended.
@@ -53,9 +54,9 @@ class FakeRewardedAds implements RewardedAds {
     BuildContext context, {
     required String placement,
   }) async {
-    final result = await showDialog<AdResult>(
-      context: context,
-      barrierDismissible: false,
+    final result = await showGameCard<AdResult>(
+      context,
+      dismissible: false,
       builder: (_) => _FakeAd(duration: duration, fails: fails),
     );
     return result ?? AdResult.dismissed;
@@ -102,64 +103,30 @@ class _FakeAdState extends State<_FakeAd> {
 
   @override
   Widget build(BuildContext context) {
-    return PopScope(
-      canPop: false,
-      child: Dialog(
-        key: const ValueKey('fake-ad'),
-        backgroundColor: WordrisColors.panel,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 22, 24, 12),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                widget.fails ? 'Reklam yükleniyor…' : 'Reklam (deneme)',
-                style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w700,
-                  color: WordrisColors.textPrimary,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                widget.fails
-                    ? 'Deneme: bu reklam yüklenemeyecek.'
-                    : 'Burada gerçek bir reklam oynayacak. Şimdilik birkaç '
-                          'saniye bekle; ödülün kendiliğinden gelir. Erken '
-                          'kapatırsan ödül verilmez.',
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 14,
-                  height: 1.35,
-                  color: WordrisColors.textMuted,
-                ),
-              ),
-              const SizedBox(height: 18),
-              TweenAnimationBuilder<double>(
-                tween: Tween(begin: 0, end: 1),
-                duration: widget.duration,
-                builder: (_, value, _) => LinearProgressIndicator(
-                  value: value,
-                  minHeight: 6,
-                  borderRadius: BorderRadius.circular(3),
-                ),
-              ),
-              if (!widget.fails)
-                Padding(
-                  padding: const EdgeInsets.only(top: 10),
-                  child: TextButton(
-                    key: const ValueKey('close-ad'),
-                    style: TextButton.styleFrom(
-                      minimumSize: const Size(96, 48),
-                    ),
-                    onPressed: () => _close(AdResult.dismissed),
-                    child: const Text('Reklamı kapat'),
-                  ),
-                ),
-            ],
-          ),
-        ),
+    return DialogCard(
+      key: const ValueKey('fake-ad'),
+      centered: true,
+      title: widget.fails ? 'Reklam yükleniyor…' : 'Reklam (deneme)',
+      body: widget.fails
+          ? 'Deneme: bu reklam yüklenemeyecek.'
+          : 'Burada gerçek bir reklam oynayacak. Şimdilik birkaç saniye '
+                'bekle; ödülün kendiliğinden gelir. Erken kapatırsan ödül '
+                'verilmez.',
+      content: TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: 1),
+        duration: widget.duration,
+        builder: (_, value, _) =>
+            ProgressBar(value: value, color: WordrisColors.disc),
       ),
+      actions: [
+        if (!widget.fails)
+          LinkButton(
+            key: const ValueKey('close-ad'),
+            label: 'Reklamı kapat',
+            minWidth: 96,
+            onPressed: () => _close(AdResult.dismissed),
+          ),
+      ],
     );
   }
 }

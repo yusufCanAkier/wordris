@@ -22,10 +22,10 @@ String jokerTitle(JokerKind kind) => switch (kind) {
   JokerKind.wild => 'Joker harf',
 };
 
-IconData jokerIcon(JokerKind kind) => switch (kind) {
-  JokerKind.hint => Icons.lightbulb_rounded,
-  JokerKind.eraser => Icons.backspace_rounded,
-  JokerKind.wild => Icons.star_rounded,
+Glyph jokerIcon(JokerKind kind) => switch (kind) {
+  JokerKind.hint => Glyph.hint,
+  JokerKind.eraser => Glyph.eraser,
+  JokerKind.wild => Glyph.star,
 };
 
 /// How an earned joker reads on a card, e.g. "Seri ödülü: 1 silgi".
@@ -305,7 +305,7 @@ mixin JokerHost<T extends StatefulWidget> on State<T> {
   /// The button that opens the drawer.
   Widget jokerToggle({double size = 56, bool beckon = false}) => JokerButton(
     key: const ValueKey('joker-toggle'),
-    icon: _jokersOpen ? Icons.close_rounded : Icons.auto_awesome_rounded,
+    icon: _jokersOpen ? Glyph.close : Glyph.sparkle,
     label: _jokersOpen
         ? 'Kapat'
         : jokerUsesLeft <= 0
@@ -349,7 +349,7 @@ mixin JokerHost<T extends StatefulWidget> on State<T> {
         JokerLook.none => '${jokerTitle(kind)}: yok',
       },
       badge: look == JokerLook.ad || look == JokerLook.noAd ? null : '$count',
-      badgeIcon: look == JokerLook.ad ? Icons.smart_display_rounded : null,
+      badgeIcon: look == JokerLook.ad ? Glyph.ad : null,
       enabled: jokerEnabled(kind),
       active: active,
       beckon: beckon,
@@ -364,10 +364,9 @@ mixin JokerHost<T extends StatefulWidget> on State<T> {
 
   /// The open drawer: how many jokers may still be used in this game, and
   /// under that the three jokers side by side.
-  Widget jokerDrawer({double size = 56, JokerKind? beckon}) => Material(
+  Widget jokerDrawer({double size = 56, JokerKind? beckon}) => DecoratedBox(
     key: const ValueKey('joker-drawer'),
-    color: WordrisColors.background,
-    borderRadius: BorderRadius.circular(16),
+    decoration: cardDecoration(radius: 22, color: WordrisColors.ground),
     child: Padding(
       padding: const EdgeInsets.fromLTRB(6, 0, 6, 6),
       child: Column(
@@ -418,7 +417,7 @@ class JokerButton extends StatefulWidget {
     this.height = 56,
   });
 
-  final IconData icon;
+  final Glyph icon;
   final String label;
 
   /// What the button is, for the tooltip and for screen readers.
@@ -428,7 +427,7 @@ class JokerButton extends StatefulWidget {
 
   /// The number in the corner, or an icon there instead.
   final String? badge;
-  final IconData? badgeIcon;
+  final Glyph? badgeIcon;
 
   /// True while the joker is in use: the button is filled in.
   final bool active;
@@ -478,30 +477,32 @@ class _JokerButtonState extends State<JokerButton>
   Widget build(BuildContext context) {
     final live = widget.enabled;
     final active = widget.active;
-    final tint = WordrisColors.wild;
+    const tint = WordrisColors.joker;
     final colour = active
-        ? WordrisColors.tileText
+        ? WordrisColors.onDisc
         : live
         ? tint
-        : WordrisColors.textMuted;
-    final button = Material(
-      color: active ? tint : WordrisColors.panel,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: BorderSide(
-          color: live ? tint : WordrisColors.slotHighlight,
-          width: 1.5,
+        : WordrisColors.stone;
+    final button = Pressable(
+      onTap: live ? widget.onPressed : null,
+      fade: false,
+      builder: (context, pressed) => DecoratedBox(
+        decoration: cardDecoration(
+          radius: 18,
+          color: active
+              ? tint
+              : pressed
+              ? WordrisColors.jokerWash
+              : WordrisColors.card,
+          edge: live ? tint : WordrisColors.cardEdge,
+          edgeWidth: live ? 2 : 1.5,
         ),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: live ? widget.onPressed : null,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 3),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(widget.icon, size: 22, color: colour),
+              GameIcon(widget.icon, size: 22, color: colour),
               FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(
@@ -509,13 +510,13 @@ class _JokerButtonState extends State<JokerButton>
                   maxLines: 1,
                   style: TextStyle(
                     fontSize: 10,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w700,
                     height: 1.2,
                     color: active
-                        ? WordrisColors.tileText
+                        ? WordrisColors.onDisc
                         : live
-                        ? WordrisColors.textPrimary
-                        : WordrisColors.textMuted,
+                        ? WordrisColors.ink
+                        : WordrisColors.inkMuted,
                   ),
                 ),
               ),
@@ -555,7 +556,7 @@ class _JokerButtonState extends State<JokerButton>
                         child: DecoratedBox(
                           key: const ValueKey('joker-beckon'),
                           decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(14 + grow),
+                            borderRadius: BorderRadius.circular(18 + grow),
                             border: Border.all(
                               color: tint.withValues(alpha: 0.9 - 0.6 * t),
                               width: 3,
@@ -578,22 +579,22 @@ class _JokerButtonState extends State<JokerButton>
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: live ? tint : WordrisColors.textMuted,
+                        color: live ? tint : WordrisColors.stone,
                       ),
                       child: badgeIcon != null
-                          ? Icon(
+                          ? GameIcon(
                               badgeIcon,
                               size: 13,
-                              color: WordrisColors.tileText,
+                              color: WordrisColors.onDisc,
                             )
                           : Text(
                               badge!,
                               key: const ValueKey('joker-count'),
                               style: const TextStyle(
                                 fontSize: 12,
-                                fontWeight: FontWeight.w700,
+                                fontWeight: FontWeight.w900,
                                 height: 1,
-                                color: WordrisColors.tileText,
+                                color: WordrisColors.onDisc,
                               ),
                             ),
                     ),
@@ -619,15 +620,15 @@ class JokerStockRow extends StatelessWidget {
     children: [
       for (final kind in JokerKind.values) ...[
         if (kind != JokerKind.values.first) const SizedBox(width: 12),
-        Icon(jokerIcon(kind), size: 16, color: WordrisColors.wild),
+        GameIcon(jokerIcon(kind), size: 16, color: WordrisColors.joker),
         const SizedBox(width: 4),
         Text(
           '${jokerTitle(kind)} ${jokers.stock(kind)}',
           key: ValueKey('stock-${kind.name}'),
           style: const TextStyle(
             fontSize: 13,
-            fontWeight: FontWeight.w600,
-            color: WordrisColors.textPrimary,
+            fontWeight: FontWeight.w700,
+            color: WordrisColors.ink,
           ),
         ),
       ],
@@ -649,7 +650,7 @@ class JokerCounters extends StatelessWidget {
     key: const ValueKey('joker-counters'),
     maxLines: 1,
     overflow: TextOverflow.ellipsis,
-    style: const TextStyle(fontSize: 12, color: WordrisColors.textMuted),
+    style: const TextStyle(fontSize: 12, color: WordrisColors.inkMuted),
   );
 }
 
@@ -723,20 +724,18 @@ class _ShelfSlot extends StatelessWidget {
     final body = Container(
       height: 48,
       padding: const EdgeInsets.symmetric(horizontal: 6),
-      decoration: BoxDecoration(
-        color: WordrisColors.panel,
-        borderRadius: BorderRadius.circular(12),
-        border: offersAd
-            ? Border.all(color: WordrisColors.wildEdge, width: 1.5)
-            : null,
+      decoration: cardDecoration(
+        radius: 18,
+        color: offersAd ? WordrisColors.jokerWash : WordrisColors.ground,
+        edge: offersAd ? WordrisColors.joker : WordrisColors.cardEdge,
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(
-            offersAd ? Icons.smart_display_rounded : jokerIcon(kind),
+          GameIcon(
+            offersAd ? Glyph.ad : jokerIcon(kind),
             size: 18,
-            color: WordrisColors.wild,
+            color: WordrisColors.joker,
           ),
           const SizedBox(width: 5),
           Flexible(
@@ -751,7 +750,7 @@ class _ShelfSlot extends StatelessWidget {
                   style: const TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
-                    color: WordrisColors.textPrimary,
+                    color: WordrisColors.ink,
                   ),
                 ),
                 Text(
@@ -760,7 +759,7 @@ class _ShelfSlot extends StatelessWidget {
                   maxLines: 1,
                   style: const TextStyle(
                     fontSize: 11,
-                    color: WordrisColors.textMuted,
+                    color: WordrisColors.inkMuted,
                   ),
                 ),
               ],

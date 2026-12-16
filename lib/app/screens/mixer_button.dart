@@ -222,25 +222,23 @@ class _MixerButtonState extends State<MixerButton>
   Widget build(BuildContext context) {
     final look = widget.look;
     final live = widget.enabled;
-    final colour = live ? WordrisColors.accent : WordrisColors.textMuted;
-    final button = Material(
-      color: WordrisColors.panel,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: BorderSide(
-          color: live ? WordrisColors.accent : WordrisColors.slotHighlight,
-          width: 1.5,
+    final colour = live ? WordrisColors.coral : WordrisColors.stone;
+    final button = Pressable(
+      onTap: live ? widget.onPressed : null,
+      fade: false,
+      builder: (context, pressed) => DecoratedBox(
+        decoration: cardDecoration(
+          radius: 18,
+          color: pressed ? WordrisColors.well : WordrisColors.card,
+          edge: live ? WordrisColors.coral : WordrisColors.cardEdge,
+          edgeWidth: live ? 2 : 1.5,
         ),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: live ? widget.onPressed : null,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 3),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.shuffle_rounded, size: 24, color: colour),
+              GameIcon(Glyph.shuffle, size: 24, color: colour),
               FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(
@@ -249,11 +247,9 @@ class _MixerButtonState extends State<MixerButton>
                   maxLines: 1,
                   style: TextStyle(
                     fontSize: 10,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w700,
                     height: 1.2,
-                    color: live
-                        ? WordrisColors.textPrimary
-                        : WordrisColors.textMuted,
+                    color: live ? WordrisColors.ink : WordrisColors.inkMuted,
                   ),
                 ),
               ),
@@ -268,16 +264,16 @@ class _MixerButtonState extends State<MixerButton>
         key: ValueKey('mixer-free'),
         style: TextStyle(
           fontSize: 12,
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.w900,
           height: 1,
-          color: WordrisColors.tileText,
+          color: WordrisColors.onDisc,
         ),
       ),
-      MixerLook.ad => const Icon(
-        Icons.smart_display_rounded,
+      MixerLook.ad => const GameIcon(
+        Glyph.ad,
         key: ValueKey('mixer-ad'),
         size: 13,
-        color: WordrisColors.tileText,
+        color: WordrisColors.onDisc,
       ),
       _ => null,
     };
@@ -310,9 +306,9 @@ class _MixerButtonState extends State<MixerButton>
                         child: DecoratedBox(
                           key: const ValueKey('mixer-beckon'),
                           decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(14 + grow),
+                            borderRadius: BorderRadius.circular(18 + grow),
                             border: Border.all(
-                              color: WordrisColors.accent.withValues(
+                              color: WordrisColors.coral.withValues(
                                 alpha: 0.9 - 0.6 * t,
                               ),
                               width: 3,
@@ -335,9 +331,7 @@ class _MixerButtonState extends State<MixerButton>
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: live
-                            ? WordrisColors.accent
-                            : WordrisColors.textMuted,
+                        color: live ? WordrisColors.coral : WordrisColors.stone,
                       ),
                       child: badge,
                     ),

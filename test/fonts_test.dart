@@ -19,10 +19,10 @@ void main() {
       if (entry is File && entry.path.endsWith('.ttf')) entry,
   ]..sort((a, b) => a.path.compareTo(b.path));
 
-  test('the fonts of both looks are there', () {
+  test('the three weights of the game\'s font are there', () {
     final names = [for (final font in fonts) font.uri.pathSegments.last];
-    expect(names.where((name) => name.startsWith('Poppins-')), hasLength(3));
-    expect(names.where((name) => name.startsWith('Nunito-')), hasLength(3));
+    expect(names, hasLength(3));
+    expect(names, everyElement(startsWith('Nunito-')));
   });
 
   for (final font in fonts) {
