@@ -492,6 +492,13 @@ class TurnBasedView extends PrototypeGame {
   /// Drops the selected tray letter into [column], if there is room.
   void dropSelected(int column) => _drop(selectedSlot, column, released: false);
 
+  /// Makes tray letter [slot] the selected one, as a tap on it does.
+  void selectSlot(int slot) => _select(slot);
+
+  /// Shows where a letter dropped into [column] would land; null shows
+  /// nothing.
+  void showLanding(int? column) => _showLanding(column);
+
   void _drop(int slot, int column, {required bool released}) {
     if (!game.canDrop(column)) return;
     final placed = game.tray[slot];

@@ -10,7 +10,10 @@ enum GameMode {
   bonus(code: 'bonus', oldCode: 'dokun'),
 
   /// The map.
-  map(code: 'harita', oldCode: 'harita');
+  map(code: 'harita', oldCode: 'harita'),
+
+  /// A duel: two sides share a board and a tray.
+  duel(code: 'kapisma', oldCode: 'kapisma');
 
   const GameMode({required this.code, required this.oldCode});
 

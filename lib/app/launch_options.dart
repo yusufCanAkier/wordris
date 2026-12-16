@@ -6,12 +6,14 @@ import 'game_mode.dart';
 /// directly or try a later level. What a link opens or fills in is kept in
 /// the save like anything else:
 ///
-/// `?mod=ana|sonsuz|bonus|harita` what to open,
+/// `?mod=ana|sonsuz|bonus|harita|kapisma` what to open,
 /// `&dil=tr|en` the word language,
 /// `&bolum=12` opens that level (and everything before it),
 /// `&ilerleme=23` counts the first 23 levels as done, with sample stars,
 /// `&bonus=2` which bonus round `mod=bonus` opens,
-/// `&tohum=123` the letter sequence of the endless mode,
+/// `&rakip=3` the rival `mod=kapisma` plays against at once (and opens
+/// the rivals before it); `&rakip=iki` starts a duel for two players,
+/// `&tohum=123` the letter sequence of the endless mode or of the duel,
 /// `&reklam=yok` makes the trial ads fail to load,
 /// `&gecis=dene` shows a trial card where an ad comes between two games;
 /// `&gecis=hemen` does so without the waits before and between such ads,
@@ -24,6 +26,8 @@ class LaunchOptions {
     this.level,
     this.completed,
     this.bonus,
+    this.rival,
+    this.twoPlayers = false,
     this.adsFail = false,
     this.trialInterstitials = false,
     this.interstitialsAtOnce = false,
@@ -46,6 +50,8 @@ class LaunchOptions {
       level: positive('bolum') ?? (parameters['ogretici'] == '1' ? 1 : null),
       completed: positive('ilerleme'),
       bonus: positive('bonus'),
+      rival: positive('rakip'),
+      twoPlayers: parameters['rakip'] == 'iki',
       adsFail: parameters['reklam'] == 'yok',
       trialInterstitials:
           parameters['gecis'] == 'dene' || parameters['gecis'] == 'hemen',
@@ -64,6 +70,12 @@ class LaunchOptions {
   /// Levels to count as completed.
   final int? completed;
   final int? bonus;
+
+  /// The rival to play a duel against at once.
+  final int? rival;
+
+  /// Whether a duel for two players starts at once.
+  final bool twoPlayers;
   final bool adsFail;
 
   /// Whether trial cards stand in for the ads between two games.

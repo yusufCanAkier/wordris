@@ -173,10 +173,28 @@ class AppServices {
     }
   }
 
+  /// Books a duel that has ended: today as a day played and, with [side],
+  /// the words and the chains of that side, which the player of the
+  /// device made. A duel two people shared books no words. Once a game.
+  void bookDuel(DuelGame game, Language language, {DuelSide? side}) {
+    if (_gamesEnded[game] == true) return;
+    _gamesEnded[game] = true;
+    if (side != null) {
+      stats
+        ..wordsMade(
+          game.wordsOf(side),
+          language.code,
+          isHidden: game.dictionary.isHidden,
+        )
+        ..chainMade(game.bestChainOf(side));
+    }
+    stats.dayPlayed(today);
+  }
+
   // ---- Events and ads ------------------------------------------------------
 
   /// Logs [event] with the parameters every event carries: the mode (`map`,
-  /// `bonus` or `endless`) and the word language.
+  /// `bonus`, `endless` or `duel`) and the word language.
   void logEvent(
     String event, {
     required String mode,
@@ -241,6 +259,7 @@ abstract final class EventMode {
   static const map = 'map';
   static const bonus = 'bonus';
   static const endless = 'endless';
+  static const duel = 'duel';
 }
 
 /// How much of [board] is filled, in percent, for the events.

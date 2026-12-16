@@ -19,6 +19,7 @@ import 'package:wordris/app/launch_options.dart';
 import 'package:wordris/app/platform/safe_area.dart';
 import 'package:wordris/app/score_display.dart';
 import 'package:wordris/app/screens/bonus_screen.dart';
+import 'package:wordris/app/screens/duel_screen.dart';
 import 'package:wordris/app/screens/endless_screen.dart';
 import 'package:wordris/app/screens/joker_bar.dart';
 import 'package:wordris/app/screens/level_screen.dart';
@@ -390,6 +391,64 @@ EndlessScreenState _endlessScreen(WidgetTester tester) {
   return state;
 }
 
+/// A duel made for a test: KU and ÇA on the floor, Ş and Y in the tray
+/// to complete KUŞ and ÇAY with, and only B after them.
+DuelGame _duel({
+  List<String> rows = const ['KU.ÇA.'],
+  int turns = 1,
+  Dictionary? dictionary,
+  DuelSide starts = DuelSide.first,
+}) => DuelGame(
+  language: Language.turkish,
+  dictionary: dictionary ?? Dictionary(_words),
+  seed: 5,
+  rules: const GameRules(assistChance: 0, crowdedBoardAssist: 0),
+  turnsPerSide: turns,
+  startingRows: rows,
+  openingLetters: const ['Ş', 'Y', 'B', 'B', 'B', 'B', 'B', 'B', 'B', 'B'],
+  starts: starts,
+);
+
+/// A duel with one word in it: KUŞ, for whoever drops the Ş.
+DuelGame _oneWordDuel() => _duel(rows: const ['KU....']);
+
+/// A rival that takes every word it can.
+const _sharp = RivalSkill(notice: 1, care: 0);
+
+/// Opens a duel against [rival] (null: two players) on [game].
+Future<DuelScreenState> _openDuel(
+  WidgetTester tester, {
+  int? rival = 1,
+  DuelGame? game,
+  AppServices? services,
+  RivalSkill? skill = _sharp,
+  bool intro = false,
+  Size size = _phone,
+}) async {
+  final all = services ?? _services();
+  if (!intro) all.markSeen('duel_intro');
+  final duel = game ?? _duel();
+  await _pumpScreen(
+    tester,
+    DuelScreen(
+      services: all,
+      language: Language.turkish,
+      dictionary: duel.dictionary,
+      rival: rival,
+      game: duel,
+      skill: skill,
+    ),
+    size: size,
+  );
+  return _duelScreen(tester);
+}
+
+DuelScreenState _duelScreen(WidgetTester tester) {
+  final state = tester.state<DuelScreenState>(find.byType(DuelScreen));
+  expect(state.view.isLoaded, isTrue);
+  return state;
+}
+
 Offset _onScreen(WidgetTester tester, PrototypeGame game, Vector2 inBoard) {
   final inCanvas = game.board.position + inBoard;
   return tester.getTopLeft(find.byKey(const ValueKey('board-area'))) +
@@ -516,17 +575,21 @@ void main() {
       );
     });
 
-    testWidgets('leads with the next level and offers the map and the '
-        'endless mode beside it', (tester) async {
+    testWidgets('leads with the duel, then the next level, and offers the '
+        'map and the endless mode beside each other', (tester) async {
       await _pumpApp(tester);
 
       expect(find.text('Lettiko'), findsOneWidget);
-      expect(find.text('Oyna'), findsOneWidget);
+      expect(find.text('Kapışma'), findsOneWidget);
+      expect(find.text('Bölümler'), findsOneWidget);
       expect(_textOf(tester, 'play-level'), 'Bölüm 1');
       expect(find.text('Harita'), findsOneWidget);
       expect(find.text('Sonsuz mod'), findsOneWidget);
-      // The main entry is the biggest button on the screen.
-      final play = tester.getSize(_key('play-main'));
+      // The duel comes first and is the biggest button on the screen.
+      final duel = tester.getRect(_key('play-duel'));
+      final play = tester.getRect(_key('play-main'));
+      expect(duel.bottom, lessThanOrEqualTo(play.top));
+      expect(duel.height, greaterThan(play.height));
       for (final side in ['open-map', 'play-endless']) {
         final size = tester.getSize(_key(side));
         expect(play.width, greaterThan(size.width * 1.8));
@@ -534,7 +597,7 @@ void main() {
       }
     });
 
-    testWidgets('Oyna opens the first level; the way back leads home', (
+    testWidgets('Bölümler opens the first level; the way back leads home', (
       tester,
     ) async {
       final dictionaries = _FixedDictionaries(Dictionary(_words));
@@ -549,7 +612,7 @@ void main() {
       await tester.tap(_key('leave-game'));
       await _pumpFor(tester, 600);
       expect(find.byType(LevelScreen), findsNothing);
-      expect(find.text('Oyna'), findsOneWidget);
+      expect(find.text('Bölümler'), findsOneWidget);
     });
 
     testWidgets('carries on where the player is', (tester) async {
@@ -699,6 +762,7 @@ void main() {
       expect(parse('mod=sonsuz').mode, GameMode.endless);
       expect(parse('mod=bonus').mode, GameMode.bonus);
       expect(parse('mod=harita').mode, GameMode.map);
+      expect(parse('mod=kapisma').mode, GameMode.duel);
       expect(parse('mod=sira').mode, GameMode.main);
       expect(parse('mod=gercek').mode, GameMode.endless);
       expect(parse('mod=dokun').mode, GameMode.bonus);
@@ -785,6 +849,45 @@ void main() {
       final screen = tester.widget<BonusScreen>(find.byType(BonusScreen));
       expect(screen.number, 2);
       expect(screen.language, Language.english);
+    });
+
+    test('name the rival of a duel, or ask for two players', () {
+      expect(parse('mod=kapisma').rival, isNull);
+      expect(parse('mod=kapisma').twoPlayers, isFalse);
+      expect(parse('mod=kapisma&rakip=3').rival, 3);
+      expect(parse('mod=kapisma&rakip=iki').twoPlayers, isTrue);
+      expect(parse('mod=kapisma&rakip=iki').rival, isNull);
+    });
+
+    testWidgets('a link can open the duel mode', (tester) async {
+      await _pumpApp(tester, launchOptions: parse('mod=kapisma'));
+      await _pumpFor(tester, 600);
+
+      expect(find.byType(DuelLobbyScreen), findsOneWidget);
+      expect(find.byType(DuelScreen), findsNothing);
+    });
+
+    testWidgets('a link can open a duel against a rival, and the rivals '
+        'before it', (tester) async {
+      final services = _services();
+      await _pumpApp(
+        tester,
+        services: services,
+        launchOptions: parse('mod=kapisma&rakip=3&tohum=42'),
+      );
+      await _pumpFor(tester, 600);
+
+      final state = _duelScreen(tester);
+      expect(state.rival, 3);
+      expect(state.game.seed, 42);
+      expect(services.progress.openRival, 3);
+    });
+
+    testWidgets('a link can open a duel for two players', (tester) async {
+      await _pumpApp(tester, launchOptions: parse('mod=kapisma&rakip=iki'));
+      await _pumpFor(tester, 600);
+
+      expect(_duelScreen(tester).rival, isNull);
     });
 
     testWidgets('the main mode link opens the next level', (tester) async {
@@ -4541,6 +4644,431 @@ void main() {
         final mixer = tester.getRect(_key('mixer-button'));
         expect(slots.first.dx - toggle.right, greaterThanOrEqualTo(22));
         expect(mixer.left - slots.last.dx, greaterThanOrEqualTo(22));
+      });
+    }
+  });
+
+  group('duel', () {
+    testWidgets('Kapışma opens the rivals: the first is open, the others '
+        'wait for the one before', (tester) async {
+      final dictionaries = _FixedDictionaries(Dictionary(_words));
+      await _pumpApp(tester, services: _services(dictionaries: dictionaries));
+      expect(
+        _textOf(tester, 'play-duel-detail'),
+        'Aynı tahtada rakibine karşı',
+      );
+
+      await tester.tap(_key('play-duel'));
+      await _pumpFor(tester, 600);
+
+      expect(find.byType(DuelLobbyScreen), findsOneWidget);
+      expect(duelRivals, hasLength(GameConfig.duelRivals.length));
+      for (var rival = 1; rival <= duelRivals.length; rival++) {
+        expect(_key('duel-rival-$rival'), findsOneWidget);
+      }
+      expect(_key('duel-two-players'), findsOneWidget);
+
+      await tester.tap(_key('duel-rival-2'));
+      await _pumpFor(tester, 400);
+      expect(find.byType(DuelScreen), findsNothing);
+      expect(find.text('Bu rakip, Defne yenilince açılır.'), findsOneWidget);
+
+      await tester.tap(_key('duel-rival-1'));
+      await _pumpFor(tester, 600);
+      expect(_duelScreen(tester).rival, 1);
+      expect(dictionaries.requested, [Language.turkish]);
+
+      await tester.tap(_key('leave-game'));
+      await _pumpFor(tester, 600);
+      expect(find.byType(DuelScreen), findsNothing);
+      expect(find.byType(DuelLobbyScreen), findsOneWidget);
+    });
+
+    testWidgets('walks a first-time player through, with the game on hold', (
+      tester,
+    ) async {
+      final services = _services();
+      final state = await _openDuel(
+        tester,
+        services: services,
+        intro: true,
+        game: _duel(starts: DuelSide.second),
+      );
+
+      expect(_key('duel-intro'), findsOneWidget);
+      // Neither the rival nor the player moves while the card is read.
+      await _pumpFor(tester, 2000);
+      expect(state.game.moves, 0);
+      await tester.tapAt(_cellOnScreen(tester, state.view, const Cell(5, 7)));
+      await tester.pump();
+      expect(state.game.moves, 0);
+
+      await tester.tap(_key('intro-continue'));
+      await tester.pump();
+      await tester.tap(_key('intro-continue'));
+      await tester.pump();
+      expect(_textOf(tester, 'intro-continue'), 'Başla');
+      await tester.tap(_key('intro-continue'));
+      await _pumpFor(tester, 2400);
+
+      expect(_key('duel-intro'), findsNothing);
+      expect(services.hasSeen('duel_intro'), isTrue);
+      expect(state.game.moves, 1);
+    });
+
+    testWidgets('the points of a word go to the side that dropped its last '
+        'letter', (tester) async {
+      final state = await _openDuel(tester, rival: null, game: _duel(turns: 2));
+      expect(_textOf(tester, 'duel-turn-text'), 'Tur 1/2 · Sıra Mavi\'de');
+      expect(_textOf(tester, 'duel-turns-first'), '2');
+
+      await _move(tester, state.view, 0, 2);
+
+      expect(state.game.wordsOf(DuelSide.first), ['KUŞ']);
+      final points = Scoring.wordScore('KUŞ', Language.turkish);
+      expect(_textOf(tester, 'duel-score-first'), '${shownPoints(points)}');
+      expect(_textOf(tester, 'duel-score-second'), '0');
+      expect(_textOf(tester, 'duel-turn-text'), 'Tur 1/2 · Sıra Turuncu\'da');
+      expect(_textOf(tester, 'duel-turns-first'), '1');
+
+      // The other side takes the letter the first one left in the tray.
+      await _move(tester, state.view, 1, 5);
+      expect(state.game.wordsOf(DuelSide.second), ['ÇAY']);
+      expect(
+        _textOf(tester, 'duel-score-second'),
+        '${shownPoints(Scoring.wordScore('ÇAY', Language.turkish))}',
+      );
+      expect(_textOf(tester, 'duel-turn-text'), 'Tur 2/2 · Sıra Mavi\'de');
+    });
+
+    testWidgets('the score of a word shows while it bursts, on its own side', (
+      tester,
+    ) async {
+      final state = await _openDuel(tester, rival: null, game: _duel(turns: 2));
+      final view = state.view;
+
+      view.dropSelected(2);
+      await tester.pump();
+      // The move is booked, but not shown yet.
+      expect(state.game.scoreOf(DuelSide.first), greaterThan(0));
+      expect(view.shownScore(DuelSide.first), 0);
+      expect(view.turnShown, DuelSide.first);
+
+      await _pumpFor(tester, 1200);
+      expect(
+        view.shownScore(DuelSide.first),
+        state.game.scoreOf(DuelSide.first),
+      );
+      expect(view.shownScore(DuelSide.second), 0);
+      expect(view.turnShown, DuelSide.second);
+    });
+
+    testWidgets('the rival answers by itself; the board waits for it', (
+      tester,
+    ) async {
+      final recorder = _Recorder();
+      final state = await _openDuel(
+        tester,
+        services: _services(recorder: recorder),
+        game: _duel(turns: 2),
+      );
+      final view = state.view;
+
+      // The player passes the word up.
+      await tester.tapAt(_slotOnScreen(tester, view, 2));
+      await tester.pump();
+      await tester.tapAt(_cellOnScreen(tester, view, const Cell(5, 7)));
+      await _pumpFor(tester, 400);
+      expect(state.game.moves, 1);
+      expect(view.rivalToMove, isTrue);
+      expect(_textOf(tester, 'duel-turn-text'), 'Tur 1/2 · Defne oynuyor');
+
+      // A tap during the rival's turn does nothing.
+      await tester.tapAt(_cellOnScreen(tester, view, const Cell(5, 7)));
+      await tester.pump();
+      expect(state.game.moves, 1);
+
+      await _pumpFor(tester, 2400);
+      expect(state.game.moves, 2);
+      expect(state.game.wordsOf(DuelSide.second), hasLength(1));
+      expect(state.game.scoreOf(DuelSide.second), greaterThan(0));
+      expect(view.rivalToMove, isFalse);
+      expect(_textOf(tester, 'duel-turn-text'), 'Tur 2/2 · Sıra sende');
+      expect(recorder.sound.kinds, contains(SoundKind.word));
+    });
+
+    testWidgets('a win is booked, opens the next rival and leads on to it', (
+      tester,
+    ) async {
+      final recorder = _Recorder();
+      final analytics = _RecordingAnalytics();
+      final services = _services(recorder: recorder, analytics: analytics);
+      final state = await _openDuel(
+        tester,
+        services: services,
+        game: _oneWordDuel(),
+      );
+
+      await _move(tester, state.view, 0, 2);
+      await _pumpFor(tester, 2400);
+
+      expect(_key('duel-over'), findsOneWidget);
+      expect(_textOf(tester, 'duel-result'), 'Kazandın!');
+      expect(
+        _textOf(tester, 'duel-final-first'),
+        '${shownPoints(state.game.scoreOf(DuelSide.first))}',
+      );
+      expect(_textOf(tester, 'duel-final-second'), '0');
+      expect(_key('rival-unlocked'), findsOneWidget);
+      expect(find.text('Yeni rakip açıldı: Kerem'), findsOneWidget);
+      expect(services.progress.openRival, 2);
+      expect(services.progress.duel(1).wins, 1);
+      expect(services.progress.duelWins, 1);
+      // Only the player's own words are kept.
+      expect(services.stats.totalWords, 1);
+      expect(services.stats.streakOn(services.today), 1);
+      expect(recorder.sound.kinds, contains(SoundKind.streak));
+      expect(analytics.events, containsAll(['duel_start', 'duel_end']));
+      expect(analytics.events, isNot(contains('duel_quit')));
+
+      await tester.tap(_key('duel-next'));
+      await _pumpFor(tester, 400);
+      expect(_key('duel-over'), findsNothing);
+      expect(state.rival, 2);
+      expect(state.game.isOver, isFalse);
+      expect(state.game.turnsPerSide, GameConfig.duelTurnsPerSide);
+      expect(state.game.toMove, DuelSide.first);
+    });
+
+    testWidgets('a loss offers a rematch, in which the rival moves first', (
+      tester,
+    ) async {
+      final recorder = _Recorder();
+      final services = _services(recorder: recorder);
+      final state = await _openDuel(tester, services: services);
+
+      await _move(tester, state.view, 2, 5);
+      await _pumpFor(tester, 2400);
+
+      expect(_textOf(tester, 'duel-result'), 'Defne kazandı');
+      expect(_key('rival-unlocked'), findsNothing);
+      expect(_key('duel-next'), findsNothing);
+      expect(services.progress.openRival, 1);
+      expect(services.progress.duel(1).losses, 1);
+      // The rival's word is not the player's.
+      expect(services.stats.totalWords, 0);
+      expect(recorder.sound.kinds, contains(SoundKind.gameOver));
+
+      expect(_textOf(tester, 'duel-again'), 'Rövanş');
+      await tester.tap(_key('duel-again'));
+      await _pumpFor(tester, 300);
+      expect(_key('duel-over'), findsNothing);
+      expect(state.rival, 1);
+      expect(state.game.starts, DuelSide.second);
+      expect(state.view.rivalToMove, isTrue);
+    });
+
+    testWidgets('two players share the tray; the card names the winner', (
+      tester,
+    ) async {
+      final services = _services();
+      final state = await _openDuel(tester, rival: null, services: services);
+
+      await _move(tester, state.view, 2, 5);
+      await _move(tester, state.view, 0, 2);
+
+      expect(_textOf(tester, 'duel-result'), 'Turuncu kazandı!');
+      expect(find.textContaining('Turuncu · 1 kelime'), findsOneWidget);
+      expect(services.progress.sharedDuels, 1);
+      expect(services.progress.duel(1).games, 0);
+      // The words of a shared game are nobody's record.
+      expect(services.stats.totalWords, 0);
+      expect(services.stats.streakOn(services.today), 1);
+
+      await tester.tap(_key('duel-lobby'));
+      await _pumpFor(tester, 400);
+    });
+
+    testWidgets('equal scores are a draw', (tester) async {
+      final services = _services();
+      final state = await _openDuel(
+        tester,
+        services: services,
+        game: _duel(dictionary: Dictionary(const [])),
+      );
+
+      await _move(tester, state.view, 0, 2);
+      await _pumpFor(tester, 2400);
+
+      expect(_textOf(tester, 'duel-result'), 'Berabere!');
+      expect(services.progress.duel(1).draws, 1);
+      expect(services.progress.openRival, 1);
+    });
+
+    testWidgets('a word the game must not show is not named on the card', (
+      tester,
+    ) async {
+      final state = await _openDuel(
+        tester,
+        game: _duel(
+          dictionary: Dictionary(const ['KUŞ'], hidden: const ['KUŞ']),
+        ),
+      );
+
+      await _move(tester, state.view, 0, 2);
+      await _pumpFor(tester, 2400);
+
+      expect(_textOf(tester, 'duel-result'), 'Kazandın!');
+      expect(find.textContaining('KUŞ'), findsNothing);
+      expect(find.textContaining('1 kelime'), findsOneWidget);
+    });
+
+    testWidgets('a duel that is left is told to the analytics and counts '
+        'for nothing', (tester) async {
+      final analytics = _RecordingAnalytics();
+      final services = _services(analytics: analytics);
+      final state = await _openDuel(
+        tester,
+        services: services,
+        game: _duel(turns: 3),
+      );
+      await _move(tester, state.view, 0, 2);
+
+      await tester.pumpWidget(const SizedBox());
+
+      expect(analytics.events, contains('duel_quit'));
+      expect(analytics.events, isNot(contains('duel_end')));
+      expect(services.progress.duel(1).games, 0);
+    });
+
+    testWidgets('the rules sheet tells who gets the points', (tester) async {
+      await _openDuel(tester);
+
+      await tester.tap(_key('show-rules'));
+      await tester.pumpAndSettle();
+
+      expect(_key('rules-sheet'), findsOneWidget);
+      expect(find.textContaining('tamamlayan harfi bırakan'), findsOneWidget);
+    });
+
+    testWidgets('the rivals show the wins and the home screen who is next', (
+      tester,
+    ) async {
+      final services = _services();
+      services.progress
+        ..recordDuel(1, DuelResult.win)
+        ..recordDuel(1, DuelResult.win)
+        ..recordDuel(2, DuelResult.loss);
+      await _pumpApp(tester, services: services);
+      expect(_textOf(tester, 'play-duel-detail'), 'Sıradaki rakip: Kerem');
+
+      await tester.tap(_key('play-duel'));
+      await _pumpFor(tester, 600);
+
+      expect(_textOf(tester, 'duel-wins-1'), '2');
+      expect(_key('duel-wins-2'), findsNothing);
+    });
+
+    testWidgets('an ad may come after a duel that was won, not after one '
+        'that was lost', (tester) async {
+      var now = DateTime(2026, 12, 9, 14);
+      final interstitials = _CountingInterstitials();
+      final services = _services(
+        progress: _progressAfter(11),
+        clock: () => now,
+        interstitials: interstitials,
+      );
+      now = now.add(const Duration(minutes: 30));
+      var state = await _openDuel(tester, services: services);
+      await _move(tester, state.view, 2, 5);
+      await _pumpFor(tester, 2400);
+      expect(_textOf(tester, 'duel-result'), 'Defne kazandı');
+
+      await tester.tap(_key('duel-again'));
+      await _pumpFor(tester, 300);
+      expect(interstitials.shown, 0);
+
+      await tester.pumpWidget(const SizedBox());
+      state = await _openDuel(tester, services: services, game: _oneWordDuel());
+      await _move(tester, state.view, 0, 2);
+      await _pumpFor(tester, 2400);
+      expect(_textOf(tester, 'duel-result'), 'Kazandın!');
+
+      await tester.tap(_key('duel-again'));
+      await _pumpFor(tester, 300);
+      expect(interstitials.shown, 1);
+      expect(
+        (services.analytics as _RecordingAnalytics).events,
+        contains('interstitial_ad'),
+      );
+    });
+
+    for (final size in _phoneViewports) {
+      final name = '${size.width.toInt()}x${size.height.toInt()}';
+
+      testWidgets('the rivals fit $name', (tester) async {
+        await _pumpApp(tester, size: size);
+        _expectTouchTargets(tester, ['play-duel'], size);
+        await tester.tap(_key('play-duel'));
+        await _pumpFor(tester, 600);
+
+        expect(tester.takeException(), isNull);
+        _expectTouchTargets(tester, ['leave-game', 'duel-rival-1'], size);
+        await tester.ensureVisible(_key('duel-two-players'));
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+        _expectTouchTargets(tester, ['duel-two-players'], size);
+      });
+
+      testWidgets('a duel fits $name', (tester) async {
+        final state = await _openDuel(
+          tester,
+          rival: 5,
+          intro: true,
+          size: size,
+        );
+
+        expect(tester.takeException(), isNull);
+        _expectBoardFits(tester, state.view, size);
+        _expectTouchTargets(tester, [
+          'leave-game',
+          'show-rules',
+          'intro-skip',
+          'intro-continue',
+        ], size);
+        for (final key in [
+          'duel-side-first',
+          'duel-side-second',
+          'duel-turn',
+        ]) {
+          final part = tester.getRect(_key(key));
+          expect(part.left, greaterThanOrEqualTo(0), reason: key);
+          expect(part.right, lessThanOrEqualTo(size.width), reason: key);
+        }
+        // The card leaves the tray in view.
+        final card = tester.getRect(
+          find
+              .ancestor(of: _key('note-text'), matching: find.byType(Container))
+              .first,
+        );
+        expect(card.bottom, lessThan(_slotOnScreen(tester, state.view, 0).dy));
+      });
+
+      testWidgets('the card of a finished duel fits $name', (tester) async {
+        final state = await _openDuel(tester, size: size, game: _oneWordDuel());
+        await _move(tester, state.view, 0, 2);
+        await _pumpFor(tester, 2400);
+
+        expect(tester.takeException(), isNull);
+        expect(_key('rival-unlocked'), findsOneWidget);
+        final card = tester.getRect(_key('duel-over'));
+        expect(card.top, greaterThanOrEqualTo(0));
+        expect(card.bottom, lessThanOrEqualTo(size.height));
+        _expectTouchTargets(tester, [
+          'duel-next',
+          'duel-again',
+          'duel-lobby',
+        ], size);
       });
     }
   });

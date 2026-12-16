@@ -12,14 +12,15 @@ import '../services/app_services.dart';
 import '../services/links.dart';
 import '../theme.dart';
 import 'bonus_screen.dart';
+import 'duel_screen.dart';
 import 'endless_screen.dart';
 import 'joker_bar.dart';
 import 'level_screen.dart';
 import 'map_screen.dart';
 import 'stats_screen.dart';
 
-/// Start screen: one big way into the next level, the map and the endless
-/// mode beneath it, and the few settings.
+/// Start screen: the duel first, the next level under it, the map and the
+/// endless mode beneath them, and the few settings.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({
     super.key,
@@ -35,7 +36,7 @@ class HomeScreen extends StatefulWidget {
 }
 
 /// What is being opened; the matching button shows a spinner meanwhile.
-enum _Opening { level, map, endless, other }
+enum _Opening { duel, level, map, endless, other }
 
 class _HomeScreenState extends State<HomeScreen> {
   late Language _language =
@@ -103,6 +104,12 @@ class _HomeScreenState extends State<HomeScreen> {
           );
         case GameMode.map:
           _openMap();
+        case GameMode.duel:
+          _openDuel(
+            rival: options.rival,
+            twoPlayers: options.twoPlayers,
+            seed: options.seed,
+          );
       }
     });
   }
@@ -200,6 +207,19 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _openMap() =>
       _open(_Opening.map, () => openMap(context, _services, _language));
 
+  Future<void> _openDuel({int? rival, bool twoPlayers = false, int? seed}) =>
+      _open(
+        _Opening.duel,
+        () => openDuelLobby(
+          context,
+          _services,
+          _language,
+          rival: rival,
+          twoPlayers: twoPlayers,
+          seed: seed,
+        ),
+      );
+
   /// The policy opens in the browser; where that fails the address is
   /// shown, so it can still be read and typed.
   Future<void> _openPrivacyPolicy() async {
@@ -275,8 +295,26 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                     const SizedBox(height: 22),
                     _PlayButton(
-                      loading: _opening == _Opening.level,
+                      id: 'play-duel',
+                      icon: Icons.bolt_rounded,
+                      title: 'Kapışma',
+                      detail: _progress.duelWins == 0
+                          ? 'Aynı tahtada rakibine karşı'
+                          : 'Sıradaki rakip: '
+                                '${rivalNumbered(_progress.openRival).name}',
+                      detailKey: 'play-duel-detail',
+                      loading: _opening == _Opening.duel,
+                      onTap: _openDuel,
+                    ),
+                    const SizedBox(height: 12),
+                    _PlayButton(
+                      id: 'play-main',
+                      icon: Icons.play_arrow_rounded,
+                      title: 'Bölümler',
                       detail: next == 1 ? 'Bölüm 1' : 'Devam: Bölüm $next',
+                      detailKey: 'play-level',
+                      leading: false,
+                      loading: _opening == _Opening.level,
                       onTap: () => _openLevel(next),
                     ),
                     const SizedBox(height: 12),
@@ -553,74 +591,96 @@ class _SectionLabel extends StatelessWidget {
   }
 }
 
-/// The way into the next level; the largest thing on the screen.
+/// One of the two big ways in. The [leading] one is the largest thing on
+/// the screen and wears the accent colour; the other stands under it.
 class _PlayButton extends StatelessWidget {
   const _PlayButton({
-    required this.loading,
+    required this.id,
+    required this.icon,
+    required this.title,
     required this.detail,
+    required this.detailKey,
+    required this.loading,
     required this.onTap,
+    this.leading = true,
   });
 
-  final bool loading;
+  final String id;
+  final IconData icon;
+  final String title;
 
-  /// Which level it opens.
+  /// What it opens: which level, which rival.
   final String detail;
+  final String detailKey;
+  final bool loading;
+  final bool leading;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final ink = leading ? WordrisColors.tileText : WordrisColors.textPrimary;
     return Material(
-      color: WordrisColors.accent,
-      borderRadius: BorderRadius.circular(22),
+      color: leading ? WordrisColors.accent : WordrisColors.panel,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(22),
+        side: leading
+            ? BorderSide.none
+            : const BorderSide(color: WordrisColors.accent, width: 1.5),
+      ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        key: const ValueKey('play-main'),
+        key: ValueKey(id),
         onTap: onTap,
         child: SizedBox(
-          height: 84,
+          height: leading ? 84 : 66,
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               if (loading)
-                const SizedBox(
+                SizedBox(
                   width: 28,
                   height: 28,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 3,
-                    color: WordrisColors.tileText,
-                  ),
+                  child: CircularProgressIndicator(strokeWidth: 3, color: ink),
                 )
               else
-                const Icon(
-                  Icons.play_arrow_rounded,
-                  size: 44,
-                  color: WordrisColors.tileText,
+                Icon(
+                  icon,
+                  size: leading ? 44 : 34,
+                  color: leading ? ink : WordrisColors.accent,
                 ),
               const SizedBox(width: 6),
-              Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Oyna',
-                    style: TextStyle(
-                      fontSize: 30,
-                      fontWeight: FontWeight.w700,
-                      height: 1.1,
-                      color: WordrisColors.tileText,
+              Flexible(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      style: TextStyle(
+                        fontSize: leading ? 30 : 22,
+                        fontWeight: FontWeight.w700,
+                        height: 1.1,
+                        color: ink,
+                      ),
                     ),
-                  ),
-                  Text(
-                    detail,
-                    key: const ValueKey('play-level'),
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      height: 1.2,
-                      color: WordrisColors.tileText,
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        detail,
+                        key: ValueKey(detailKey),
+                        maxLines: 1,
+                        style: TextStyle(
+                          fontSize: leading ? 14 : 13,
+                          fontWeight: FontWeight.w600,
+                          height: 1.2,
+                          color: leading ? ink : WordrisColors.textMuted,
+                        ),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
               const SizedBox(width: 14),
             ],
