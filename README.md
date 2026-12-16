@@ -92,8 +92,10 @@ Durdurmak için üç yol var:
   etiketi ekle.
 - **Tamamen:** `.github/workflows/auto-merge.yml` dosyasını sil.
 
-`.github/workflows/` altını değiştiren PR'lar kendiliğinden birleşmez; onları
-elle birleştir.
+`.github/workflows/` altını değiştiren PR'lar da kendiliğinden birleşir.
+Birleşmeden önce senin bir şey yapman gereken PR taslak olarak ya da
+`no-automerge` etiketiyle açılır; hazır olunca taslaktan çıkar ya da etiketi
+kaldır.
 
 ## Geliştirme
 
