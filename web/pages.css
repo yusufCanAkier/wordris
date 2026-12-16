@@ -1,18 +1,18 @@
 /* The privacy and support pages. Unlike the game page they are documents:
    they scroll and their text can be selected. */
 :root {
-  color-scheme: dark;
+  color-scheme: light;
 }
 * {
   box-sizing: border-box;
 }
 html {
-  background: #171A33;
+  background: #F6F1E6;
   -webkit-text-size-adjust: 100%;
 }
 body {
   margin: 0;
-  color: #F4F4FA;
+  color: #22264A;
   font: 17px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 main {
@@ -27,12 +27,12 @@ nav {
   align-items: baseline;
   gap: 8px;
   padding-bottom: 16px;
-  border-bottom: 1px solid #2B305C;
+  border-bottom: 1.5px solid #E4DAC7;
 }
 .brand {
   font-size: 26px;
-  font-weight: 700;
-  color: #FFB703;
+  font-weight: 800;
+  color: #2E3A8C;
   text-decoration: none;
 }
 h1 {
@@ -59,17 +59,18 @@ li {
   margin-bottom: 6px;
 }
 a {
-  color: #FFB703;
+  color: #2E3A8C;
 }
 .meta, footer {
-  color: #A9AED6;
+  color: #666A88;
   font-size: 14px;
 }
 .summary, .card {
   margin: 20px 0;
   padding: 4px 18px 8px;
-  background: #22264A;
-  border-radius: 14px;
+  background: #FFFFFF;
+  border: 1.5px solid #E4DAC7;
+  border-radius: 20px;
 }
 .summary h2, .card h2 {
   margin-top: 14px;
@@ -77,5 +78,5 @@ a {
 footer {
   margin-top: 40px;
   padding-top: 16px;
-  border-top: 1px solid #2B305C;
+  border-top: 1.5px solid #E4DAC7;
 }

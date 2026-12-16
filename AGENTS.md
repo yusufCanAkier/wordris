@@ -34,7 +34,7 @@ bitmelidir.
 | `assets/dict/` | Üretilmiş kelime listeleri. Elle düzenlenmez. |
 | `assets/levels/` | Bölüm verisi: `001.json` … `300.json`, `index.json`, `scripts.<dil>.json`. |
 | `tool/dict/` | Kelime listelerini üreten betik ve sabitlenmiş kaynaklar. |
-| `tool/icons/` | Uygulama simgesini, açılış görselini ve web simgelerini çizen betik (`python3 tool/icons/make_icons.py`; Python 3 ve Pillow). Bu görseller elle düzenlenmez. |
+| `tool/icons/` | Uygulama simgesini, açılış görselini ve web simgelerini çizen betik (`python3 tool/icons/make_icons.py`; Python 3 ve Pillow). İşaret iki puldur (lacivert ve mercan), harf içermez; renkleri `lib/app/theme.dart` ile aynı kalır. Bu görseller elle düzenlenmez. |
 | `tool/sim/` | Bölümleri botla oynatan ölçüm ve ayar araçları; `mixer_stats.dart` Mixer'i, `duel_stats.dart` Kapışma'nın rakip merdivenini ölçer. |
 | `tool/levels/` | 61–300 arası bölümleri üreten araç; bölüm dosyalarını okuyup yazan kod; 4. bölümün Mixer senaryosunu çizen `mixer_script.dart` ve 17. bölümün joker harf senaryosunu çizen `wild_script.dart`. |
 | `web/privacy/`, `web/support/` | Gizlilik politikası ve destek sayfaları (Türkçe; `en/` altında İngilizce). Web derlemesiyle birlikte yayınlanır; App Store kaydı ve reklam onay mesajı bu adresleri gösterir. Ortak biçim `web/pages.css`. |

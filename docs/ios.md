@@ -34,8 +34,8 @@ Bundle kimliği, ilk derleme App Store Connect'e yüklendikten sonra
 | Cihaz | Yalnızca iPhone. iPad sonradan eklenebilir; yayından sonra **çıkarılamaz**, bu yüzden şimdilik kapalı | `TARGETED_DEVICE_FAMILY = 1` (Xcode projesi) |
 | Yön | Yalnızca dik | `Info.plist` |
 | En düşük iOS | 15.0 (Flutter 3.50'nin önerdiği) | Xcode projesi |
-| Simge | Lacivert zemin üstünde oyunun "L" taşı (Lettiko), 1024 px, saydamlık yok | `ios/Runner/Assets.xcassets/AppIcon.appiconset/` |
-| Açılış ekranı | Oyunun zemin rengi ve ortada aynı taş | `LaunchScreen.storyboard`, `LaunchImage.imageset/` |
+| Simge | Açık zemin üstünde oyunun iki pulu (lacivert ve mercan), harf yok; 1024 px, saydamlık yok | `ios/Runner/Assets.xcassets/AppIcon.appiconset/` |
+| Açılış ekranı | Oyunun açık zemin rengi ve ortada aynı iki pul | `LaunchScreen.storyboard`, `LaunchImage.imageset/` |
 | Şifreleme beyanı | `ITSAppUsesNonExemptEncryption = false`: uygulama kendi şifrelemesini kullanmaz; her yüklemede sorulan ihracat sorusu böylece sorulmaz | `Info.plist` |
 | Gizlilik bildirimi | Uygulamanın kendi kodu için: toplanan veri yok; `UserDefaults` kullanımı (kayıt ve ayarlar, gerekçe `CA92.1`). Reklam paketlerinin topladıkları kendi bildirimlerindedir; bkz. "Reklamlar" | `ios/Runner/PrivacyInfo.xcprivacy` |
 | Reklam kimlikleri | Depoda yalnızca Google'ın deneme kimlikleri; gerçekleri derlemede Codemagic değişkenlerinden gelir | `ios/AdIdentity.xcconfig` |
@@ -47,9 +47,14 @@ Bundle kimliği, ilk derleme App Store Connect'e yüklendikten sonra
 | Gizlilik politikası | Ana ekranın altındaki "Gizlilik politikası" bağlantısı sayfayı telefonun tarayıcısında açar (App Review 5.1.1(i)). Aynı adres App Store Connect'teki "Privacy Policy URL" alanına yazılır | `lib/app/services/links.dart` |
 
 Simge, açılış görseli ve web simgeleri (`web/favicon.png`, `web/icons/`) aynı
-taştan üretilir: `python3 tool/icons/make_icons.py` (Python 3 ve Pillow
-ister). Harf, renk ya da taş değişecekse betiği değiştir, görselleri yeniden
-üret ve birlikte işle; görselleri elle düzenleme.
+işaretten üretilir: `python3 tool/icons/make_icons.py` (Python 3 ve Pillow
+ister). İşaret oyunun iki puludur: lacivert pul ve yanına konan mercan pul,
+açık zemin üstünde; harf ve yazı tipi yoktur. Renkler `lib/app/theme.dart`
+ile aynıdır; açılış ekranının (`LaunchScreen.storyboard`), web sayfasının
+(`web/index.html`, `web/manifest.json`) ve gizlilik / destek sayfalarının
+(`web/pages.css`) zemini de aynı renktir. Renk ya da işaret değişecekse betiği
+değiştir, görselleri yeniden üret ve birlikte işle; görselleri elle düzenleme.
+`test/ios_project_test.dart` renklerin birbirini tuttuğunu denetler.
 
 Ölçüm paketi eklenince gizlilik bildirimi ve App Store'daki gizlilik
 yanıtları birlikte güncellenmelidir.
