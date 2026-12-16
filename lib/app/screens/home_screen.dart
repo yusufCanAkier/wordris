@@ -19,8 +19,9 @@ import 'level_screen.dart';
 import 'map_screen.dart';
 import 'stats_screen.dart';
 
-/// Start screen: the duel first, the next level under it, the map and the
-/// endless mode beneath them, and the few settings.
+/// Start screen: the duel first, the next level under it, the map (and the
+/// endless mode, in a build that has it) beneath them, and the few
+/// settings.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({
     super.key,
@@ -96,7 +97,9 @@ class _HomeScreenState extends State<HomeScreen> {
         case GameMode.main:
           _openLevel(_progress.nextLevel);
         case GameMode.endless:
-          _openEndless(seed: options.seed, fromLink: true);
+          if (_services.endlessEnabled) {
+            _openEndless(seed: options.seed, fromLink: true);
+          }
         case GameMode.bonus:
           _open(
             _Opening.other,
@@ -288,7 +291,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     const _Wordmark(),
                     const SizedBox(height: 6),
                     const Text(
-                      'Harfleri düşür, kelimeleri patlat',
+                      'Kelimeyi rakibinden önce kur',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 15,
@@ -337,23 +340,25 @@ class _HomeScreenState extends State<HomeScreen> {
                               onTap: _openMap,
                             ),
                           ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: _SideEntry(
-                              key: const ValueKey('play-endless'),
-                              icon: endlessOpen
-                                  ? Icons.all_inclusive_rounded
-                                  : Icons.lock_rounded,
-                              title: 'Sonsuz mod',
-                              summary: endlessOpen
-                                  ? 'Harfler düşer, hız artar'
-                                  : '${GameConfig.endlessUnlockLevel}. bölümü '
-                                        'bitirince açılır',
-                              dimmed: !endlessOpen,
-                              loading: _opening == _Opening.endless,
-                              onTap: _openEndless,
+                          if (_services.endlessEnabled) ...[
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: _SideEntry(
+                                key: const ValueKey('play-endless'),
+                                icon: endlessOpen
+                                    ? Icons.all_inclusive_rounded
+                                    : Icons.lock_rounded,
+                                title: 'Sonsuz mod',
+                                summary: endlessOpen
+                                    ? 'Harfler kendiliğinden gelir, hız artar'
+                                    : '${GameConfig.endlessUnlockLevel}. '
+                                          'bölümü bitirince açılır',
+                                dimmed: !endlessOpen,
+                                loading: _opening == _Opening.endless,
+                                onTap: _openEndless,
+                              ),
                             ),
-                          ),
+                          ],
                         ],
                       ),
                     ),

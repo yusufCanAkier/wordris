@@ -27,6 +27,10 @@ class StatsScreen extends StatelessWidget {
       for (var length = 3; length <= PlayerStats.longestCountedLength; length++)
         (length, stats.wordsOfLength(length)),
     ];
+    var beatenRivals = 0;
+    for (var rival = 1; rival <= GameConfig.duelRivals.length; rival++) {
+      if (progress.duel(rival).wins > 0) beatenRivals++;
+    }
     final most = lengths.fold(
       1,
       (top, entry) => entry.$2 > top ? entry.$2 : top,
@@ -103,24 +107,6 @@ class StatsScreen extends StatelessWidget {
                       ),
                       _Row(
                         children: [
-                          for (final language in Language.all)
-                            _Stat(
-                              id: 'endless-best-${language.code}',
-                              icon: Icons.all_inclusive_rounded,
-                              label: 'Sonsuz · ${language.name}',
-                              value:
-                                  '${shownPoints(progress.endlessBest(language.code)?.score ?? 0)}',
-                              detail: switch (progress.endlessBest(
-                                language.code,
-                              )) {
-                                final best? => 'Kademe ${best.stage}',
-                                null => 'Henüz oynanmadı',
-                              },
-                            ),
-                        ],
-                      ),
-                      _Row(
-                        children: [
                           _Stat(
                             id: 'best-chain',
                             icon: Icons.bolt_rounded,
@@ -128,13 +114,46 @@ class StatsScreen extends StatelessWidget {
                             value: '${stats.bestChain}',
                           ),
                           _Stat(
-                            id: 'endless-games',
-                            icon: Icons.replay_rounded,
-                            label: 'Sonsuz oyun',
-                            value: '${stats.endlessGames}',
+                            id: 'duel-wins',
+                            icon: Icons.emoji_events_rounded,
+                            label: 'Kapışma',
+                            value: '${progress.duelWins} galibiyet',
+                            detail:
+                                'Yenilen: $beatenRivals / '
+                                '${GameConfig.duelRivals.length}',
                           ),
                         ],
                       ),
+                      if (services.endlessEnabled) ...[
+                        _Row(
+                          children: [
+                            for (final language in Language.all)
+                              _Stat(
+                                id: 'endless-best-${language.code}',
+                                icon: Icons.all_inclusive_rounded,
+                                label: 'Sonsuz · ${language.name}',
+                                value:
+                                    '${shownPoints(progress.endlessBest(language.code)?.score ?? 0)}',
+                                detail: switch (progress.endlessBest(
+                                  language.code,
+                                )) {
+                                  final best? => 'Kademe ${best.stage}',
+                                  null => 'Henüz oynanmadı',
+                                },
+                              ),
+                          ],
+                        ),
+                        _Row(
+                          children: [
+                            _Stat(
+                              id: 'endless-games',
+                              icon: Icons.replay_rounded,
+                              label: 'Sonsuz oyun',
+                              value: '${stats.endlessGames}',
+                            ),
+                          ],
+                        ),
+                      ],
                       const SizedBox(height: 14),
                       const Text(
                         'KELİME UZUNLUKLARI',

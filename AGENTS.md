@@ -53,6 +53,17 @@ Kurallar:
   üzerine), sonsuz mod `RealtimeGame`, bonus `BonusGame` (`TapSelectGame`
   üzerine). Kapışma dördüncü oyun türüdür: `DuelGame` (`TurnBasedGame`
   üzerine).
+- Sonsuz mod bu sürümde kapalıdır (`Features.endless`,
+  `lib/app/features.dart`; ekranlar `AppServices.endlessEnabled` üzerinden
+  sorar). Kapalıyken oyuncunun gördüğü hiçbir yer moda götürmez ya da ondan
+  söz etmez: ana ekran girişi, 10. bölüm kartındaki satır, istatistikler,
+  `mod=sonsuz` bağlantısı. Kodu, testleri ve kayıttaki alanları silme;
+  kullanıcı istemeden de açma. Oyuncuya moddan söz eden yeni bir yer
+  eklersen aynı denetimi koy.
+- Oyuncunun gördüğü metinlerde (uygulama, `web/`, mağaza metinleri) "düşen",
+  "düşür" ve "patla-" geçmez: kelime "kurulur", "sayılır", "tahtadan kalkar";
+  harf "bırakılır". `test/wording_test.dart` bunu denetler. Kod içi adlar,
+  yorumlar ve geliştirici dokümanları bu kuralın dışındadır.
 - Kapışma'nın kuralı çekirdektedir (`src/modes/duel_game.dart`): sıra, taraf
   başına puan ve hamle, oyun sonu. Bilgisayarın hamlesi `DuelRival`
   (`src/duel_rival.dart`); rakiplerin becerisi `GameConfig.duelRivals`

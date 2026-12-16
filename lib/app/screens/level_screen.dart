@@ -397,7 +397,9 @@ class LevelScreenState extends State<LevelScreen>
       if (level.script case final script?) {
         _log('tutorial_step', {'step': script});
       }
-      if (outcome.openedEndless) _log('endless_unlocked');
+      if (outcome.openedEndless && _services.endlessEnabled) {
+        _log('endless_unlocked');
+      }
     } else if (!_lossBooked) {
       _lossBooked = true;
       _services.jokers.levelLost(
@@ -625,6 +627,7 @@ class LevelScreenState extends State<LevelScreen>
             level: _level,
             game: game,
             outcome: _outcome,
+            endless: _services.endlessEnabled,
             earned: _earned,
             loadingNext: _loadingNext,
             busy: _leavingWin || _loadingNext,
@@ -649,8 +652,8 @@ class LevelScreenState extends State<LevelScreen>
   static List<String> _rules(LevelSpec level) => [
     'Alttaki üç harften birini seç ve bir sütuna bırak.',
     'Kelimeler soldan sağa ya da yukarıdan aşağıya okunur.',
-    'En az ${level.minWordLength} harfli bir kelime oluşunca kendiliğinden '
-        'patlar.',
+    'En az ${level.minWordLength} harfli bir kelime oluşunca sayılır ve '
+        'tahtadan kalkar.',
     'Hedefe ulaşınca bölüm biter. Hamle sınırı yok; az hamle daha çok '
         'yıldız getirir.',
     'Tahta tamamen dolarsa bölüm kaybedilir.',
@@ -660,10 +663,10 @@ class LevelScreenState extends State<LevelScreen>
         'siler, joker harf her harfin yerine geçer. Bir denemede en çok '
         '${GameConfig.jokersPerGame} joker kullanılır.',
     if (level.obstacleCount > 0)
-      'Taş ve buz, yanındaki bir harf patlayınca kırılır. Kilitli harf, '
+      'Taş ve buz, yanında bir kelime kurulunca kırılır. Kilitli harf, '
           'içinde olduğu kelimeyle birlikte gider.',
-    'Patlamadan sonra düşen harfler yeni kelime kurarsa zincir olur; her '
-        'zincir adımı puanı katlar.',
+    'Kelime kalkınca üstündeki harfler aşağı iner; yeni bir kelime '
+        'kurarlarsa zincir olur ve her zincir adımı puanı katlar.',
   ];
 }
 
@@ -685,9 +688,9 @@ IconData goalIcon(Goal goal) => switch (goal) {
 /// The goal as a sentence, for the map and the cards.
 String goalSentence(Goal goal, Language language) => switch (goal) {
   ScoreGoal() => '${shownPoints(goal.pointsFor(language.code))} puan topla',
-  WordsGoal(:final count) => '$count kelime patlat',
+  WordsGoal(:final count) => '$count kelime kur',
   LongWordsGoal(:final count, :final minLen) =>
-    '$minLen ve daha çok harfli $count kelime patlat',
+    '$minLen ve daha çok harfli $count kelime kur',
   ObstaclesGoal() => 'Bütün engelleri temizle',
 };
 
@@ -958,6 +961,7 @@ class _WinCard extends StatelessWidget {
     required this.level,
     required this.game,
     required this.outcome,
+    required this.endless,
     required this.earned,
     required this.loadingNext,
     required this.busy,
@@ -969,6 +973,9 @@ class _WinCard extends StatelessWidget {
   final LevelSpec level;
   final LevelGame game;
   final LevelOutcome? outcome;
+
+  /// Whether the build has the endless mode to announce.
+  final bool endless;
 
   /// The jokers the win earned.
   final List<JokerGrant> earned;
@@ -999,7 +1006,7 @@ class _WinCard extends StatelessWidget {
         ),
         if (game.continued)
           const ResultNote('Devam kullanıldı: en çok 2 yıldız.'),
-        if (outcome != null && outcome.openedEndless)
+        if (endless && outcome != null && outcome.openedEndless)
           const UnlockNote(
             key: ValueKey('endless-unlocked'),
             icon: Icons.all_inclusive_rounded,

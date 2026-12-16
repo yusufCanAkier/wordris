@@ -12,7 +12,7 @@ deneme sürümündeki hedefsiz "ana mod" ve ayrı öğretici kalktı (1. bölüm
 | **Kapışma** | Rakipli oyun; ilk ve en büyük düğme. Ayrıntı: [kapisma.md](kapisma.md). |
 | **Bölümler · Bölüm N** | Sıradaki bölümü açar. |
 | **Harita** | Bölümlerin ve bonusların yolu. |
-| **Sonsuz mod** | 10. bölüm bitince açılır; o zamana kadar kilitli görünür. |
+| **Sonsuz mod** | Bu sürümde kapalı, ana ekranda görünmez ([Sonsuz mod](#sonsuz-mod)). Açık derlemede 10. bölüm bitince açılır; o zamana kadar kilitli görünür. |
 | **Nasıl oynanır?** | 1. bölümü yeniden açar. |
 
 Kelime dili, ses ve titreşim de buradan seçilir. İlerleme iki dilde ortaktır;
@@ -28,22 +28,22 @@ yok. Ekranın üstünde bölüm numarası, hamle sayısı ve puan; altında hede
 
 | Hedef | Anlamı |
 | --- | --- |
-| Kelime | Şu kadar kelime patlat. |
+| Kelime | Şu kadar kelime kur. |
 | Puan | Şu kadar puan topla (ekranda kural puanının 10 katı yazar). |
-| Uzun kelime | En az 4 (ya da 5) harfli şu kadar kelime patlat. Kısa kelimeler de patlar ama sayılmaz. |
+| Uzun kelime | En az 4 (ya da 5) harfli şu kadar kelime kur. Kısa kelimeler de tahtadan kalkar ama hedefe sayılmaz. |
 | Engel | Bütün engelleri temizle. |
 
 **Engeller:**
 
 | Engel | Kural |
 | --- | --- |
-| Taş | Kelimeye girmez. Yanındaki bir harf patlayınca kırılır. |
-| Buz | Harfi kelimeye sokmaz. Yanında bir kelime patlayınca buz kırılır, harf serbest kalır. |
-| Çift buz | İki ayrı patlamada kırılır. |
-| Kilit | Kilitli harf kelimeye girer; içinde olduğu kelime patlayınca kilit de gider. |
+| Taş | Kelimeye girmez. Yanında bir kelime kurulunca kırılır. |
+| Buz | Harfi kelimeye sokmaz. Yanında bir kelime kurulunca buz kırılır, harf serbest kalır. |
+| Çift buz | Yanında kurulan iki ayrı kelimeyle kırılır. |
+| Kilit | Kilitli harf kelimeye girer; içinde olduğu kelime kurulunca kilit de gider. |
 
 **"En az 4 harf" kuralı:** bazı bölümlerde (ilki 38.) 3 harfli kelimeler hiç
-patlamaz. Yıldız şeridinin sonundaki "en az 4 harf" yazısı sarıya döner ve
+sayılmaz. Yıldız şeridinin sonundaki "en az 4 harf" yazısı sarıya döner ve
 bölüm başında bir kart bunu söyler.
 
 **Yıldızlar:** hamle sayısına göre 1–3 yıldız. Eşikler her bölüm ve dil için
@@ -185,6 +185,19 @@ görünen puan). Bonus tahtasında kaybetmek olmadığı için kırmızı "tehli
 
 ## Sonsuz mod
 
+**Bu sürümde kapalıdır.** Mağazaya giden derlemede ve web adresinde sonsuz
+mod yoktur: ana ekranda girişi, 10. bölümün kartında "Sonsuz mod açıldı"
+satırı, istatistik ekranında sonsuz mod kayıtları görünmez; `mod=sonsuz`
+bağlantısı ana ekranda kalır. Kod, testleri ve oyuncunun kaydı durur (10.
+bölümü bitiren oyuncu için mod yine açılmış sayılır), yani sonraki bir
+güncellemede geri gelebilir. Anahtar `lib/app/features.dart` içindeki
+`Features.endless`'tir; `--dart-define=WORDRIS_ENDLESS=true` ile yapılan
+derlemede mod aşağıda anlatıldığı gibi çalışır:
+
+```sh
+flutter run -d chrome --dart-define=WORDRIS_ENDLESS=true
+```
+
 10. bölüm bitince açılır; ilk girişte üç adımlı kısa bir gösterim oynar. Harf
 kendiliğinden düşer, sütununu sen seçersin. Her 5 kelimede kademe artar:
 düşüş 650 ms'den 25'er ms hızlanır (alt sınır 350 ms), kelime puanı kademe
@@ -210,7 +223,7 @@ sonuna eklenir:
 | `mod=harita` | Haritayı açar. |
 | `ilerleme=23` | İlk 23 bölümü örnek yıldızlarla bitmiş sayar. |
 | `mod=bonus&bonus=2` | 2. bonus bölümü açar. |
-| `mod=sonsuz` | Sonsuz modu açar (kilitliyken de); `tohum=123` aynı harf sırasını verir. |
+| `mod=sonsuz` | Yalnızca sonsuz modun açık olduğu derlemede: sonsuz modu açar (kilitliyken de); `tohum=123` aynı harf sırasını verir. Bu sürümde ana ekranda kalır. |
 | `mod=ana` | Sıradaki bölümü açar. |
 | `mod=kapisma` | Kapışma'nın rakipler ekranını açar; `rakip=3` o rakiple, `rakip=iki` iki kişilik oyunu hemen başlatır ([kapisma.md](kapisma.md)). |
 | `reklam=yok` | Deneme reklamı "yüklenemedi" durumuna düşer; Karıştır düğmesi "reklam yok" görünür. |
