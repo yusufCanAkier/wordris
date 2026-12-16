@@ -316,6 +316,10 @@ Oyun katmanı değişince 1, 4 ve 17. bölümlerin senaryoları
   `no-automerge` etiketi koy; tamamen durdurmak için dosyayı sil.
 - Otomatik birleştirme iş akışı depoyu çekmez ve PR'dan gelen kodu ya da
   metni çalıştırmaz; bu böyle kalmalı. `.github/workflows/` altını değiştiren
-  PR'ları bu iş akışı birleştiremez (yetkisi yetmez); onlar elle birleştirilir.
+  PR'lar da kendiliğinden birleşir (PR #20 `ci.yml` dosyasını değiştirdiği
+  hâlde birleşti); iş akışı dosyaları için ayrı bir koruma yoktur.
+  Kendiliğinden birleşmemesi gereken her PR (örneğin kullanıcının önce bir
+  ayar yapması ya da karar vermesi gereken) taslak olarak ya da
+  `no-automerge` etiketiyle açılır.
 - Gizli anahtarlar depoya ya da sohbete yazılmaz; CI gizli değişkenlerine
   konur.
