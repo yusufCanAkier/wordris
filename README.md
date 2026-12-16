@@ -1,8 +1,8 @@
 # Lettiko
 
-Lettiko adlı mobil kelime oyununun deposu (kod adı "wordris"): yukarıdan
-gelen harfleri yerleştir, kelime kur, kelimeler patlasın. Şu an **deneme
-sürümü** aşamasında.
+Lettiko adlı mobil kelime oyununun deposu (kod adı "wordris"): harfleri
+tahtaya yerleştir, kelime kur; **Kapışma** modunda aynı tahtada bir rakibe
+karşı oyna. Şu an **deneme sürümü** aşamasında.
 
 ## Oyna
 
@@ -19,12 +19,13 @@ Pages, bir değişiklik birleştikten sonra açıldıysa yayını elle başlat:
 
 ## Bu sürümde ne var
 
-Üçüncü deneme sürümü: bölümler ve harita. Ayrıntı:
-[docs/bolumler.md](docs/bolumler.md).
+Kapışma (rakipli oyun), bölümler ve harita. Ayrıntı:
+[docs/kapisma.md](docs/kapisma.md), [docs/bolumler.md](docs/bolumler.md).
 
 | Giriş | Mekanik | Kısaca |
 | --- | --- | --- |
-| **Oyna** / **Harita** | Sıra tabanlı | Hedefli bölümler: kelime, puan, uzun kelime ya da engel temizleme. Hamle sayısına göre 1–3 yıldız. İlk 60 bölüm elle ayarlı, sonrası üretilmiş. 1. bölüm öğreticidir. |
+| **Kapışma** | Sıra tabanlı, iki taraflı | Ana ekranın ilk düğmesi. İki taraf aynı tahtada, aynı üç harfle sırayla oynar; kelimeyi tamamlayan harfi bırakan puanı alır. Beş bilgisayar rakibi sırayla açılır; iki kişi aynı telefonda da oynayabilir. |
+| **Bölümler** / **Harita** | Sıra tabanlı | Hedefli bölümler: kelime, puan, uzun kelime ya da engel temizleme. Hamle sayısına göre 1–3 yıldız. İlk 60 bölüm elle ayarlı, sonrası üretilmiş. 1. bölüm öğreticidir. |
 | **Bonus** | Dokun-seç | Her 5 bölümde bir haritada açılır. Dolu tahtadan komşu harfleri seçerek kelimeyi sen kurarsın. |
 | **Sonsuz mod** | Gerçek zamanlı | 10. bölüm bitince açılır. Harf kendiliğinden düşer; hız kademeli artar. |
 
@@ -41,13 +42,15 @@ bölümler birer jokeri öğretir.
 saklanır; ana ekrandan **İstatistikler** açılır, **İlerlemeyi sıfırla** baştan
 başlatır. İleri bir bölümü denemek için adresin sonuna parametre eklenir,
 örneğin
-`?mod=harita&ilerleme=23`, `?bolum=38` ya da `?bolum=20&joker=2`
+`?mod=harita&ilerleme=23`, `?bolum=38`, `?bolum=20&joker=2` ya da
+`?mod=kapisma&rakip=3`
 ([tam liste](docs/bolumler.md#bağlantıyla-doğrudan-açma)).
 
 Kelime dili, ses ve titreşim ana ekrandan seçilir.
 
 | Belge | İçerik |
 | --- | --- |
+| [docs/kapisma.md](docs/kapisma.md) | Kapışma: kurallar, rakipler, rakip merdiveninin ölçümü, bağlantılar. |
 | [docs/bolumler.md](docs/bolumler.md) | Bölümler, hedefler, engeller, harita, bonus, sonsuz mod, bağlantılar. |
 | [docs/bolum-dengesi.md](docs/bolum-dengesi.md) | Bölüm sayılarının botla ölçümü. |
 | [docs/kayit-ve-olcum.md](docs/kayit-ve-olcum.md) | Cihazdaki kayıt, istatistikler, ölçüm olayları. |

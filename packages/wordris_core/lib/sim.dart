@@ -5,4 +5,5 @@ library;
 
 export 'src/sim/bonus_sim.dart';
 export 'src/sim/bot.dart';
+export 'src/sim/duel_sim.dart';
 export 'src/sim/level_sim.dart';

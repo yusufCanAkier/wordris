@@ -39,6 +39,26 @@ class EndlessRecord {
   final int words;
 }
 
+/// How a duel against a rival ended for the player.
+enum DuelResult { win, loss, draw }
+
+/// The duels played against one rival.
+class DuelRecord {
+  const DuelRecord({this.wins = 0, this.losses = 0, this.draws = 0});
+
+  final int wins;
+  final int losses;
+  final int draws;
+
+  int get games => wins + losses + draws;
+
+  DuelRecord plus(DuelResult result) => DuelRecord(
+    wins: wins + (result == DuelResult.win ? 1 : 0),
+    losses: losses + (result == DuelResult.loss ? 1 : 0),
+    draws: draws + (result == DuelResult.draw ? 1 : 0),
+  );
+}
+
 /// What completing a level opened.
 class LevelOutcome {
   const LevelOutcome({
@@ -114,6 +134,29 @@ abstract class ProgressStore {
   /// Books an endless game; true when it set a new best score.
   bool recordEndless(String languageCode, EndlessRecord result);
 
+  /// The highest rival of the duel mode that is open, from 1. Beating a
+  /// rival opens the next.
+  int get openRival;
+
+  bool isRivalOpen(int rival);
+
+  /// The duels played against [rival].
+  DuelRecord duel(int rival);
+
+  /// Duels won against all rivals together.
+  int get duelWins;
+
+  /// Books a duel against [rival]; true when it opened the next rival.
+  bool recordDuel(int rival, DuelResult result);
+
+  /// Duels two people played on this device.
+  int get sharedDuels;
+
+  void recordSharedDuel();
+
+  /// Opens every rival up to [rival] without results, for links.
+  void unlockRivalsThrough(int rival);
+
   /// The one "continue" that is given without an ad.
   bool get freeContinueUsed;
   set freeContinueUsed(bool value);
@@ -153,6 +196,9 @@ class MemoryProgressStore implements ProgressStore {
   final Map<int, int> _losses = {};
   final Map<int, BonusRecord> _bonus = {};
   final Map<String, EndlessRecord> _endless = {};
+  final Map<int, DuelRecord> _duels = {};
+  int _openRival = 1;
+  int _sharedDuels = 0;
   int _nextLevel = 1;
   int _rewardedAds = 0;
   int? _adDay;
@@ -270,6 +316,47 @@ class MemoryProgressStore implements ProgressStore {
     return true;
   }
 
+  @override
+  int get openRival => _openRival;
+
+  @override
+  bool isRivalOpen(int rival) => rival >= 1 && rival <= _openRival;
+
+  @override
+  DuelRecord duel(int rival) => _duels[rival] ?? const DuelRecord();
+
+  @override
+  int get duelWins => _duels.values.fold(0, (sum, record) => sum + record.wins);
+
+  @override
+  bool recordDuel(int rival, DuelResult result) {
+    _duels[rival] = duel(rival).plus(result);
+    final opens =
+        result == DuelResult.win &&
+        rival == _openRival &&
+        rival < GameConfig.duelRivals.length;
+    if (opens) _openRival = rival + 1;
+    _changed();
+    return opens;
+  }
+
+  @override
+  int get sharedDuels => _sharedDuels;
+
+  @override
+  void recordSharedDuel() {
+    _sharedDuels++;
+    _changed();
+  }
+
+  @override
+  void unlockRivalsThrough(int rival) {
+    final highest = rival.clamp(1, GameConfig.duelRivals.length);
+    if (highest <= _openRival) return;
+    _openRival = highest;
+    _changed();
+  }
+
   void _rollAdDay() {
     final today = _today();
     if (_adDay != null && today <= _adDay!) return;
@@ -338,6 +425,18 @@ class MemoryProgressStore implements ProgressStore {
           'words': record.words,
         },
     },
+    'duel': {
+      'openRival': _openRival,
+      'rivals': {
+        for (final MapEntry(key: rival, value: record) in _duels.entries)
+          '$rival': {
+            'wins': record.wins,
+            'losses': record.losses,
+            'draws': record.draws,
+          },
+      },
+      'shared': _sharedDuels,
+    },
     'freeContinueUsed': _freeContinueUsed,
     'ads': {'day': _adDay, 'rewarded': _rewardedAds},
   };
@@ -385,6 +484,22 @@ class MemoryProgressStore implements ProgressStore {
         score: record['score'] as int,
         stage: record['stage'] as int,
         words: record['words'] as int,
+      );
+    }
+    final duel = (json['duel'] as Map?) ?? const {};
+    store
+      .._openRival = ((duel['openRival'] as int?) ?? 1).clamp(
+        1,
+        GameConfig.duelRivals.length,
+      )
+      .._sharedDuels = (duel['shared'] as int?) ?? 0;
+    for (final MapEntry(:key, :value)
+        in ((duel['rivals'] as Map?) ?? const {}).entries) {
+      final record = value as Map;
+      store._duels[int.parse(key as String)] = DuelRecord(
+        wins: (record['wins'] as int?) ?? 0,
+        losses: (record['losses'] as int?) ?? 0,
+        draws: (record['draws'] as int?) ?? 0,
       );
     }
     store._freeContinueUsed = (json['freeContinueUsed'] as bool?) ?? false;

@@ -35,6 +35,10 @@ abstract final class WordrisColors {
   static const hard = Color(0xFFFF8A4C);
   static const boss = Color(0xFFE5484D);
 
+  /// The two sides of a duel.
+  static const sideFirst = Color(0xFF63C7FF);
+  static const sideSecond = Color(0xFFFF8A4C);
+
   static const accent = Color(0xFFFFB703);
   static const textPrimary = Color(0xFFF4F4FA);
   static const textMuted = Color(0xFF9CA0C4);

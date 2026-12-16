@@ -196,6 +196,9 @@ enum GameOverReason {
 
   /// Bonus round: the player chose to stop.
   stopped,
+
+  /// Duel: both sides have had all their turns.
+  turnsDone,
 }
 
 class GameEnded extends GameEvent {

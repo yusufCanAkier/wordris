@@ -1,3 +1,5 @@
+import 'duel_rival.dart';
+
 /// The tunable numbers of the game design in one place. They are constants
 /// for now; a remote configuration can replace them later without the rules
 /// having to change.
@@ -109,6 +111,36 @@ abstract final class GameConfig {
   /// Seconds counted down before the letters fall again after a
   /// "continue".
   static const endlessResumeCountdown = 3;
+
+  // ---- Duel --------------------------------------------------------------
+
+  /// Letters each side puts on the board in one game.
+  static const duelTurnsPerSide = 14;
+
+  /// Rows of letters on the board when a game starts; none of them makes a
+  /// word as it stands.
+  static const duelStartRows = 1;
+
+  /// Chance of a letter that completes a word while the shared tray holds
+  /// none. Such a letter goes to the side that moves next, so a word left
+  /// one letter short is a risk worth weighing.
+  static const duelAssist = 0.5;
+
+  /// The rivals, weakest first; beating one opens the next. The numbers
+  /// are measured with `dart run tool/sim/duel_stats.dart`
+  /// (docs/kapisma.md).
+  static const duelRivals = [
+    RivalSkill(notice: 0.3, care: 0),
+    RivalSkill(notice: 0.45, care: 0.15),
+    RivalSkill(notice: 0.6, care: 0.3),
+    RivalSkill(notice: 0.75, care: 0.5),
+    RivalSkill(notice: 0.9, care: 0.75),
+  ];
+
+  /// Seconds a rival takes before it picks a letter, and before it lets
+  /// the letter go.
+  static const duelRivalThinkSeconds = 0.7;
+  static const duelRivalHoldSeconds = 0.45;
 
   // ---- Mixer -------------------------------------------------------------
 
