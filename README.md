@@ -6,16 +6,37 @@ karşı oyna. Şu an **deneme sürümü** aşamasında.
 
 ## Oyna
 
-Adres: <https://yusufcanakier.github.io/wordris/> (telefon tarayıcısında açılır)
+Adres: <https://lettiko.diagrun.com/> (telefon tarayıcısında açılır)
 
 `main` dalına birleşen her değişiklik bu adrese kendiliğinden yayınlanır.
-Bunun için depo ayarlarında GitHub Pages bir kez açılmalıdır:
+Bunun için üç şey bir kez yapılmalıdır:
 
-1. GitHub'da depo sayfası → **Settings** → **Pages**.
-2. **Source** altında **GitHub Actions** seç.
+1. `diagrun.com` alan adının DNS kayıtlarına bir **CNAME** kaydı: ad
+   `lettiko`, hedef `yusufcanakier.github.io` (depo adı yazılmaz).
+   Cloudflare'de kaydın vekil (proxy) ayarı kapalı olmalı ("DNS only", gri
+   bulut); yoksa GitHub sertifika veremez.
+2. GitHub'da depo sayfası → **Settings** → **Pages** → **Source** altında
+   **GitHub Actions**.
+3. Aynı sayfada **Custom domain** alanına `lettiko.diagrun.com` yaz,
+   **Save**'e bas. DNS denetimi ve sertifika bitince (çoğu zaman bir saatten
+   kısa, en çok bir gün) **Enforce HTTPS** kutusunu işaretle.
 
-Pages, bir değişiklik birleştikten sonra açıldıysa yayını elle başlat:
-**Actions** → **CI** → **Run workflow**.
+Alan adı Pages ayarında yazılı değilken CI siteyi yayınlamaz, "Yayınlanmadı"
+uyarısı verir: derleme alan adının kökü için yapılır (`--base-href /`) ve
+`…github.io/<depo adı>/` altında oyun açılmaz. Ayar, bir değişiklik
+birleştikten sonra yapıldıysa yayını elle başlat: **Actions** → **CI** →
+**Run workflow**.
+
+`web/CNAME` alan adının depodaki kaydıdır; testler oyundaki bağlantının
+(`lib/app/services/links.dart`) ve CI'ın aynı adı kullandığını denetler.
+GitHub Actions ile yayında bu dosya ayarın yerine geçmez; alan adını GitHub
+yalnızca Settings → Pages'ten okur.
+
+Eski adres (`https://yusufcanakier.github.io/wordris/` ve altındaki sayfalar)
+alan adı ayarda durdukça GitHub tarafından yeni adrese yönlendirilir.
+Tarayıcıdaki kayıt adrese bağlıdır: eski adreste oynanmış ilerleme yeni
+adreste görünmez; ileri bir bölüm bağlantıyla açılır
+([docs/bolumler.md](docs/bolumler.md)).
 
 ## Bu sürümde ne var
 

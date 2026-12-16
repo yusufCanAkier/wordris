@@ -2,10 +2,14 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordris/app/app_name.dart';
+import 'package:wordris/app/services/links.dart';
 
 /// The privacy policy and the support page are published with the web build
 /// (`web/` is copied into it as it is). The App Store listing and the ad
 /// consent message point at these addresses, so they must not go missing.
+///
+/// The site has its own domain, so that no address a reviewer or a player
+/// sees carries the code name.
 void main() {
   String read(String path) => File(path).readAsStringSync();
 
@@ -15,6 +19,38 @@ void main() {
     'web/support/index.html': 'tr',
     'web/support/en/index.html': 'en',
   };
+
+  final domain = read('web/CNAME').trim();
+
+  test('the site, the link in the game and the build agree on the domain', () {
+    expect(domain, 'lettiko.diagrun.com');
+    expect(privacyPolicyAddress.scheme, 'https');
+    expect(privacyPolicyAddress.host, domain);
+    expect(
+      File('web${privacyPolicyAddress.path}index.html').existsSync(),
+      isTrue,
+    );
+
+    // The pages are served from the root of the domain, and nothing is
+    // published until GitHub Pages is set to that domain.
+    final workflow = read('.github/workflows/ci.yml');
+    expect(workflow, contains(RegExp(r'--base-href / ')));
+    expect(workflow, contains('SITE_DOMAIN: $domain\n'));
+  });
+
+  test('no published address or page carries the code name', () {
+    final published = Directory('web')
+        .listSync(recursive: true)
+        .whereType<File>()
+        .where((file) => RegExp(r'\.(html|json|css)$').hasMatch(file.path));
+    expect(published, isNotEmpty);
+    for (final file in published) {
+      final text = file.readAsStringSync().toLowerCase();
+      expect(text, isNot(contains('wordris')), reason: file.path);
+      expect(text, isNot(contains('github.io')), reason: file.path);
+    }
+    expect('$privacyPolicyAddress'.toLowerCase(), isNot(contains('wordris')));
+  });
 
   test('every page names the game, its language and a way to write', () {
     for (final MapEntry(key: path, value: language) in pages.entries) {

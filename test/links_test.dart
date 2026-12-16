@@ -32,7 +32,7 @@ void main() {
   test('the privacy policy is a page of the published site', () {
     expect(
       privacyPolicyAddress.toString(),
-      'https://yusufcanakier.github.io/wordris/privacy/',
+      'https://lettiko.diagrun.com/privacy/',
     );
   });
 
@@ -41,7 +41,7 @@ void main() {
 
     expect(device.opened, [
       (
-        'https://yusufcanakier.github.io/wordris/privacy/',
+        'https://lettiko.diagrun.com/privacy/',
         PreferredLaunchMode.externalApplication,
       ),
     ]);

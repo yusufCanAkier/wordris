@@ -202,7 +202,7 @@ flutter analyze
 flutter test                                       # ekranlar ve kelime listeleri
 
 flutter run -d chrome                              # elle denemek için
-flutter build web --release --no-web-resources-cdn --base-href /wordris/
+flutter build web --release --no-web-resources-cdn --base-href /
 ```
 
 iOS derlemesi bulutta yapılır; nasıl başlatılacağı
@@ -255,6 +255,12 @@ boyutunda açılıp denenmeli.
   `url_launcher`'ı doğrudan çağırmaz. Ana ekrandaki "Gizlilik politikası"
   bağlantısı App Store incelemesi için gereklidir (5.1.1(i)); kaldırma,
   adresi değişirse `links.dart` ile mağaza kaydındaki adresi birlikte değiştir.
+- Site kendi alan adında yayınlanır: `lettiko.diagrun.com` (`web/CNAME`).
+  Oyuncunun ya da inceleyicinin gördüğü hiçbir adreste `wordris` ya da
+  `github.io` geçmez; `test/store_pages_test.dart` bunu ve alan adının
+  `links.dart`, `web/CNAME` ve CI'da (`SITE_DOMAIN`) aynı olduğunu denetler.
+  Web derlemesi kök için yapılır (`--base-href /`); `web/` altındaki sayfalar
+  birbirine göreli bağlantı verir, öyle kalmalı.
 
 ## Kelime listeleri
 
@@ -293,7 +299,13 @@ Oyun katmanı değişince 1, 4 ve 17. bölümlerin senaryoları
 
 - `main` dalına doğrudan gönderme; dal aç, PR aç, CI yeşil olsun.
 - `main`'e birleşen her değişiklik CI tarafından GitHub Pages'e yayınlanır
-  (`.github/workflows/ci.yml`). Kullanıcı oyunu bu adresten oynar.
+  (`.github/workflows/ci.yml`). Kullanıcı oyunu bu adresten oynar:
+  <https://lettiko.diagrun.com/>. Alan adı depo ayarında (Settings → Pages →
+  Custom domain) durur; `web/CNAME` yalnızca depodaki kaydıdır, GitHub Actions
+  ile yayında ayarın yerine geçmez. Ayarda bu ad yazılı değilse CI yayınlamaz
+  ve uyarı verir (kurulum [README.md](README.md) içinde). Eski
+  `yusufcanakier.github.io/wordris/` adreslerini GitHub yeni adrese
+  yönlendirir; mağaza kaydındaki eski adresler bu yüzden çalışmaya devam eder.
 - **Otomatik birleştirme** (`.github/workflows/auto-merge.yml`): CI bir PR
   için başarıyla bitince PR `main`'e birleştirilir. Koşullar: PR bu depodan
   (çatal değil), dal adı `cursor/` ile başlıyor, hedef `main`, taslak değil,

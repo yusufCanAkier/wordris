@@ -275,10 +275,16 @@ Eksik ya da bozuk bir uygulama kimliğine karşı üç ayrı önlem vardır:
 - **Gizlilik politikası ve destek sayfası** depodadır ve web derlemesiyle
   birlikte yayınlanır: `web/privacy/` ve `web/support/` (Türkçe; `en/`
   altında İngilizce). Adresler:
-  <https://yusufcanakier.github.io/wordris/privacy/> ve
-  <https://yusufcanakier.github.io/wordris/support/>. App Store Connect'teki
-  "Privacy Policy URL" ve "Support URL" alanları ile AdMob'daki Avrupa onay
-  mesajı bu adresleri gösterir. Politika bugünkü hâli anlatır: kayıt yalnızca
+  <https://lettiko.diagrun.com/privacy/> ve
+  <https://lettiko.diagrun.com/support/> (İngilizceleri sonuna `en/`
+  eklenerek). App Store Connect'teki "Privacy Policy URL" ve "Support URL"
+  alanları ile AdMob'daki Avrupa onay mesajı (Privacy & messaging → European
+  regulations → mesaj → gizlilik politikası adresi) bu adresleri göstermelidir;
+  ikisi de elle değiştirilir. Eski adresler
+  (`https://yusufcanakier.github.io/wordris/privacy/` gibi) alan adı GitHub
+  Pages ayarında durdukça yeni adrese yönlendirilir; yani eski adresin yazılı
+  kaldığı bir yer de çalışır, ama adreste kod adı görünür. Alan adının
+  kurulumu [README.md](../README.md) içinde, "Oyna" başlığındadır. Politika bugünkü hâli anlatır: kayıt yalnızca
   cihazda, ölçüm hizmeti yok, reklam Google AdMob'dan. Bunlardan biri
   değişince sayfalar iki dilde güncellenir.
 
