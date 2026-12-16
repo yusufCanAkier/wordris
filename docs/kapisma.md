@@ -12,7 +12,7 @@ ilk ve en büyük düğmesidir. Kod adı `duel`.
   harf gelir; öbür iki harf yerinde kalır, yani **bırakmadığın harfi rakibin
   alabilir**.
 - Kelimeler soldan sağa ya da yukarıdan aşağıya okunur; en az 3 harfli bir
-  kelime oluşunca kendiliğinden patlar.
+  kelime oluşunca sayılır ve tahtadan kalkar.
 - **Puanı, kelimeyi tamamlayan harfi bırakan alır.** O hamlenin başlattığı
   zincirin puanı da onundur. Puanlama bölümlerdekiyle aynıdır (ekranda kural
   puanının 10 katı yazar).

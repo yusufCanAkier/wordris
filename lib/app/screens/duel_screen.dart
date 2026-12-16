@@ -688,9 +688,9 @@ class DuelScreenState extends State<DuelScreen> {
                     'gelen bir harf seçer ve bir sütuna bırakır.',
                 'Kelimeler soldan sağa ya da yukarıdan aşağıya okunur; en az '
                     '${game.rules.minWordLength} harfli bir kelime oluşunca '
-                    'kendiliğinden patlar.',
-                'Puanı, kelimeyi tamamlayan harfi bırakan alır. Ardından '
-                    'düşen harflerin kurduğu zincir de onundur.',
+                    'sayılır ve tahtadan kalkar.',
+                'Puanı, kelimeyi tamamlayan harfi bırakan alır. Kelime '
+                    'kalkınca aşağı inen harflerin kurduğu zincir de onundur.',
                 'Tepsideki harfi sen almazsan rakibin alabilir: bıraktığın '
                     'harf kadar bırakmadığın harf de önemlidir.',
                 'Her tarafın ${game.turnsPerSide} hamlesi vardır. Hamleler '

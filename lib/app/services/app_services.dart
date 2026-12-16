@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wordris_core/wordris_core.dart';
 
 import '../dictionary_repository.dart';
+import '../features.dart';
 import '../feedback/game_feedback.dart';
 import 'ad_consent.dart';
 import 'analytics.dart';
@@ -34,6 +35,7 @@ class AppServices {
     DateTime Function()? clock,
     this.openLink = openInBrowser,
     this.vault,
+    this.endlessEnabled = Features.endless,
   }) : dictionaries = dictionaries ?? DictionaryRepository(),
        levels = levels ?? LevelRepository(),
        ads = ads ?? FakeRewardedAds(),
@@ -83,6 +85,10 @@ class AppServices {
 
   /// Where the save is kept on the device; null keeps it in memory.
   final SaveVault? vault;
+
+  /// Whether this build has the endless mode ([Features.endless]). Without
+  /// it nothing on screen leads to the mode or speaks of it.
+  final bool endlessEnabled;
 
   late SaveGame _save;
   bool _saveDue = false;

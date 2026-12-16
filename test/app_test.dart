@@ -133,6 +133,7 @@ AppServices _services({
   InterstitialAds? interstitials,
   AdConsent? adConsent,
   LinkOpener? openLink,
+  bool endless = false,
 }) => AppServices(
   feedback: (recorder ?? _Recorder()).feedback,
   dictionaries:
@@ -150,6 +151,7 @@ AppServices _services({
   jokers: jokers,
   clock: clock,
   vault: vault,
+  endlessEnabled: endless,
 );
 
 /// Counts the ads shown between games; one is always loaded.
@@ -584,21 +586,44 @@ void main() {
       );
     });
 
-    testWidgets('leads with the duel, then the next level, and offers the '
-        'map and the endless mode beside each other', (tester) async {
+    testWidgets('leads with the duel, then the next level, then the map', (
+      tester,
+    ) async {
       await _pumpApp(tester);
 
       expect(find.text('Lettiko'), findsOneWidget);
+      expect(find.text('Kelimeyi rakibinden önce kur'), findsOneWidget);
       expect(find.text('Kapışma'), findsOneWidget);
       expect(find.text('Bölümler'), findsOneWidget);
       expect(_textOf(tester, 'play-level'), 'Bölüm 1');
       expect(find.text('Harita'), findsOneWidget);
-      expect(find.text('Sonsuz mod'), findsOneWidget);
       // The duel comes first and is the biggest button on the screen.
       final duel = tester.getRect(_key('play-duel'));
       final play = tester.getRect(_key('play-main'));
+      final map = tester.getRect(_key('open-map'));
       expect(duel.bottom, lessThanOrEqualTo(play.top));
       expect(duel.height, greaterThan(play.height));
+      expect(play.bottom, lessThanOrEqualTo(map.top));
+      expect(map.width, play.width);
+      expect(map.height, greaterThanOrEqualTo(44));
+    });
+
+    testWidgets('a build without the endless mode does not speak of it', (
+      tester,
+    ) async {
+      await _pumpApp(tester, services: _services(progress: _progressAfter(10)));
+
+      expect(_key('play-endless'), findsNothing);
+      expect(find.textContaining('Sonsuz'), findsNothing);
+    });
+
+    testWidgets('a build with the endless mode offers it beside the map', (
+      tester,
+    ) async {
+      await _pumpApp(tester, services: _services(endless: true));
+
+      expect(find.text('Sonsuz mod'), findsOneWidget);
+      final play = tester.getRect(_key('play-main'));
       for (final side in ['open-map', 'play-endless']) {
         final size = tester.getSize(_key(side));
         expect(play.width, greaterThan(size.width * 1.8));
@@ -637,7 +662,10 @@ void main() {
     testWidgets('the endless mode is locked until level 10 is done', (
       tester,
     ) async {
-      await _pumpApp(tester, services: _services(progress: _progressAfter(9)));
+      await _pumpApp(
+        tester,
+        services: _services(progress: _progressAfter(9), endless: true),
+      );
 
       expect(find.text('10. bölümü bitirince açılır'), findsOneWidget);
       await tester.tap(_key('play-endless'));
@@ -650,9 +678,15 @@ void main() {
     });
 
     testWidgets('the endless mode opens once level 10 is done', (tester) async {
-      await _pumpApp(tester, services: _services(progress: _progressAfter(10)));
+      await _pumpApp(
+        tester,
+        services: _services(progress: _progressAfter(10), endless: true),
+      );
 
-      expect(find.text('Harfler düşer, hız artar'), findsOneWidget);
+      expect(
+        find.text('Harfler kendiliğinden gelir, hız artar'),
+        findsOneWidget,
+      );
       await tester.tap(_key('play-endless'));
       await _pumpFor(tester, 600);
       expect(find.byType(EndlessScreen), findsOneWidget);
@@ -895,10 +929,24 @@ void main() {
     testWidgets('a link can open the endless mode with a letter sequence', (
       tester,
     ) async {
-      await _pumpApp(tester, launchOptions: parse('mod=sonsuz&tohum=42'));
+      await _pumpApp(
+        tester,
+        services: _services(endless: true),
+        launchOptions: parse('mod=sonsuz&tohum=42'),
+      );
       await _pumpFor(tester, 600);
 
       expect(tester.widget<EndlessScreen>(find.byType(EndlessScreen)).seed, 42);
+    });
+
+    testWidgets('a link to the endless mode stays home in a build without it', (
+      tester,
+    ) async {
+      await _pumpApp(tester, launchOptions: parse('mod=sonsuz&tohum=42'));
+      await _pumpFor(tester, 600);
+
+      expect(find.byType(EndlessScreen), findsNothing);
+      expect(_key('play-duel'), findsOneWidget);
     });
 
     testWidgets('a link can open a bonus round', (tester) async {
@@ -1656,7 +1704,12 @@ void main() {
     });
 
     testWidgets('the tenth level opens the endless mode', (tester) async {
-      final services = _services(progress: _progressAfter(9));
+      final analytics = _RecordingAnalytics();
+      final services = _services(
+        progress: _progressAfter(9),
+        analytics: analytics,
+        endless: true,
+      );
       final state = await _openLevel(
         tester,
         _level(id: 10),
@@ -1670,6 +1723,31 @@ void main() {
       expect(find.text('Sonsuz mod açıldı'), findsOneWidget);
       expect(_key('bonus-unlocked'), findsOneWidget);
       expect(services.progress.endlessUnlocked, isTrue);
+      expect(analytics.events, contains('endless_unlocked'));
+    });
+
+    testWidgets('a build without the endless mode opens it silently: the '
+        'record is kept for the build that brings it back', (tester) async {
+      final analytics = _RecordingAnalytics();
+      final services = _services(
+        progress: _progressAfter(9),
+        analytics: analytics,
+      );
+      final state = await _openLevel(
+        tester,
+        _level(id: 10),
+        script: _twoWords,
+        services: services,
+      );
+
+      await _move(tester, state.view, 0, 2);
+
+      expect(_key('level-won'), findsOneWidget);
+      expect(_key('endless-unlocked'), findsNothing);
+      expect(find.textContaining('Sonsuz'), findsNothing);
+      expect(_key('bonus-unlocked'), findsOneWidget);
+      expect(services.progress.endlessUnlocked, isTrue);
+      expect(analytics.events, isNot(contains('endless_unlocked')));
     });
 
     testWidgets('a replay opens nothing again and keeps the better result', (
@@ -2191,7 +2269,7 @@ void main() {
       await _pumpFor(tester, 600);
       expect(_key('level-sheet'), findsOneWidget);
       expect(find.text('Bölüm 1'), findsOneWidget);
-      expect(find.text('2 kelime patlat'), findsOneWidget);
+      expect(find.text('2 kelime kur'), findsOneWidget);
       expect(
         find.text('3 yıldız: 2 hamle · 2 yıldız: 4 hamle'),
         findsOneWidget,
@@ -5275,6 +5353,25 @@ void main() {
       expect(_textOf(tester, 'stat-total-words'), '3');
       expect(_textOf(tester, 'stat-longest-word'), 'KALEMLİK');
       expect(_textOf(tester, 'stat-daily-streak'), '2 gün');
+      expect(_textOf(tester, 'stat-duel-wins'), '0');
+      expect(_key('stat-endless-games'), findsNothing);
+      expect(find.textContaining('Sonsuz'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the statistics of a build with the endless mode show its '
+        'records too', (tester) async {
+      final services = _services(endless: true);
+      services.progress.recordDuel(1, DuelResult.win);
+      await _pumpApp(tester, services: services);
+      await tester.ensureVisible(_key('open-stats'));
+      await tester.tap(_key('open-stats'));
+      await tester.pumpAndSettle();
+
+      expect(_textOf(tester, 'stat-duel-wins'), '1');
+      expect(find.text('Yenilen rakip: 1 / 5'), findsOneWidget);
+      expect(_textOf(tester, 'stat-endless-games'), '0');
+      expect(_key('stat-endless-best-tr'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
@@ -5299,24 +5396,35 @@ void main() {
     for (final size in _phoneViewports) {
       final name = '${size.width.toInt()}x${size.height.toInt()}';
 
-      testWidgets('the home screen fits $name', (tester) async {
-        await _pumpApp(
-          tester,
-          services: _services(recorder: _Recorder(canVibrate: false)),
-          size: size,
-        );
-        await tester.pump();
+      for (final endless in [false, true]) {
+        testWidgets('the home screen ${endless ? 'with the endless mode ' : ''}'
+            'fits $name', (tester) async {
+          await _pumpApp(
+            tester,
+            services: _services(
+              recorder: _Recorder(canVibrate: false),
+              endless: endless,
+            ),
+            size: size,
+          );
+          await tester.pump();
 
-        expect(tester.takeException(), isNull);
-        final play = tester.getRect(_key('play-main'));
-        expect(play.left, greaterThanOrEqualTo(0));
-        expect(play.right, lessThanOrEqualTo(size.width));
-        for (final key in ['open-map', 'play-endless', 'toggle-sound']) {
-          final target = tester.getSize(_key(key));
-          expect(target.height, greaterThanOrEqualTo(44), reason: key);
-          expect(target.width, greaterThanOrEqualTo(44), reason: key);
-        }
-      });
+          expect(tester.takeException(), isNull);
+          final play = tester.getRect(_key('play-main'));
+          expect(play.left, greaterThanOrEqualTo(0));
+          expect(play.right, lessThanOrEqualTo(size.width));
+          expect(_key('play-endless'), endless ? findsOneWidget : findsNothing);
+          for (final key in [
+            'open-map',
+            if (endless) 'play-endless',
+            'toggle-sound',
+          ]) {
+            final target = tester.getSize(_key(key));
+            expect(target.height, greaterThanOrEqualTo(44), reason: key);
+            expect(target.width, greaterThanOrEqualTo(44), reason: key);
+          }
+        });
+      }
 
       testWidgets('the home screen with the privacy options fits $name', (
         tester,
@@ -5431,7 +5539,7 @@ void main() {
           tester,
           _level(id: 10),
           script: _twoWords,
-          services: _services(progress: _progressAfter(9)),
+          services: _services(progress: _progressAfter(9), endless: true),
           size: size,
         );
         await _move(tester, state.view, 0, 2);

@@ -93,20 +93,19 @@ abstract final class LevelLessons {
         'Her harfin köşesinde puanı yazar. Az bulunan harfler daha çok puan '
         'getirir.',
     'stone':
-        'Taş kelimeye girmez. Yanındaki bir harf patlayınca kırılır. '
+        'Taş kelimeye girmez. Yanında bir kelime kurulunca kırılır. '
         'Bütün taşları kır.',
     'ice':
-        'Buzlu harf kelimeye girmez. Yanında bir kelime patlayınca buz '
+        'Buzlu harf kelimeye girmez. Yanında bir kelime kurulunca buz '
         'kırılır, harf serbest kalır.',
     'longGoal':
         'Bu bölümde hedefe yalnızca 4 ve daha çok harfli kelimeler sayılır. '
-        'Kısa kelimeler yine patlar, yer açar.',
+        'Kısa kelimeler yine tahtadan kalkar, yer açar.',
     'lock':
-        'Kilitli harf kelimeye girer. İçinde olduğu kelime patlayınca '
+        'Kilitli harf kelimeye girer. İçinde olduğu kelime kurulunca '
         'kilit de gider.',
-    'ice2':
-        'Çift katlı buz iki kez kırılmalı: yanında iki ayrı patlama gerekir.',
+    'ice2': 'Çift katlı buz iki kez kırılmalı: yanında iki ayrı kelime kur.',
     'minLen4':
-        'Bu bölümde 3 harfli kelimeler patlamaz. En az 4 harfli kelime kur.',
+        'Bu bölümde 3 harfli kelimeler sayılmaz. En az 4 harfli kelime kur.',
   };
 }

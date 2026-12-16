@@ -64,9 +64,11 @@ yine oynanırsa seri 1 artar; bir gün atlanırsa seri biter ve sonraki oyunda
 ## İstatistik ekranı
 
 Ana ekrandaki **İstatistikler** düğmesi: toplam kelime, günlük seri (şimdiki
-ve en iyi), en uzun kelime, tamamlanan bölüm, toplam yıldız, sonsuz modda dil
-başına en iyi puan, en uzun zincir, sonsuz oyun sayısı ve kelime
-uzunluklarının dağılımı.
+ve en iyi), en uzun kelime, tamamlanan bölüm, toplam yıldız, en uzun zincir,
+Kapışma galibiyeti (ve yenilen rakip sayısı) ve kelime uzunluklarının
+dağılımı. Sonsuz modun açık olduğu derlemede (`Features.endless`) dil başına
+en iyi sonsuz mod puanı ve sonsuz oyun sayısı da görünür; kapalıyken kayıtta
+durur ama gösterilmez.
 
 ## Ölçüm olayları
 
@@ -95,8 +97,8 @@ Oyun içi olayların hepsinde `mode` (`map` / `bonus` / `endless` / `duel`) ve
 | `joker_earned` | Joker kazanılınca | `type`, `source` (`bonus` / `three_star` / `streak` / `long_word` / `daily` / `ad` / `tutorial`), `overflow` |
 | `daily_gift` | Günlük hediye alınınca | `cycle_day`, `streak` |
 | `bonus_start`, `bonus_end` | Bonus başlayınca ve bitince | `bonus`; bitişte `score`, `tier`, `words`, `longest`, `ended_by` (`no_words` / `player`) |
-| `endless_unlocked` | 10. bölüm ilk kez bitince | `level` |
-| `endless_start`, `endless_end` | Sonsuz oyun başlayınca ve bitince | bitişte `score`, `stage`, `words`, `duration_s`, `continued`, `best` |
+| `endless_unlocked` | 10. bölüm ilk kez bitince (yalnızca sonsuz modun açık olduğu derlemede) | `level` |
+| `endless_start`, `endless_end` | Sonsuz oyun başlayınca ve bitince (mod kapalıyken oyun açılamadığı için gitmez) | bitişte `score`, `stage`, `words`, `duration_s`, `continued`, `best` |
 | `duel_start` | Kapışma oyunu başlayınca | `rival` (rakibin numarası; iki kişilik oyunda 0), `starts` (ilk hamle ilk tarafta mı) |
 | `duel_end` | Kapışma oyunu bitince | `rival`, `result` (ilk taraf için `win` / `loss` / `draw`; bilgisayara karşı ilk taraf oyuncudur), `score`, `rival_score`, `words`, `rival_words`, `turns`, `duration_s`, `opened` (yalnızca galibiyet yeni bir rakip açtıysa: onun numarası) |
 | `duel_quit` | Bitmemiş Kapışma oyunundan çıkılınca | `rival`, `turns`, `score`, `rival_score` |
