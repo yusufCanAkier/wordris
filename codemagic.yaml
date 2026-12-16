@@ -59,8 +59,17 @@ workflows:
             echo "Codemagic'te Integrations > Developer Portal altında 'wordris' adıyla kayıtlı olmalı (docs/ios.md)."
             exit 1
           fi
+          # The name the built app and its executable carry; "Paket denetimi"
+          # holds the package to it.
+          APP_PRODUCT_NAME="$(sed -n 's/^WORDRIS_PRODUCT_NAME *= *//p' ios/AppIdentity.xcconfig | tr -d '[:space:]')"
+          if [ -z "$APP_PRODUCT_NAME" ]; then
+            echo "HATA: ios/AppIdentity.xcconfig içinde WORDRIS_PRODUCT_NAME yok ya da boş (docs/ios.md)."
+            exit 1
+          fi
           echo "BUNDLE_ID=$BUNDLE_ID" >> "$CM_ENV"
+          echo "APP_PRODUCT_NAME=$APP_PRODUCT_NAME" >> "$CM_ENV"
           echo "Bundle kimliği: $BUNDLE_ID"
+          echo "Uygulamanın ve çalıştırılabilir dosyanın adı: $APP_PRODUCT_NAME"
 
       # Without the three variables the build shows Google's trial ads.
       - name: Reklam kimlikleri
@@ -128,7 +137,8 @@ workflows:
           if ! python3 ios/ci_scripts/check_ipa.py build/ios/ipa/*.ipa \
             --bundle-id "$BUNDLE_ID" \
             --build-number "$IOS_BUILD_NUMBER" \
-            --version "$VERSION"; then
+            --version "$VERSION" \
+            --product-name "$APP_PRODUCT_NAME"; then
             mkdir -p build/ios/refused
             mv build/ios/ipa/*.ipa build/ios/refused/
             exit 1

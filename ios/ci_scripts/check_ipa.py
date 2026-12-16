@@ -9,6 +9,9 @@ sources:
     GADApplicationIdentifier (the ad software ends the app without one), the
     tracking usage text, the SKAdNetwork list, the launch screen, the scene
     manifest, and the bundle identifier, version and build number asked for.
+  * The app folder and the executable carry the name asked for
+    (WORDRIS_PRODUCT_NAME in ios/AppIdentity.xcconfig), not the one every
+    Flutter project starts with.
   * The bundled copy of ios/AdIdentity.xcconfig, which the game reads its ad
     units from, names the same ad app as Info.plist.
   * The executable and the embedded frameworks: every framework they need
@@ -20,6 +23,7 @@ machine and in the tests (test/ios_package_check_test.dart).
 
 Usage:
   check_ipa.py <path to .ipa> [--bundle-id ID] [--build-number N] [--version V]
+               [--product-name NAME]
 
 When WORDRIS_ADMOB_APP_ID is set, the built identifier must be that one. The
 identifiers are never printed.
@@ -131,7 +135,14 @@ def xcconfig_value(text, name):
     return matches[0] if len(matches) == 1 else None
 
 
-def check(ipa, bundle_id=None, build_number=None, version=None, expected_app_id=None):
+def check(
+    ipa,
+    bundle_id=None,
+    build_number=None,
+    version=None,
+    expected_app_id=None,
+    product_name=None,
+):
     """Returns (errors, warnings, notes) for the .ipa at [ipa]."""
     errors, warnings, notes = [], [], []
 
@@ -265,9 +276,25 @@ def check(ipa, bundle_id=None, build_number=None, version=None, expected_app_id=
             elif wanted is not None and str(built) != str(wanted):
                 errors.append(f"{label} '{built}', beklenen '{wanted}'.")
 
+        # The name of what was built: the app folder and the executable in
+        # it. Both come from PRODUCT_NAME; a build that still carries the
+        # name of Flutter's template has not read ios/AppIdentity.xcconfig.
+        folder = app[len("Payload/") : -len(".app")]
+        executable = info.get("CFBundleExecutable")
+        if product_name is not None:
+            for built, label in (
+                (folder, "uygulama klasörünün adı"),
+                (executable, "çalıştırılabilir dosyanın adı (CFBundleExecutable)"),
+            ):
+                if built != product_name:
+                    errors.append(
+                        f"{label} '{built}', beklenen '{product_name}' "
+                        "(ios/AppIdentity.xcconfig, WORDRIS_PRODUCT_NAME)."
+                    )
+        notes.append(f"Uygulama: Payload/{folder}.app, çalıştırılabilir dosya: {executable}.")
+
         # ---- What the binaries need in order to load ------------------------
         minimum = version_tuple(info.get("MinimumOSVersion", "0"))
-        executable = info.get("CFBundleExecutable")
         binaries = {}
         if not executable or read(executable) is None:
             errors.append("uygulamanın çalıştırılabilir dosyası pakette yok.")
@@ -325,6 +352,7 @@ def main(arguments):
     parser.add_argument("--bundle-id")
     parser.add_argument("--build-number")
     parser.add_argument("--version")
+    parser.add_argument("--product-name")
     options = parser.parse_args(arguments)
 
     errors, warnings, notes = check(
@@ -332,6 +360,7 @@ def main(arguments):
         bundle_id=options.bundle_id,
         build_number=options.build_number,
         version=options.version,
+        product_name=options.product_name,
         # Compared as write_ad_identity.sh wrote it: without the spaces or
         # line ends a pasted value may carry.
         expected_app_id="".join(os.environ.get("WORDRIS_ADMOB_APP_ID", "").split()) or None,

@@ -2,7 +2,7 @@ name: wordris
 description: "Lettiko (kod adı wordris): rakiple aynı tahtada kelime oyunu"
 publish_to: none
 
-version: 1.0.0+3
+version: 1.0.0+4
 
 environment:
   sdk: ^3.14.2
@@ -35,7 +35,9 @@ dev_dependencies:
   url_launcher_platform_interface: ^2.3.2
 
 flutter:
-  uses-material-design: true
+  # The game draws its own signs (lib/app/kit/glyphs.dart) and uses none of
+  # Material's icons, so their font is not packed with the app.
+  uses-material-design: false
 
   assets:
     - assets/dict/

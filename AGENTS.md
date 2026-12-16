@@ -162,10 +162,19 @@ Kurallar:
   [docs/ios.md](docs/ios.md)). Android klasörü, paket kimliği belli olunca
   eklenecek; önce ekleme.
 - iOS uygulamasının kimliği (bundle kimliği, takım kimliği, simge altındaki
-  ad) yalnızca `ios/AppIdentity.xcconfig` içinde durur; Xcode projesine,
-  `Info.plist`'e ya da `codemagic.yaml`'a yazılmaz. Bundle kimliği
+  ad, paketin adı) yalnızca `ios/AppIdentity.xcconfig` içinde durur; Xcode
+  projesine, `Info.plist`'e ya da `codemagic.yaml`'a yazılmaz. Bundle kimliği
   (`com.diagrun.wordgame`) ve takım kimliği kullanıcının Apple hesabında
   kayıtlıdır; kullanıcı istemeden değiştirme.
+- Paketin içindeki uygulama klasörü ve çalıştırılabilir dosya `Lettiko` adını
+  taşır (`WORDRIS_PRODUCT_NAME` → `PRODUCT_NAME`), Flutter'ın hazır adı
+  `Runner`'ı değil. Xcode hedefi, şeması, proje dosyası ve `ios/Runner/`
+  klasörü `Runner` adıyla kalır: Flutter'ın araçları bunları bu adla arar;
+  yeniden adlandırma. `EXECUTABLE_NAME` ya da `PRODUCT_MODULE_NAME` ayrıca
+  yazılmaz. Ayrıntı: [docs/ios.md](docs/ios.md), "Paketin adı".
+- Material'ın simge yazı tipi pakete konmaz (`uses-material-design: false`).
+  Simge gereken yerde `GameIcon` / `Glyph` kullan (`lib/app/kit/glyphs.dart`);
+  `Icons.` ya da `Icon(` boş kutu çizer (`test/fonts_test.dart` denetler).
 - iOS derlemesi bu makinede denenemez (macOS ister). `ios/` ya da
   `codemagic.yaml` değişince `test/ios_project_test.dart` çalışmalı, PR'da
   neyin denenemediği yazılmalı. Derleme Codemagic'in ücretsiz dakikalarını
@@ -173,8 +182,9 @@ Kurallar:
   tetikleyici ekleme.
 - Bulut derlemesi çıkan paketi yüklemeden önce denetler
   (`ios/ci_scripts/check_ipa.py`, "Paket denetimi" adımı): reklam uygulama
-  kimliği, iOS'un istediği `Info.plist` alanları ve cihazda bulunmayacak
-  zorunlu kitaplıklar. Bu adımı kaldırma ya da hatasını uyarıya çevirme;
+  kimliği, iOS'un istediği `Info.plist` alanları, cihazda bulunmayacak
+  zorunlu kitaplıklar ve paketin adı. Bu adımı kaldırma ya da hatasını
+  uyarıya çevirme;
   açılışta kapanmaya yol açabilecek yeni bir şey eklenince (yeni `Info.plist`
   zorunluluğu, yeni sistem çerçevesi) denetime ve
   `test/ios_package_check_test.dart` dosyasına ekle. Bağlama ayarları

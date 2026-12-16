@@ -1,6 +1,6 @@
 // The one place where the iOS app's identity is set. Every target and build
-// configuration reads these three values; nothing else in the project names
-// the bundle identifier, the team or the display name.
+// configuration reads these four values; nothing else in the project names
+// the bundle identifier, the team, the display name or the product name.
 //
 // How to change them: docs/ios.md.
 
@@ -18,3 +18,12 @@ WORDRIS_TEAM_ID = 9TLRT2N8SF
 // uses in its own prompts and in Settings. The same name is in
 // lib/app/app_name.dart and in web/.
 WORDRIS_DISPLAY_NAME = Lettiko
+
+// The name of the built app: the folder inside the package (Lettiko.app),
+// the executable in it and the Swift module of the app's own code. The
+// player never sees it. The Xcode target, the scheme and the folders of the
+// project keep the name Flutter's tools look for (Runner); only what is
+// built carries this one. Letters and digits only: it is a file name and a
+// Swift module name, so no spaces and no Turkish letters, whatever the
+// display name becomes.
+WORDRIS_PRODUCT_NAME = Lettiko
