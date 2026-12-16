@@ -8,9 +8,9 @@ import '../app_name.dart';
 import '../build_info.dart';
 import '../game_mode.dart';
 import '../launch_options.dart';
+import '../light_theme.dart';
 import '../services/app_services.dart';
 import '../services/links.dart';
-import '../theme.dart';
 import 'bonus_screen.dart';
 import 'duel_screen.dart';
 import 'endless_screen.dart';
@@ -145,32 +145,35 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _confirmReset() async {
     final reset = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        key: const ValueKey('confirm-reset'),
-        backgroundColor: WordrisColors.panel,
-        title: const Text('İlerleme sıfırlansın mı?'),
-        content: const Text(
-          'Bölümler, yıldızlar, en iyi puanlar, jokerler ve istatistikler '
-          'silinir; oyun 1. bölümden başlar. Ses, titreşim ve dil ayarları '
-          'kalır. Bu geri alınamaz.',
-        ),
-        actions: [
-          TextButton(
-            key: const ValueKey('confirm-reset-no'),
-            style: TextButton.styleFrom(minimumSize: const Size(0, 48)),
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Vazgeç'),
+      builder: (context) => Theme(
+        data: _theme,
+        child: AlertDialog(
+          key: const ValueKey('confirm-reset'),
+          backgroundColor: LightColors.card,
+          title: const Text('İlerleme sıfırlansın mı?'),
+          content: const Text(
+            'Bölümler, yıldızlar, en iyi puanlar, jokerler ve istatistikler '
+            'silinir; oyun 1. bölümden başlar. Ses, titreşim ve dil ayarları '
+            'kalır. Bu geri alınamaz.',
           ),
-          FilledButton(
-            key: const ValueKey('confirm-reset-yes'),
-            style: FilledButton.styleFrom(
-              minimumSize: const Size(0, 48),
-              backgroundColor: WordrisColors.danger,
+          actions: [
+            TextButton(
+              key: const ValueKey('confirm-reset-no'),
+              style: TextButton.styleFrom(minimumSize: const Size(0, 48)),
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Vazgeç'),
             ),
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Sıfırla'),
-          ),
-        ],
+            FilledButton(
+              key: const ValueKey('confirm-reset-yes'),
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(0, 48),
+                backgroundColor: LightColors.danger,
+              ),
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('Sıfırla'),
+            ),
+          ],
+        ),
       ),
     );
     if (reset != true || !mounted) return;
@@ -255,8 +258,16 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  /// The look under trial; the screens this one opens keep the app's theme.
+  static final _theme = buildLightTheme();
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Theme(
+    data: _theme,
+    child: Builder(builder: _buildScreen),
+  );
+
+  Widget _buildScreen(BuildContext context) {
     final feedback = _services.feedback;
     final settings = feedback.settings;
     final canVibrate = feedback.haptics.isAvailable;
@@ -274,23 +285,14 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Text(
-                      appName,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 46,
-                        fontWeight: FontWeight.w700,
-                        color: WordrisColors.accent,
-                        height: 1,
-                      ),
-                    ),
+                    const _Wordmark(),
                     const SizedBox(height: 6),
                     const Text(
                       'Harfleri düşür, kelimeleri patlat',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 15,
-                        color: WordrisColors.textMuted,
+                        color: LightColors.inkMuted,
                       ),
                     ),
                     const SizedBox(height: 22),
@@ -413,7 +415,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         textAlign: TextAlign.end,
                         style: TextStyle(
                           fontSize: 12,
-                          color: WordrisColors.textMuted,
+                          color: LightColors.inkMuted,
                         ),
                       ),
                     ],
@@ -449,7 +451,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         key: const ValueKey('reset-progress'),
                         style: TextButton.styleFrom(
                           minimumSize: const Size(0, 48),
-                          foregroundColor: WordrisColors.textMuted,
+                          foregroundColor: LightColors.inkMuted,
                         ),
                         onPressed: _confirmReset,
                         icon: const Icon(Icons.restart_alt_rounded),
@@ -462,7 +464,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           key: const ValueKey('privacy-options'),
                           style: TextButton.styleFrom(
                             minimumSize: const Size(0, 48),
-                            foregroundColor: WordrisColors.textMuted,
+                            foregroundColor: LightColors.inkMuted,
                           ),
                           onPressed: _services.adConsent.showPrivacyOptions,
                           icon: const Icon(Icons.privacy_tip_rounded),
@@ -480,7 +482,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       style: TextStyle(
                         fontSize: 12,
                         height: 1.35,
-                        color: WordrisColors.textMuted,
+                        color: LightColors.inkMuted,
                       ),
                     ),
                     const SizedBox(height: 6),
@@ -512,7 +514,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 12,
-                        color: WordrisColors.textMuted,
+                        color: LightColors.inkMuted,
                       ),
                     ),
                   ],
@@ -542,15 +544,16 @@ class _GiftNote extends StatelessWidget {
       key: const ValueKey('daily-gift'),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: WordrisColors.panel,
-        borderRadius: BorderRadius.circular(12),
+        color: LightColors.card,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: LightColors.cardEdge, width: 1.5),
       ),
       child: Row(
         children: [
           const Icon(
             Icons.card_giftcard_rounded,
             size: 20,
-            color: WordrisColors.wild,
+            color: LightColors.coral,
           ),
           const SizedBox(width: 8),
           Expanded(
@@ -561,13 +564,75 @@ class _GiftNote extends StatelessWidget {
                         '${given.join(' ve ')}',
               style: const TextStyle(
                 fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: WordrisColors.textPrimary,
+                fontWeight: FontWeight.w700,
+                color: LightColors.ink,
               ),
             ),
           ),
         ],
       ),
+    );
+  }
+}
+
+/// The name of the game under two discs of the board, one in each of its
+/// two colours.
+class _Wordmark extends StatelessWidget {
+  const _Wordmark();
+
+  static Widget _disc(Color face, Color rim) => Container(
+    width: 38,
+    height: 42,
+    alignment: Alignment.topCenter,
+    decoration: BoxDecoration(
+      color: rim,
+      borderRadius: BorderRadius.circular(21),
+      border: Border.all(
+        color: LightColors.ground,
+        width: 3,
+        strokeAlign: BorderSide.strokeAlignOutside,
+      ),
+    ),
+    child: Container(
+      width: 38,
+      height: 38,
+      decoration: BoxDecoration(color: face, shape: BoxShape.circle),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        SizedBox(
+          width: 66,
+          height: 42,
+          child: Stack(
+            children: [
+              Positioned(
+                left: 0,
+                child: _disc(LightColors.disc, LightColors.discEdge),
+              ),
+              Positioned(
+                right: 0,
+                child: _disc(LightColors.coral, LightColors.coralEdge),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+        const Text(
+          appName,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 48,
+            fontWeight: FontWeight.w900,
+            letterSpacing: -0.5,
+            color: LightColors.disc,
+            height: 1,
+          ),
+        ),
+      ],
     );
   }
 }
@@ -583,16 +648,17 @@ class _SectionLabel extends StatelessWidget {
       text,
       style: const TextStyle(
         fontSize: 12,
-        fontWeight: FontWeight.w600,
+        fontWeight: FontWeight.w700,
         letterSpacing: 1.2,
-        color: WordrisColors.textMuted,
+        color: LightColors.inkMuted,
       ),
     );
   }
 }
 
 /// One of the two big ways in. The [leading] one is the largest thing on
-/// the screen and wears the accent colour; the other stands under it.
+/// the screen and is drawn like a disc of the board, a round shape on a
+/// darker rim; the other stands under it as a white card.
 class _PlayButton extends StatelessWidget {
   const _PlayButton({
     required this.id,
@@ -616,16 +682,19 @@ class _PlayButton extends StatelessWidget {
   final bool leading;
   final VoidCallback onTap;
 
+  static const _rim = 6.0;
+
   @override
   Widget build(BuildContext context) {
-    final ink = leading ? WordrisColors.tileText : WordrisColors.textPrimary;
-    return Material(
-      color: leading ? WordrisColors.accent : WordrisColors.panel,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(22),
+    final ink = leading ? LightColors.onDisc : LightColors.ink;
+    final onBadge = leading ? LightColors.onDisc : LightColors.disc;
+    final badge = leading ? 56.0 : 44.0;
+    final button = Material(
+      color: leading ? LightColors.disc : LightColors.card,
+      shape: StadiumBorder(
         side: leading
             ? BorderSide.none
-            : const BorderSide(color: WordrisColors.accent, width: 1.5),
+            : const BorderSide(color: LightColors.cardEdge, width: 1.5),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -633,59 +702,79 @@ class _PlayButton extends StatelessWidget {
         onTap: onTap,
         child: SizedBox(
           height: leading ? 84 : 66,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              if (loading)
-                SizedBox(
-                  width: 28,
-                  height: 28,
-                  child: CircularProgressIndicator(strokeWidth: 3, color: ink),
-                )
-              else
-                Icon(
-                  icon,
-                  size: leading ? 44 : 34,
-                  color: leading ? ink : WordrisColors.accent,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Container(
+                  width: badge,
+                  height: badge,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: leading ? LightColors.coral : LightColors.wellLit,
+                    shape: BoxShape.circle,
+                  ),
+                  child: loading
+                      ? SizedBox(
+                          width: badge * 0.46,
+                          height: badge * 0.46,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 3,
+                            color: onBadge,
+                          ),
+                        )
+                      : Icon(icon, size: badge * 0.7, color: onBadge),
                 ),
-              const SizedBox(width: 6),
-              Flexible(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      maxLines: 1,
-                      style: TextStyle(
-                        fontSize: leading ? 30 : 22,
-                        fontWeight: FontWeight.w700,
-                        height: 1.1,
-                        color: ink,
-                      ),
-                    ),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        detail,
-                        key: ValueKey(detailKey),
+                const SizedBox(width: 14),
+                Flexible(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
                         maxLines: 1,
                         style: TextStyle(
-                          fontSize: leading ? 14 : 13,
-                          fontWeight: FontWeight.w600,
-                          height: 1.2,
-                          color: leading ? ink : WordrisColors.textMuted,
+                          fontSize: leading ? 30 : 22,
+                          fontWeight: FontWeight.w900,
+                          height: 1.1,
+                          color: ink,
                         ),
                       ),
-                    ),
-                  ],
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          detail,
+                          key: ValueKey(detailKey),
+                          maxLines: 1,
+                          style: TextStyle(
+                            fontSize: leading ? 14 : 13,
+                            fontWeight: FontWeight.w700,
+                            height: 1.2,
+                            color: leading ? ink : LightColors.inkMuted,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(width: 14),
-            ],
+              ],
+            ),
           ),
         ),
+      ),
+    );
+    if (!leading) return button;
+    return DecoratedBox(
+      decoration: const ShapeDecoration(
+        color: LightColors.discEdge,
+        shape: StadiumBorder(),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: _rim),
+        child: button,
       ),
     );
   }
@@ -715,13 +804,16 @@ class _SideEntry extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: WordrisColors.panel,
-      borderRadius: BorderRadius.circular(18),
+      color: LightColors.card,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(24),
+        side: const BorderSide(color: LightColors.cardEdge, width: 1.5),
+      ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+          padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -737,9 +829,7 @@ class _SideEntry extends StatelessWidget {
                     Icon(
                       icon,
                       size: 22,
-                      color: dimmed
-                          ? WordrisColors.textMuted
-                          : WordrisColors.accent,
+                      color: dimmed ? LightColors.inkMuted : LightColors.coral,
                     ),
                   const SizedBox(width: 6),
                   Expanded(
@@ -751,10 +841,10 @@ class _SideEntry extends StatelessWidget {
                         maxLines: 1,
                         style: TextStyle(
                           fontSize: 17,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w900,
                           color: dimmed
-                              ? WordrisColors.textMuted
-                              : WordrisColors.textPrimary,
+                              ? LightColors.inkMuted
+                              : LightColors.ink,
                         ),
                       ),
                     ),
@@ -767,7 +857,7 @@ class _SideEntry extends StatelessWidget {
                 style: const TextStyle(
                   fontSize: 12.5,
                   height: 1.25,
-                  color: WordrisColors.textMuted,
+                  color: LightColors.inkMuted,
                 ),
               ),
             ],
@@ -798,23 +888,25 @@ class _Toggle extends StatelessWidget {
   Widget build(BuildContext context) {
     final enabled = onChanged != null;
     final color = !enabled
-        ? WordrisColors.textMuted.withValues(alpha: 0.5)
-        : (value ? WordrisColors.textPrimary : WordrisColors.textMuted);
+        ? LightColors.inkMuted.withValues(alpha: 0.5)
+        : (value ? LightColors.ink : LightColors.inkMuted);
     return Semantics(
       toggled: value,
       button: true,
       enabled: enabled,
       label: label,
       child: Material(
-        color: WordrisColors.panel,
-        borderRadius: BorderRadius.circular(14),
+        color: LightColors.card,
+        shape: const StadiumBorder(
+          side: BorderSide(color: LightColors.cardEdge, width: 1.5),
+        ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: enabled ? () => onChanged!(!value) : null,
           child: SizedBox(
             height: 48,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 14),
               child: Row(
                 children: [
                   Icon(icon, size: 20, color: color),
@@ -826,7 +918,7 @@ class _Toggle extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 14.5,
-                        fontWeight: FontWeight.w600,
+                        fontWeight: FontWeight.w700,
                         color: color,
                       ),
                     ),
@@ -835,8 +927,8 @@ class _Toggle extends StatelessWidget {
                     value ? 'Açık' : 'Kapalı',
                     style: TextStyle(
                       fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: value && enabled ? WordrisColors.matched : color,
+                      fontWeight: FontWeight.w700,
+                      color: value && enabled ? LightColors.matchedEdge : color,
                     ),
                   ),
                 ],
