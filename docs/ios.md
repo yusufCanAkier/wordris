@@ -18,6 +18,7 @@ Dosya: `ios/AppIdentity.xcconfig`
 | `WORDRIS_BUNDLE_ID` | `com.diagrun.wordgame` (Apple Developer'da kayıtlı) | İlk derleme yüklendikten sonra değişmez |
 | `WORDRIS_TEAM_ID` | `9TLRT2N8SF` | Değişmez. Mac'te ve Xcode Cloud'da derlemek için gerekir; Codemagic takımı imza dosyalarından alır |
 | `WORDRIS_DISPLAY_NAME` | `Lettiko` (mağaza adı) | Mağaza adı değişirse. Simgenin altındaki ad ve iPhone'un izin sorularında yazan ad budur; aynı ad `lib/app/app_name.dart` ve `web/` içinde de durur |
+| `WORDRIS_PRODUCT_NAME` | `Lettiko` | Paketin içindeki uygulama klasörünün (`Lettiko.app`), çalıştırılabilir dosyanın ve uygulamanın kendi Swift modülünün adı. Oyuncu görmez. Yalnızca harf ve rakam: boşluk ve Türkçe harf olmaz. Bkz. "Paketin adı" |
 
 Xcode projesi, `Info.plist` ve `codemagic.yaml` bu değerleri buradan okur;
 başka hiçbir yere yazılmaz (`test/ios_project_test.dart` bunu denetler).
@@ -26,6 +27,26 @@ derlemesi ilk adımda durur ve nedenini yazar.
 
 Bundle kimliği, ilk derleme App Store Connect'e yüklendikten sonra
 **değiştirilemez**. Oyuncu bu kimliği görmez; mağaza adından bağımsız seçilir.
+
+### Paketin adı
+
+Flutter'ın hazır projesinde çıkan uygulamanın adı her zaman `Runner`'dır:
+paketin içinde `Runner.app` klasörü ve `Runner` adlı çalıştırılabilir dosya.
+Bu oyunda ikisi de `Lettiko` adını taşır; uygulamanın kendi Swift sınıfları
+da (`AppDelegate`, `SceneDelegate`) `Lettiko` modülünde durur.
+
+- Ad `WORDRIS_PRODUCT_NAME` ile verilir; Xcode projesindeki uygulama hedefi
+  `PRODUCT_NAME` ayarını oradan alır. Çalıştırılabilir dosyanın ve modülün
+  adı ayrıca yazılmaz, `PRODUCT_NAME`'den türer.
+- **Hedefin, şemanın, proje dosyasının ve klasörlerin adı `Runner` kalır**
+  (`ios/Runner/`, `Runner.xcodeproj`, `Runner` şeması). Flutter'ın araçları
+  ve Codemagic bunları bu adla arar; yeniden adlandırma. Değişen yalnızca
+  derlemenin ürettiği şeyin adıdır.
+- Bundle kimliği, takım, App Store Connect'teki uygulama kaydı ve simgenin
+  altındaki ad bundan etkilenmez. Yeni derleme aynı uygulamanın yeni
+  derlemesi olarak yüklenir.
+- Bulut derlemesi çıkan paketin bu adı taşıdığını denetler ("Paket
+  denetimi"); `Runner` adıyla çıkan paket yüklenmez.
 
 ## Projede ayarlı olanlar
 
@@ -42,8 +63,9 @@ Bundle kimliği, ilk derleme App Store Connect'e yüklendikten sonra
 | İzleme izni metni | Türkçe ve İngilizce; telefonun diline göre | `ios/Runner/tr.lproj/`, `en.lproj/InfoPlist.strings` |
 | SKAdNetwork listesi | Google'ın yayımladığı 50 kimlik (9 Aralık 2026) | `Info.plist` |
 | Eklentiler | Swift Package Manager; `Podfile` yok | Flutter 3.50 varsayılanı |
-| Sürüm | `pubspec.yaml` içindeki `version` (şu an 1.0.0+3). Derleme numarasını bulut verir: TestFlight'taki en yüksek sürümün son derleme numarasının bir fazlası; sürüm yükselince kaldığı yerden saymaya devam eder. `+` işaretinden sonraki sayı alt sınırdır: derleme bundan küçük numara almaz | `pubspec.yaml`, `codemagic.yaml` |
+| Sürüm | `pubspec.yaml` içindeki `version` (şu an 1.0.0+4). Derleme numarasını bulut verir: TestFlight'taki en yüksek sürümün son derleme numarasının bir fazlası; sürüm yükselince kaldığı yerden saymaya devam eder. `+` işaretinden sonraki sayı alt sınırdır: derleme bundan küçük numara almaz | `pubspec.yaml`, `codemagic.yaml` |
 | Bağlama (linker) | `MarketplaceKit` zayıf bağlanır: Google'ın reklam yazılımı bu sistem çerçevesini ister, çerçeve ise iOS 17.4 ile geldi; zorunlu bağlanırsa uygulama daha eski iOS'ta açılmadan kapanır | `ios/Linking.xcconfig` |
+| Simge yazı tipi | Yok. Oyun kendi işaretlerini çizer (`lib/app/kit/glyphs.dart`); Material'ın simge yazı tipi pakete konmaz. `Icons.` kullanan bir yer eklenirse simge boş kutu görünür; `test/fonts_test.dart` bunu denetler | `pubspec.yaml` (`uses-material-design: false`) |
 | Gizlilik politikası | Ana ekranın altındaki "Gizlilik politikası" bağlantısı sayfayı telefonun tarayıcısında açar (App Review 5.1.1(i)). Aynı adres App Store Connect'teki "Privacy Policy URL" alanına yazılır | `lib/app/services/links.dart` |
 
 Simge, açılış görseli ve web simgeleri (`web/favicon.png`, `web/icons/`) aynı
@@ -63,8 +85,9 @@ yanıtları birlikte güncellenmelidir.
 
 `codemagic.yaml` içindeki `ios-testflight` iş akışı sırayla şunları yapar:
 
-1. **Kimlik denetimi.** Bundle kimliği yer tutucuysa ya da gizli değerler
-   eksikse durur ve eksik olanı yazar.
+1. **Kimlik denetimi.** Bundle kimliği yer tutucuysa, paketin adı
+   (`WORDRIS_PRODUCT_NAME`) boşsa ya da gizli değerler eksikse durur ve eksik
+   olanı yazar.
 2. **Reklam kimlikleri.** Codemagic değişkenlerindeki üç kimliği
    `ios/AdIdentity.xcconfig` dosyasına yazar; bkz. "Reklam kimlikleri".
 3. **Bağımlılıklar.** `flutter pub get`.
@@ -119,6 +142,7 @@ satırlarıyla durur, paket yükleme klasöründen çıkarılır
 | Codemagic'teki `WORDRIS_ADMOB_APP_ID` pakettekiyle aynı | Değişken verildiği hâlde paket deneme kimliğiyle çıkmasın |
 | `NSUserTrackingUsageDescription`, `SKAdNetworkItems`, açılış ekranı, sahne tanımı | İzleme sorusu açıklamasız sorulursa iOS uygulamayı kapatır; ötekiler eksikse uygulama açılmaz ya da reddedilir |
 | Bundle kimliği, sürüm ve derleme numarası istenenle aynı | Yanlış paket yüklenmesin |
+| Uygulama klasörünün ve çalıştırılabilir dosyanın adı `WORDRIS_PRODUCT_NAME` ile aynı | Paket Flutter'ın hazır adıyla (`Runner`) çıkmasın; bkz. "Paketin adı" |
 | Uygulamanın ve içindeki çerçevelerin **zorunlu** yüklediği kitaplıklar: en düşük iOS'ta (15.0) bulunmayan sistem çerçevesi (`MarketplaceKit`, iOS 17.4) ve pakete konmamış `@rpath` çerçevesi | Zorunlu bir kitaplık bulunamazsa uygulama, kendi kodu hiç çalışmadan kapanır; hata ekranı ya da kayıt çıkmaz |
 
 Paket Google'ın deneme kimlikleriyle çıkmışsa adım durmaz, `UYARI:` yazar.
@@ -343,6 +367,16 @@ yazıldı; ilk bulut derlemesinde görülecek:
   derleme arasında reklam yazılımı değişebilir; açılışta kapanma gibi bir
   sorun derlemeden derlemeye çıkıp kaybolursa ilk bakılacak yer burasıdır.
 
+- Paketin adı (`WORDRIS_PRODUCT_NAME`): Xcode'un uygulamayı `Lettiko.app`
+  ve `Lettiko` adıyla üretmesi, Flutter'ın arşivi bu adla bulması
+  (`build/ios/archive/Lettiko.xcarchive`), uygulamanın yeni modül adıyla
+  açılması. Linux'ta bakılabilenler: `xcodeproj` aracı üç yapılandırmada da
+  `PRODUCT_NAME`'i `Lettiko` olarak çözüyor; Flutter 3.50.2'nin aracı arşivin
+  ve içindeki uygulamanın yolunu `PRODUCT_NAME`'den kuruyor (`Runner` yalnızca
+  ad okunamazsa kullandığı yedek); Codemagic'in imza aracı `PRODUCT_NAME`'e
+  bakmıyor. İlk kez 4. derlemede görülecek; bakılacak satırlar aşağıda,
+  "Paketin adı için" başlığındadır.
+
 Linux'ta denetlenebilenler denetlendi: Xcode projesi `xcodeproj` aracıyla
 açılıyor ve bundle kimliği `ios/AppIdentity.xcconfig`'ten çözülüyor;
 Codemagic'in imza ayarlayan aracı (`xcode-project use-profiles`) sahte bir
@@ -353,6 +387,46 @@ Ses tarafında: üretilen ses dosyaları Chrome'un ürettiği sesle karşılaşt
 sahte bir cihazla test edildi (`test/sound_test.dart`).
 
 ## İlk derlemede bakılacaklar
+
+### Paketin adı için (4. derleme)
+
+Codemagic'teki derleme günlüğünde, adım adım:
+
+1. **Kimlik denetimi** adımında şu satır çıkmalı:
+   `Uygulamanın ve çalıştırılabilir dosyanın adı: Lettiko`.
+2. **iOS derlemesi** adımı hatasız bitmeli. Günlükte
+   `✓ Built build/ios/archive/Lettiko.xcarchive` yazmalı (`Runner.xcarchive`
+   değil). Altındaki "App Settings Validation" bölümünde
+   `Version Number: 1.0.0`, `Display Name: Lettiko` ve
+   `Bundle Identifier: com.diagrun.wordgame` satırları olmalı;
+   `Invalid iOS archive. Does not contain Info.plist.` yazmamalı. Adım
+   `Built IPA to build/ios/ipa` ile biter.
+3. **Paket denetimi** adımında şu iki satır çıkmalı:
+   `Uygulama: Payload/Lettiko.app, çalıştırılabilir dosya: Lettiko.` ve
+   `Denetlenen dosyalar: Frameworks/…, Lettiko; en düşük iOS 15.0.`
+   (listede `Runner` geçmemeli). Adım `Paket denetimi temiz.` ile bitmeli.
+4. Adım `HATA: uygulama klasörünün adı 'Runner', beklenen 'Lettiko'` ya da
+   `HATA: çalıştırılabilir dosyanın adı (CFBundleExecutable) 'Runner'…` ile
+   durursa ad pakete ulaşmamış demektir; paket yüklenmez, düzeltme depoda
+   yapılır.
+5. Derleme **iOS derlemesi** adımında `Runner`, `Lettiko`, `PRODUCT_NAME`,
+   `SceneDelegate` ya da `module` kelimelerinden birini anan bir hatayla
+   durursa hata satırı ve üstündeki on satır yeterlidir.
+
+Telefonda (TestFlight):
+
+1. Uygulama **eski derlemenin üstüne güncelleme olarak** kurulmalı: ayrı bir
+   ikinci simge çıkmamalı, kayıt (bölüm ilerlemesi, jokerler, ayarlar)
+   yerinde durmalı.
+2. Uygulama açılmalı ve ana ekran gelmeli. Açılış görselinden sonra siyah
+   ya da boş ekranda kalırsa haber ver: ilk bakılacak yer, uygulamanın
+   Swift sınıflarının yeni modül adıyla bulunup bulunmadığıdır
+   (`Info.plist` içindeki `UISceneDelegateClassName`).
+3. Simgenin altındaki ad ve Ayarlar'daki ad yine `Lettiko` olmalı.
+4. Ekranlarda boş kutu gibi görünen bir simge olmamalı (simge yazı tipi
+   paketten çıkarıldı).
+
+### Ses ve titreşim için
 
 İlk TestFlight derlemesi telefona kurulunca, ses ve titreşim için:
 

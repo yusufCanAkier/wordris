@@ -46,6 +46,24 @@ void main() {
     }
     expect(pubspec, contains('- assets/fonts/Nunito-OFL.txt'));
   });
+
+  test('no icon font ships: the game draws its own signs', () {
+    expect(
+      File('pubspec.yaml').readAsStringSync(),
+      contains('  uses-material-design: false\n'),
+    );
+    // With the font gone, one of Material's icons would show as an empty
+    // box. Signs come from lib/app/kit/glyphs.dart.
+    final icon = RegExp(r'\bIcons\.\w|\bIcon\(|\bIconData\b|\bImageIcon\(');
+    for (final file in Directory('lib').listSync(recursive: true)) {
+      if (file is! File || !file.path.endsWith('.dart')) continue;
+      expect(
+        icon.hasMatch(file.readAsStringSync()),
+        isFalse,
+        reason: file.path,
+      );
+    }
+  });
 }
 
 String _name(File font) => font.uri.pathSegments.last;

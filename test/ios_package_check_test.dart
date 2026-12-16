@@ -17,9 +17,11 @@ void main() {
       'WORDRIS_AD_INTERSTITIAL = ca-app-pub-1234567890123456/2222222222\n';
   const marketplaceKit =
       '/System/Library/Frameworks/MarketplaceKit.framework/MarketplaceKit';
+  // WORDRIS_PRODUCT_NAME of ios/AppIdentity.xcconfig.
+  const productName = 'Lettiko';
 
   Map<String, Object> goodInfo() => {
-    'CFBundleExecutable': 'Runner',
+    'CFBundleExecutable': productName,
     'CFBundleIdentifier': 'com.diagrun.wordgame',
     'CFBundleShortVersionString': '1.0.0',
     'CFBundleVersion': '3',
@@ -88,6 +90,7 @@ void main() {
     String? bundledIdentity = identity,
     Map<String, bool>? executable,
     Set<String> frameworks = const {'Flutter', 'App'},
+    String builtAs = productName,
     List<String> arguments = const [
       '--bundle-id',
       'com.diagrun.wordgame',
@@ -95,10 +98,12 @@ void main() {
       '3',
       '--version',
       '1.0.0',
+      '--product-name',
+      productName,
     ],
     Map<String, String> environment = const {},
   }) {
-    const app = 'Payload/Runner.app';
+    final app = 'Payload/$builtAs.app';
     final archive = Archive()
       ..addFile(
         ArchiveFile.string(
@@ -109,7 +114,7 @@ void main() {
       )
       ..addFile(
         ArchiveFile.bytes(
-          '$app/Runner',
+          '$app/$builtAs',
           machO(executable ?? {flutter: true, dartCode: true, uiKit: true}),
         ),
       );
@@ -154,6 +159,12 @@ void main() {
 
       expect(result.exitCode, 0, reason: '${result.stdout}${result.stderr}');
       expect(result.stdout, contains('Paket denetimi temiz.'));
+      expect(
+        result.stdout,
+        contains(
+          'Uygulama: Payload/Lettiko.app, çalıştırılabilir dosya: Lettiko.',
+        ),
+      );
       expect(result.stdout, isNot(contains('HATA')));
       expect(result.stdout, isNot(contains('UYARI')));
       expect('${result.stdout}${result.stderr}', isNot(contains('1234567890')));
@@ -260,6 +271,52 @@ void main() {
       );
     });
 
+    test('refuses a package that still carries the name every Flutter '
+        'project starts with', () {
+      // Built without the product name of ios/AppIdentity.xcconfig.
+      final template = check(
+        info: goodInfo()..['CFBundleExecutable'] = 'Runner',
+        builtAs: 'Runner',
+      );
+      expectRefused(template, "uygulama klasörünün adı 'Runner'");
+      expectRefused(template, "(CFBundleExecutable) 'Runner'");
+      expectRefused(template, "beklenen 'Lettiko'");
+
+      // The folder alone, and the executable alone.
+      expectRefused(
+        check(builtAs: 'Runner'),
+        "uygulama klasörünün adı 'Runner'",
+      );
+      final executable = check(
+        info: goodInfo()..['CFBundleExecutable'] = 'Runner',
+      );
+      expectRefused(executable, "(CFBundleExecutable) 'Runner'");
+      expect(executable.stdout, isNot(contains('uygulama klasörünün adı')));
+    });
+
+    test('asks for the name ios/AppIdentity.xcconfig gives', () {
+      expect(
+        File('ios/AppIdentity.xcconfig').readAsStringSync(),
+        contains('WORDRIS_PRODUCT_NAME = $productName\n'),
+      );
+    });
+
+    test('says what the package is called when no name is asked for', () {
+      final result = check(
+        info: goodInfo()..['CFBundleExecutable'] = 'Runner',
+        builtAs: 'Runner',
+        arguments: const [],
+      );
+
+      expect(result.exitCode, 0, reason: '${result.stdout}${result.stderr}');
+      expect(
+        result.stdout,
+        contains(
+          'Uygulama: Payload/Runner.app, çalıştırılabilir dosya: Runner.',
+        ),
+      );
+    });
+
     test('refuses a system framework the oldest supported iOS lacks', () {
       final needsIt = {flutter: true, dartCode: true, marketplaceKit: true};
 
@@ -324,6 +381,7 @@ void main() {
       expect(workflow.indexOf(step), lessThan(workflow.indexOf('artifacts:')));
       expect(workflow, contains(r'--bundle-id "$BUNDLE_ID"'));
       expect(workflow, contains(r'--build-number "$IOS_BUILD_NUMBER"'));
+      expect(workflow, contains(r'--product-name "$APP_PRODUCT_NAME"'));
       expect(workflow, contains('mv build/ios/ipa/*.ipa build/ios/refused/'));
       expect(workflow, contains('- build/ios/ipa/*.ipa'));
     });

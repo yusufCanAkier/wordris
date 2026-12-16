@@ -21,6 +21,7 @@ void main() {
         'WORDRIS_BUNDLE_ID',
         'WORDRIS_TEAM_ID',
         'WORDRIS_DISPLAY_NAME',
+        'WORDRIS_PRODUCT_NAME',
       ]) {
         expect(
           RegExp('^$name *=', multiLine: true).allMatches(identity),
@@ -66,6 +67,131 @@ void main() {
           reason: key,
         );
       }
+    });
+  });
+
+  group('the name of the built app', () {
+    final project = read('ios/Runner.xcodeproj/project.pbxproj');
+    final scheme = read(
+      'ios/Runner.xcodeproj/xcshareddata/xcschemes/Runner.xcscheme',
+    );
+    final productName = RegExp(
+      r'^WORDRIS_PRODUCT_NAME = (.*)$',
+      multiLine: true,
+    ).firstMatch(read('ios/AppIdentity.xcconfig'))!.group(1)!;
+
+    test('is the game\'s own, not the one every Flutter project starts '
+        'with', () {
+      expect(productName, 'Lettiko');
+      // It becomes a file name and a Swift module name.
+      expect(productName, matches(RegExp(r'^[A-Za-z][A-Za-z0-9]*$')));
+    });
+
+    test('reaches the app target from ios/AppIdentity.xcconfig', () {
+      // Three build configurations of the app, three of its test bundle.
+      expect(setting(project, 'PRODUCT_NAME').toList()..sort(), [
+        for (var i = 0; i < 3; i++) r'"$(TARGET_NAME)"',
+        for (var i = 0; i < 3; i++) r'"$(WORDRIS_PRODUCT_NAME)"',
+      ]);
+      final ofTheApp = RegExp(
+        r'buildSettings = \{[^}]*INFOPLIST_FILE = Runner/Info\.plist;[^}]*\}',
+      ).allMatches(project);
+      expect(ofTheApp, hasLength(3));
+      for (final block in ofTheApp) {
+        expect(
+          block.group(0),
+          contains(r'PRODUCT_NAME = "$(WORDRIS_PRODUCT_NAME)";'),
+        );
+      }
+      // The test bundle is loaded into the app under the same name.
+      expect(setting(project, 'TEST_HOST').toSet(), {
+        r'"$(BUILT_PRODUCTS_DIR)/$(WORDRIS_PRODUCT_NAME).app/'
+            r'$(BUNDLE_EXECUTABLE_FOLDER_PATH)/$(WORDRIS_PRODUCT_NAME)"',
+      });
+    });
+
+    test('is written nowhere else in the Xcode project', () {
+      expect(project, isNot(contains(productName)));
+      expect(scheme, isNot(contains(productName)));
+      // The executable and the Swift module take their names from the
+      // product name; a setting of their own would part them from it.
+      for (final path in [
+        'ios/Runner.xcodeproj/project.pbxproj',
+        'ios/AppIdentity.xcconfig',
+        'ios/AdIdentity.xcconfig',
+        'ios/Linking.xcconfig',
+        'ios/Flutter/Debug.xcconfig',
+        'ios/Flutter/Release.xcconfig',
+      ]) {
+        expect(
+          read(path),
+          isNot(matches(RegExp(r'(EXECUTABLE_NAME|PRODUCT_MODULE_NAME)\s*='))),
+          reason: path,
+        );
+      }
+    });
+
+    test('is what Info.plist names as the executable and as the module of '
+        'the scene delegate', () {
+      final plist = read('ios/Runner/Info.plist');
+
+      expect(
+        plist,
+        matches(
+          RegExp(
+            r'<key>CFBundleExecutable</key>\s*'
+            r'<string>\$\(EXECUTABLE_NAME\)</string>',
+          ),
+        ),
+      );
+      expect(
+        plist,
+        matches(
+          RegExp(
+            r'<key>UISceneDelegateClassName</key>\s*'
+            r'<string>\$\(PRODUCT_MODULE_NAME\)\.SceneDelegate</string>',
+          ),
+        ),
+      );
+    });
+
+    test('is not expected to be Runner by any file of the app', () {
+      // The Swift module is no longer called Runner: nothing may ask for a
+      // class or a header of that module by name.
+      for (final file in [
+        ...Directory('ios/Runner').listSync(recursive: true),
+        ...Directory('ios/RunnerTests').listSync(recursive: true),
+      ].whereType<File>()) {
+        if (!RegExp(r'\.(swift|h|m|storyboard|plist)$').hasMatch(file.path)) {
+          continue;
+        }
+        final text = file.readAsStringSync();
+        for (final name in [
+          'customModule="Runner"',
+          'import Runner',
+          'Runner-Swift.h',
+          'Runner.AppDelegate',
+          'Runner.SceneDelegate',
+        ]) {
+          expect(text, isNot(contains(name)), reason: file.path);
+        }
+      }
+    });
+
+    test('leaves the target, the scheme and the project with the names '
+        'Flutter\'s tools look for', () {
+      expect(project, contains('name = Runner;'));
+      expect(project, contains('productName = Runner;'));
+      expect(scheme, contains('BlueprintName = "Runner"'));
+      expect(
+        scheme,
+        contains('ReferencedContainer = "container:Runner.xcodeproj"'),
+      );
+      expect(File('ios/Runner/Info.plist').existsSync(), isTrue);
+      expect(
+        read('codemagic.yaml'),
+        contains('--project ios/Runner.xcodeproj'),
+      );
     });
   });
 
@@ -337,7 +463,7 @@ void main() {
         'itself', () {
       expect(
         read('pubspec.yaml'),
-        matches(RegExp(r'^version: 1\.0\.0\+3$', multiLine: true)),
+        matches(RegExp(r'^version: 1\.0\.0\+4$', multiLine: true)),
       );
       expect(workflow, isNot(contains('--build-name')));
       expect(workflow, contains('get-latest-testflight-build-number'));
@@ -368,10 +494,11 @@ void main() {
         return (result.stdout as String).trim();
       }
 
-      expect(number(''), '3');
-      expect(number('1'), '3');
-      expect(number('2'), '3');
+      expect(number(''), '4');
+      expect(number('1'), '4');
+      expect(number('2'), '4');
       expect(number('3'), '4');
+      expect(number('4'), '5');
       expect(number('41'), '42');
     });
 
@@ -409,6 +536,23 @@ void main() {
     test('takes the bundle identifier from ios/AppIdentity.xcconfig', () {
       expect(workflow, contains('ios/AppIdentity.xcconfig'));
       expect(workflow, isNot(contains('com.example.wordris')));
+    });
+
+    test('takes the name of the built app from there too, and has the '
+        'package held to it', () {
+      expect(
+        workflow,
+        contains(
+          r"""APP_PRODUCT_NAME="$(sed -n 's/^WORDRIS_PRODUCT_NAME *= *//p' """
+          'ios/AppIdentity.xcconfig',
+        ),
+      );
+      expect(
+        workflow,
+        contains(r'echo "APP_PRODUCT_NAME=$APP_PRODUCT_NAME" >> "$CM_ENV"'),
+      );
+      expect(workflow, contains(r'--product-name "$APP_PRODUCT_NAME"'));
+      expect(workflow, isNot(contains('Lettiko')));
     });
   });
 }
