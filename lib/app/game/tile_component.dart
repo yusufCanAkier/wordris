@@ -6,7 +6,7 @@ import 'package:flutter/animation.dart' show Curve, Curves;
 import 'package:flutter/painting.dart' show FontWeight, TextStyle;
 import 'package:wordris_core/wordris_core.dart';
 
-import '../theme.dart';
+import '../light_theme.dart';
 
 enum TileLook {
   /// Resting on the board.
@@ -22,7 +22,8 @@ enum TileLook {
   falling,
 }
 
-/// One letter tile. Positioned by its centre so it can scale in place.
+/// One letter tile, drawn as a round disc with a rim beneath it. Positioned
+/// by its centre so it can scale in place.
 class TileComponent extends PositionComponent {
   TileComponent(this.tile, {required this.letterScore, required double cell})
     : kind = tile.kind,
@@ -53,7 +54,9 @@ class TileComponent extends PositionComponent {
 
   double _cell = 0;
   late TextPaint _letterPaint;
+  late TextPaint _darkLetterPaint;
   late TextPaint _scorePaint;
+  late TextPaint _longScorePaint;
 
   Vector2? _moveFrom;
   Vector2? _moveTo;
@@ -84,24 +87,19 @@ class TileComponent extends PositionComponent {
   void resize(double cell) {
     _cell = cell;
     size = Vector2.all(cell);
-    _letterPaint = TextPaint(
+    TextPaint paint(double fontSize, Color color) => TextPaint(
       style: TextStyle(
-        fontFamily: wordrisFont,
-        fontWeight: FontWeight.w700,
-        fontSize: cell * 0.56,
+        fontFamily: lightFont,
+        fontWeight: FontWeight.w900,
+        fontSize: fontSize,
         height: 1,
-        color: WordrisColors.tileText,
+        color: color,
       ),
     );
-    _scorePaint = TextPaint(
-      style: TextStyle(
-        fontFamily: wordrisFont,
-        fontWeight: FontWeight.w600,
-        fontSize: cell * 0.2,
-        height: 1,
-        color: WordrisColors.tileText.withValues(alpha: 0.55),
-      ),
-    );
+    _letterPaint = paint(cell * 0.5, LightColors.onDisc);
+    _darkLetterPaint = paint(cell * 0.5, LightColors.ink);
+    _scorePaint = paint(cell * 0.2, LightColors.ink);
+    _longScorePaint = paint(cell * 0.15, LightColors.ink);
   }
 
   /// Glides to [target]; a move already under way is replaced.
@@ -231,93 +229,87 @@ class TileComponent extends PositionComponent {
     final shakeOffset = _shakeTime >= 0
         ? math.sin(_shakeTime * 60) * _cell * 0.06 * (1 - _shakeTime / 0.3)
         : 0.0;
-    final inset = _cell * 0.05;
     final lip = _cell * 0.07;
-    final radius = Radius.circular(_cell * 0.18);
-    final body = Rect.fromLTWH(
-      inset + shakeOffset,
-      inset,
-      _cell - 2 * inset,
-      _cell - 2 * inset,
-    );
-    final top = Rect.fromLTWH(
-      body.left,
-      body.top,
-      body.width,
-      body.height - lip,
-    );
+    final radius = _cell * 0.42;
+    final center = Offset(_cell / 2 + shakeOffset, _cell / 2 - lip / 2);
 
     if (kind == TileKind.stone) {
-      _renderStone(canvas, body, top, radius);
+      _renderStone(canvas, center, radius, lip);
       return;
     }
 
     final (face, edge) = switch (look) {
       TileLook.normal => switch (kind) {
-        TileKind.ice ||
-        TileKind.ice2 => (WordrisColors.ice, WordrisColors.iceEdge),
-        TileKind.lock => (WordrisColors.lock, WordrisColors.lockEdge),
-        TileKind.wild => (WordrisColors.wild, WordrisColors.wildEdge),
-        _ => (WordrisColors.tile, WordrisColors.tileEdge),
+        TileKind.ice || TileKind.ice2 => (LightColors.ice, LightColors.iceEdge),
+        TileKind.lock => (LightColors.lock, LightColors.lockEdge),
+        TileKind.wild => (LightColors.wild, LightColors.wildEdge),
+        _ => (LightColors.disc, LightColors.discEdge),
       },
-      TileLook.selected => (WordrisColors.selected, WordrisColors.selectedEdge),
-      TileLook.matched => (WordrisColors.matched, WordrisColors.matchedEdge),
-      TileLook.falling => (WordrisColors.falling, WordrisColors.fallingEdge),
+      TileLook.selected => (LightColors.coral, LightColors.coralEdge),
+      TileLook.matched => (LightColors.matched, LightColors.matchedEdge),
+      TileLook.falling => (LightColors.falling, LightColors.fallingEdge),
     };
+    // The pale discs of the obstacles and the wild letter carry dark ink.
+    final pale = look == TileLook.normal && kind != TileKind.letter;
 
     if (beckon) {
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(body.inflate(_cell * 0.07), radius),
+      canvas.drawCircle(
+        center.translate(0, lip / 2),
+        radius + lip / 2 + _cell * 0.07,
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = _cell * 0.07
-          ..color = WordrisColors.textPrimary.withValues(
+          ..color = LightColors.coral.withValues(
             alpha: 0.55 + 0.45 * math.sin(_clock * 7),
           ),
       );
     }
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(body, radius),
-      Paint()..color = edge,
-    );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(top, radius),
-      Paint()..color = face,
-    );
+    canvas
+      ..drawCircle(center.translate(0, lip), radius, Paint()..color = edge)
+      ..drawCircle(center, radius, Paint()..color = face);
 
     if (kind == TileKind.wild && standsFor == null) {
-      _renderStar(canvas, top);
+      _renderStar(canvas, center);
     } else {
-      _letterPaint.render(
+      (pale ? _darkLetterPaint : _letterPaint).render(
         canvas,
         standsFor ?? tile.letter,
-        Vector2(top.center.dx, top.center.dy),
+        // The capitals sit high in their line; this centres them.
+        Vector2(center.dx, center.dy + _cell * 0.035),
         anchor: Anchor.center,
       );
     }
-    _scorePaint.render(
-      canvas,
-      '$letterScore',
-      Vector2(top.right - _cell * 0.09, top.bottom - _cell * 0.06),
-      anchor: Anchor.bottomRight,
-    );
 
     switch (kind) {
       case TileKind.ice:
-        _renderFrost(canvas, top, radius, layers: 1);
+        _renderFrost(canvas, center, radius, layers: 1);
       case TileKind.ice2:
-        _renderFrost(canvas, top, radius, layers: 2);
+        _renderFrost(canvas, center, radius, layers: 2);
       case TileKind.lock:
-        _renderPadlock(canvas, top);
+        _renderPadlock(canvas, center);
       case TileKind.letter || TileKind.stone || TileKind.wild:
         break;
     }
+    _renderScore(canvas, center, edge);
+  }
+
+  /// What the letter is worth, in a small dot on the rim of the disc.
+  void _renderScore(Canvas canvas, Offset center, Color colour) {
+    final dot = center.translate(_cell * 0.29, _cell * 0.31);
+    canvas
+      ..drawCircle(dot, _cell * 0.145, Paint()..color = colour)
+      ..drawCircle(dot, _cell * 0.118, Paint()..color = LightColors.onDisc);
+    (letterScore > 9 ? _longScorePaint : _scorePaint).render(
+      canvas,
+      '$letterScore',
+      Vector2(dot.dx, dot.dy + _cell * 0.012),
+      anchor: Anchor.center,
+    );
   }
 
   /// The face of a wild letter: a star where the letter would be.
-  void _renderStar(Canvas canvas, Rect top) {
-    final center = top.center;
-    final outer = _cell * 0.27;
+  void _renderStar(Canvas canvas, Offset center) {
+    final outer = _cell * 0.25;
     final inner = outer * 0.45;
     final path = Path();
     for (var point = 0; point < 10; point++) {
@@ -331,93 +323,91 @@ class TileComponent extends PositionComponent {
         path.lineTo(x, y);
       }
     }
-    canvas.drawPath(path..close(), Paint()..color = WordrisColors.tileText);
+    canvas.drawPath(path..close(), Paint()..color = LightColors.ink);
   }
 
-  void _renderStone(Canvas canvas, Rect body, Rect top, Radius radius) {
+  void _renderStone(Canvas canvas, Offset center, double radius, double lip) {
     canvas
-      ..drawRRect(
-        RRect.fromRectAndRadius(body, radius),
-        Paint()..color = WordrisColors.stoneEdge,
+      ..drawCircle(
+        center.translate(0, lip),
+        radius,
+        Paint()..color = LightColors.stoneEdge,
       )
-      ..drawRRect(
-        RRect.fromRectAndRadius(top, radius),
-        Paint()..color = WordrisColors.stone,
-      );
-    // A crack, so a stone never reads as an empty or unlit tile.
+      ..drawCircle(center, radius, Paint()..color = LightColors.stone);
+    // A crack, so a stone never reads as an empty or unlit disc.
     final crack = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = _cell * 0.035
+      ..strokeWidth = _cell * 0.04
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round
-      ..color = WordrisColors.stoneEdge;
-    final w = top.width;
-    final h = top.height;
+      ..color = LightColors.stoneEdge;
+    final left = center.dx - radius;
+    final top = center.dy - radius;
+    final side = radius * 2;
     canvas.drawPath(
       Path()
-        ..moveTo(top.left + w * 0.28, top.top + h * 0.2)
-        ..lineTo(top.left + w * 0.46, top.top + h * 0.44)
-        ..lineTo(top.left + w * 0.38, top.top + h * 0.62)
-        ..lineTo(top.left + w * 0.6, top.top + h * 0.82)
-        ..moveTo(top.left + w * 0.46, top.top + h * 0.44)
-        ..lineTo(top.left + w * 0.72, top.top + h * 0.36),
+        ..moveTo(left + side * 0.34, top + side * 0.18)
+        ..lineTo(left + side * 0.48, top + side * 0.44)
+        ..lineTo(left + side * 0.4, top + side * 0.62)
+        ..lineTo(left + side * 0.58, top + side * 0.84)
+        ..moveTo(left + side * 0.48, top + side * 0.44)
+        ..lineTo(left + side * 0.74, top + side * 0.38),
       crack,
     );
   }
 
-  /// A sheet of ice over the letter: the letter stays readable, the frame
-  /// says it cannot be used yet. Double ice wears a second frame.
+  /// A sheet of ice over the letter: the letter stays readable, the ring
+  /// says it cannot be used yet. Double ice wears a second ring.
   void _renderFrost(
     Canvas canvas,
-    Rect top,
-    Radius radius, {
+    Offset center,
+    double radius, {
     required int layers,
   }) {
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(top, radius),
-      Paint()..color = WordrisColors.frost.withValues(alpha: 0.28),
+    canvas.drawCircle(
+      center,
+      radius,
+      Paint()..color = LightColors.frost.withValues(alpha: 0.2),
     );
-    final frame = Paint()
+    final ring = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = _cell * 0.05
-      ..color = WordrisColors.frost;
+      ..color = LightColors.frost;
     for (var layer = 0; layer < layers; layer++) {
-      final inset = _cell * (0.025 + 0.085 * layer);
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(top.deflate(inset), radius),
-        frame,
-      );
+      canvas.drawCircle(center, radius - _cell * (0.025 + 0.085 * layer), ring);
     }
     final glint = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = _cell * 0.04
       ..strokeCap = StrokeCap.round
-      ..color = const Color(0xCCFFFFFF);
-    final corner = Offset(top.left + _cell * 0.2, top.top + _cell * 0.3);
+      ..color = const Color(0xE6FFFFFF);
+    // Close to the rim, clear of the widest letters.
+    final corner = center.translate(-_cell * 0.31, -_cell * 0.13);
     canvas
-      ..drawLine(corner, corner + Offset(_cell * 0.12, -_cell * 0.12), glint)
+      ..drawLine(corner, corner + Offset(_cell * 0.09, -_cell * 0.09), glint)
       ..drawLine(
-        corner + Offset(_cell * 0.09, _cell * 0.02),
-        corner + Offset(_cell * 0.15, -_cell * 0.04),
+        corner + Offset(_cell * 0.04, _cell * 0.06),
+        corner + Offset(_cell * 0.07, _cell * 0.03),
         glint,
       );
   }
 
-  /// A small padlock in the corner: the letter can be used, it just has to
-  /// go in a word.
-  void _renderPadlock(Canvas canvas, Rect top) {
-    final width = _cell * 0.2;
-    final height = _cell * 0.15;
-    final left = top.left + _cell * 0.07;
-    final bottom = top.top + _cell * 0.29;
-    final paint = Paint()..color = WordrisColors.lockEdge;
+  /// A small padlock in a dot on the rim, across from the score: the letter
+  /// can be used, it just has to go in a word.
+  void _renderPadlock(Canvas canvas, Offset center) {
+    final dot = center.translate(-_cell * 0.29, -_cell * 0.27);
+    canvas.drawCircle(dot, _cell * 0.14, Paint()..color = LightColors.lockEdge);
+    final width = _cell * 0.14;
+    final height = _cell * 0.1;
+    final left = dot.dx - width / 2;
+    final bottom = dot.dy + _cell * 0.075;
     canvas
       ..drawRRect(
         RRect.fromRectAndRadius(
           Rect.fromLTWH(left, bottom - height, width, height),
-          Radius.circular(_cell * 0.03),
+          Radius.circular(_cell * 0.025),
         ),
-        paint,
+        Paint()..color = LightColors.onDisc,
       )
       ..drawArc(
         Rect.fromLTWH(
@@ -431,8 +421,8 @@ class TileComponent extends PositionComponent {
         false,
         Paint()
           ..style = PaintingStyle.stroke
-          ..strokeWidth = _cell * 0.04
-          ..color = WordrisColors.lockEdge,
+          ..strokeWidth = _cell * 0.03
+          ..color = LightColors.onDisc,
       );
   }
 }

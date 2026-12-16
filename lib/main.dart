@@ -17,6 +17,7 @@ Future<void> main() async {
 void registerThirdPartyLicenses() {
   const notices = {
     'Poppins (font)': 'assets/fonts/OFL.txt',
+    'Nunito (font)': 'assets/fonts/Nunito-OFL.txt',
     'SCOWL (English word list)': 'third_party/dict/SCOWL-Copyright.txt',
     'Zemberek-NLP (Turkish word list)':
         'third_party/dict/zemberek-nlp-LICENSE.txt',

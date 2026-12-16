@@ -13,6 +13,7 @@ import '../feedback/game_feedback.dart';
 import '../feedback/haptics.dart';
 import '../feedback/sound.dart';
 import '../score_display.dart';
+import '../light_theme.dart';
 import '../theme.dart';
 import 'board_component.dart';
 import 'effects.dart';
@@ -71,6 +72,7 @@ abstract class PrototypeGame extends FlameGame {
   bool hasInteracted = false;
 
   late final BoardComponent board;
+  final TableComponent _table = TableComponent();
 
   /// True once [board] exists and has its place on the canvas.
   bool laidOut = false;
@@ -105,6 +107,7 @@ abstract class PrototypeGame extends FlameGame {
       rows: session.board.height,
       language: session.language,
     );
+    add(_table);
     add(board);
     _layout();
   }
@@ -122,6 +125,7 @@ abstract class PrototypeGame extends FlameGame {
 
   void _layout() {
     _laidOutSize.setFrom(size);
+    _table.size.setFrom(size);
     const margin = 6.0;
     final columns = session.board.width;
     final rows = session.board.height;
@@ -297,7 +301,7 @@ abstract class PrototypeGame extends FlameGame {
           Burst(
             center:
                 board.centerOf(placement.cell) + Vector2(0, board.cell * 0.42),
-            color: WordrisColors.tileEdge,
+            color: LightColors.stoneEdge,
             reach: board.cell * 0.45,
             count: 5,
             lifetime: 0.28,
@@ -390,7 +394,7 @@ abstract class PrototypeGame extends FlameGame {
         board.add(
           Burst(
             center: center,
-            color: WordrisColors.matched,
+            color: LightColors.matched,
             reach: board.cell * 1.1,
             particleSize: board.cell * 0.13,
           ),
@@ -423,8 +427,8 @@ abstract class PrototypeGame extends FlameGame {
           Burst(
             center: center,
             color: hit.before.kind == TileKind.stone
-                ? WordrisColors.stone
-                : WordrisColors.frost,
+                ? LightColors.stoneEdge
+                : LightColors.frost,
             reach: board.cell * 0.8,
             count: 8,
             particleSize: board.cell * 0.11,
@@ -522,7 +526,7 @@ abstract class PrototypeGame extends FlameGame {
       board.add(
         Burst(
           center: center,
-          color: WordrisColors.wild,
+          color: LightColors.wildEdge,
           reach: board.cell * 0.9,
           count: 8,
           particleSize: board.cell * 0.12,

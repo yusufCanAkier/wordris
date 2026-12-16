@@ -129,8 +129,16 @@ Kurallar:
   `(cd packages/wordris_core && WORDRIS_SIM_GAMES=300 dart test test/dealing_measure_test.dart)`.
   `LetterDealing.bag` ilk prototipin dağıtımını aynen verir; karşılaştırma
   onunla yapılır.
-- Ekran testleri gerçek yazı tipini (Poppins) yükler; Flutter'ın test yazı
-  tipi çok daha geniş olduğu için kartlar onunla yapay olarak taşar.
+- Ekran testleri gerçek yazı tiplerini (Poppins, Nunito) yükler; Flutter'ın
+  test yazı tipi çok daha geniş olduğu için kartlar onunla yapay olarak taşar.
+- Yeni görünüm denemededir: tahta (`lib/app/game/` içindeki bütün çizim) ve
+  ana ekran `lib/app/light_theme.dart` içindeki açık görünümü kullanır
+  (`LightColors`, yuvarlak harf pulları, Nunito). Öbür ekranlar
+  `lib/app/theme.dart` ile kalır (`WordrisColors`, Poppins). Kullanıcı
+  görünümü onaylamadan öbür ekranları, simgeyi ve açılış görselini yeni
+  görünüme çevirme. Yeni bir yazı tipi eklerken iki dilin bütün harflerinin
+  (İ, ı, Ş, Ğ dahil) dosyada bulunduğunu doğrula; `test/fonts_test.dart`
+  bunu denetler.
 - Platformlar: web (yayında) ve iOS (`ios/`, bulutta derlenir;
   [docs/ios.md](docs/ios.md)). Android klasörü, paket kimliği belli olunca
   eklenecek; önce ekleme.

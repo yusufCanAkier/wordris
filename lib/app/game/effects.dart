@@ -7,6 +7,7 @@ import 'package:flutter/painting.dart' show FontWeight, Shadow, TextStyle;
 
 import 'package:wordris_core/wordris_core.dart' show WordAxis;
 
+import '../light_theme.dart';
 import '../theme.dart';
 
 /// Opacity of an effect of age [t] (0..1) that fades over its last part.
@@ -19,22 +20,17 @@ class PopupText extends PositionComponent {
     this.text, {
     required Vector2 center,
     required double fontSize,
-    Color color = WordrisColors.textPrimary,
+    Color color = LightColors.ink,
     this.lifetime = 0.9,
     this.rise = 40,
   }) : _paint = TextPaint(
          style: TextStyle(
-           fontFamily: wordrisFont,
-           fontWeight: FontWeight.w700,
+           fontFamily: lightFont,
+           fontWeight: FontWeight.w900,
            fontSize: fontSize,
            color: color,
-           shadows: const [
-             Shadow(
-               color: Color(0xCC000000),
-               blurRadius: 6,
-               offset: Offset(0, 2),
-             ),
-           ],
+           // A pale halo keeps the text clear of the discs behind it.
+           shadows: const [Shadow(color: Color(0xF2FFFFFF), blurRadius: 6)],
          ),
        ),
        _start = center.clone(),
@@ -68,7 +64,7 @@ class PopupText extends PositionComponent {
   }
 }
 
-/// A spray of small squares flying out from a point: a tile bursting, or
+/// A spray of small dots flying out from a point: a tile bursting, or
 /// dust when a letter lands.
 class Burst extends PositionComponent {
   Burst({
@@ -89,7 +85,6 @@ class Burst extends PositionComponent {
         _Particle(
           Vector2(math.cos(angle), math.sin(angle)) * speed,
           0.6 + _random.nextDouble() * 0.8,
-          _random.nextDouble() * math.pi,
         ),
       );
     }
@@ -126,28 +121,16 @@ class Burst extends PositionComponent {
       ..color = color.withValues(alpha: _fadeOut(t, from: 0.3));
     for (final particle in _particles) {
       final side = particleSize * particle.scale * (1 - 0.5 * t);
-      canvas
-        ..save()
-        ..translate(particle.offset.x, particle.offset.y)
-        ..rotate(particle.spin + _age * 6)
-        ..drawRRect(
-          RRect.fromRectAndRadius(
-            Rect.fromCenter(center: Offset.zero, width: side, height: side),
-            Radius.circular(side * 0.25),
-          ),
-          paint,
-        )
-        ..restore();
+      canvas.drawCircle(particle.offset.toOffset(), side / 2, paint);
     }
   }
 }
 
 class _Particle {
-  _Particle(this.velocity, this.scale, this.spin);
+  _Particle(this.velocity, this.scale);
 
   final Vector2 velocity;
   final double scale;
-  final double spin;
   final Vector2 offset = Vector2.zero();
 }
 
@@ -178,20 +161,19 @@ class WordFrame extends PositionComponent {
     final grow =
         cell * 0.12 * (1 - Curves.easeOut.transform((t * 3).clamp(0, 1)));
     final rect = Rect.fromLTWH(0, 0, size.x, size.y).inflate(grow);
-    final shape = RRect.fromRectAndRadius(rect, Radius.circular(cell * 0.26));
+    final shape = RRect.fromRectAndRadius(rect, Radius.circular(cell * 0.5));
     final opacity = _fadeOut(t, from: 0.7);
     canvas
       ..drawRRect(
         shape,
-        Paint()
-          ..color = WordrisColors.matched.withValues(alpha: 0.22 * opacity),
+        Paint()..color = LightColors.matched.withValues(alpha: 0.22 * opacity),
       )
       ..drawRRect(
         shape,
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = cell * 0.09
-          ..color = WordrisColors.textPrimary.withValues(alpha: opacity),
+          ..color = LightColors.matchedEdge.withValues(alpha: opacity),
       );
   }
 }
@@ -212,8 +194,8 @@ class WordBanner extends PositionComponent {
     TextPaint paint(double fontSize, Color color, {double spacing = 0}) =>
         TextPaint(
           style: TextStyle(
-            fontFamily: wordrisFont,
-            fontWeight: FontWeight.w700,
+            fontFamily: lightFont,
+            fontWeight: FontWeight.w900,
             fontSize: fontSize,
             height: 1,
             letterSpacing: spacing,
@@ -221,6 +203,8 @@ class WordBanner extends PositionComponent {
           ),
         );
 
+    // The banner is a dark card laid over the board, like the cards of the
+    // screens, and keeps their colours.
     // Shrink long words to fit the board.
     final available = maxWidth - cell * 1.6;
     var wordSize = cell * 0.62;

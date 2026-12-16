@@ -7,7 +7,7 @@ import 'package:wordris_core/wordris_core.dart';
 
 import '../feedback/haptics.dart';
 import '../feedback/sound.dart';
-import '../theme.dart';
+import '../light_theme.dart';
 import 'prototype_game.dart';
 import 'tile_component.dart';
 
@@ -124,11 +124,11 @@ class RealtimeView extends PrototypeGame {
     _nextLabel
       ..textRenderer = TextPaint(
         style: TextStyle(
-          fontFamily: wordrisFont,
-          fontWeight: FontWeight.w600,
+          fontFamily: lightFont,
+          fontWeight: FontWeight.w700,
           fontSize: board.cell * 0.22,
           letterSpacing: 1,
-          color: WordrisColors.textMuted,
+          color: LightColors.inkMuted,
         ),
       )
       ..position = previewCenter(0) - Vector2(board.cell * 0.45, 0);

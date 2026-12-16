@@ -41,6 +41,7 @@ flutter:
     - assets/dict/
     - assets/levels/
     - assets/fonts/OFL.txt
+    - assets/fonts/Nunito-OFL.txt
     - third_party/dict/
     # The ad units are read from the file that also gives Xcode the ad app
     # identifier: lib/app/services/ad_ids.dart.
@@ -55,3 +56,15 @@ flutter:
           weight: 600
         - asset: assets/fonts/Poppins-Bold.ttf
           weight: 700
+    # The font of the look under trial (lib/app/light_theme.dart). Upstream
+    # publishes Nunito only as a variable font; these are its instances at
+    # three weights, cut from ofl/nunito/Nunito[wght].ttf of google/fonts
+    # with `fonttools varLib.instancer wght=<weight> --update-name-table`.
+    - family: Nunito
+      fonts:
+        - asset: assets/fonts/Nunito-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Nunito-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/Nunito-Black.ttf
+          weight: 900

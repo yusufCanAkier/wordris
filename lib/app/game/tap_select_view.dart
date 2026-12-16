@@ -3,7 +3,7 @@ import 'package:wordris_core/wordris_core.dart';
 
 import '../feedback/haptics.dart';
 import '../feedback/sound.dart';
-import '../theme.dart';
+import '../light_theme.dart';
 import 'board_component.dart';
 import 'effects.dart';
 import 'prototype_game.dart';
@@ -85,8 +85,8 @@ class TapSelectView extends PrototypeGame {
     }
     _path
       ..points = [for (final cell in selection) board.centerOf(cell)]
-      ..color = isWord ? WordrisColors.matchedEdge : WordrisColors.selectedEdge
-      ..thickness = board.cell * 0.14;
+      ..color = isWord ? LightColors.matchedEdge : LightColors.coralEdge
+      ..thickness = board.cell * 0.24;
     notify();
   }
 
@@ -181,7 +181,7 @@ class TapSelectView extends PrototypeGame {
               cells.map(board.centerOf).reduce((a, b) => a + b) /
               cells.length.toDouble(),
           fontSize: board.cell * 0.36,
-          color: WordrisColors.danger,
+          color: LightColors.danger,
           lifetime: 0.9,
           rise: board.cell * 0.6,
         ),

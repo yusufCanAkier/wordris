@@ -1,5 +1,5 @@
 import 'dart:io';
-import 'dart:ui' show PointerDeviceKind;
+import 'dart:ui' show PictureRecorder, PointerDeviceKind;
 
 import 'package:flame/components.dart' show Vector2;
 import 'package:flutter/services.dart';
@@ -11,11 +11,14 @@ import 'package:wordris/app/feedback/haptics.dart';
 import 'package:wordris/app/feedback/key_value_store.dart';
 import 'package:wordris/app/feedback/settings.dart';
 import 'package:wordris/app/feedback/sound.dart';
+import 'package:wordris/app/game/board_component.dart';
 import 'package:wordris/app/game/prototype_game.dart';
 import 'package:wordris/app/game/realtime_view.dart';
+import 'package:wordris/app/game/tile_component.dart';
 import 'package:wordris/app/game/turn_based_view.dart';
 import 'package:wordris/app/game_mode.dart';
 import 'package:wordris/app/launch_options.dart';
+import 'package:wordris/app/light_theme.dart';
 import 'package:wordris/app/platform/safe_area.dart';
 import 'package:wordris/app/score_display.dart';
 import 'package:wordris/app/screens/bonus_screen.dart';
@@ -546,17 +549,23 @@ void _expectBoardFits(WidgetTester tester, PrototypeGame game, Size screen) {
 
 void main() {
   setUpAll(() async {
-    // The font the app ships with, so that text is as wide as on a phone;
+    // The fonts the app ships with, so that text is as wide as on a phone;
     // the test font is far wider.
-    final loader = FontLoader('Poppins');
-    for (final weight in ['Medium', 'SemiBold', 'Bold']) {
-      loader.addFont(
-        File('assets/fonts/Poppins-$weight.ttf')
-            .readAsBytes()
-            .then(ByteData.sublistView),
-      );
+    const fonts = {
+      'Poppins': ['Medium', 'SemiBold', 'Bold'],
+      'Nunito': ['SemiBold', 'Bold', 'Black'],
+    };
+    for (final MapEntry(key: family, value: weights) in fonts.entries) {
+      final loader = FontLoader(family);
+      for (final weight in weights) {
+        loader.addFont(
+          File('assets/fonts/$family-$weight.ttf')
+              .readAsBytes()
+              .then(ByteData.sublistView),
+        );
+      }
+      await loader.load();
     }
-    await loader.load();
   });
 
   group('home screen', () {
@@ -740,6 +749,56 @@ void main() {
 
       await tester.tapAt(const Offset(5, 300));
       expect(recorder.sound.unlocks, 1);
+    });
+  });
+
+  group('the look under trial', () {
+    testWidgets('is worn by the home screen and by the board, and by no '
+        'other screen yet', (tester) async {
+      await _pumpApp(tester);
+
+      final home = Theme.of(tester.element(_key('play-main')));
+      expect(home.scaffoldBackgroundColor, LightColors.ground);
+      expect(home.textTheme.bodyMedium!.fontFamily, lightFont);
+
+      await tester.tap(_key('play-main'));
+      await _pumpFor(tester, 600);
+      final level = Theme.of(tester.element(_key('board-area')));
+      expect(level.scaffoldBackgroundColor, WordrisColors.background);
+      expect(level.textTheme.bodyMedium!.fontFamily, wordrisFont);
+      expect(
+        _levelScreen(tester).view.children.whereType<TableComponent>(),
+        hasLength(1),
+      );
+    });
+
+    testWidgets('a letter is a round disc: the corners of its cell stay '
+        'empty', (tester) async {
+      const cell = 100.0;
+      final recorder = PictureRecorder();
+      TileComponent(const Tile(1, 'Ş'), letterScore: 4, cell: cell)
+        ..update(0)
+        ..render(Canvas(recorder));
+      final pixels = await tester.runAsync(() async {
+        final image = await recorder.endRecording().toImage(100, 100);
+        return (await image.toByteData())!;
+      });
+      Color at(int x, int y) {
+        final i = (y * 100 + x) * 4;
+        return Color.fromARGB(
+          pixels!.getUint8(i + 3),
+          pixels.getUint8(i),
+          pixels.getUint8(i + 1),
+          pixels.getUint8(i + 2),
+        );
+      }
+
+      for (final (x, y) in [(3, 3), (96, 3), (3, 96)]) {
+        expect(at(x, y).a, 0, reason: '$x, $y');
+      }
+      // The face above the letter, and the darker rim beneath the face.
+      expect(at(50, 10), LightColors.disc);
+      expect(at(50, 92), LightColors.discEdge);
     });
   });
 

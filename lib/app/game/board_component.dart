@@ -5,7 +5,7 @@ import 'package:flame/components.dart';
 import 'package:flutter/painting.dart' show FontWeight, TextStyle;
 import 'package:wordris_core/wordris_core.dart';
 
-import '../theme.dart';
+import '../light_theme.dart';
 import 'tile_component.dart';
 
 /// Draws the grid and owns the tile components.
@@ -68,12 +68,12 @@ class BoardComponent extends PositionComponent {
     }
     _hintPaint = TextPaint(
       style: TextStyle(
-        fontFamily: wordrisFont,
-        fontWeight: FontWeight.w700,
+        fontFamily: lightFont,
+        fontWeight: FontWeight.w900,
         fontSize: cell * 0.2,
         height: 1,
         letterSpacing: cell * 0.01,
-        color: WordrisColors.matched.withValues(alpha: 0.85),
+        color: LightColors.matchedEdge,
       ),
     );
   }
@@ -136,16 +136,24 @@ class BoardComponent extends PositionComponent {
     final pad = cell * 0.12;
     final panel = RRect.fromRectAndRadius(
       Rect.fromLTWH(-pad, -pad, size.x + 2 * pad, size.y + 2 * pad),
-      Radius.circular(cell * 0.3),
+      Radius.circular(cell * 0.5),
     );
-    canvas.drawRRect(panel, Paint()..color = WordrisColors.panel);
+    canvas
+      ..drawRRect(panel, Paint()..color = LightColors.card)
+      ..drawRRect(
+        panel,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.5
+          ..color = LightColors.cardEdge,
+      );
     if (picking) {
       canvas.drawRRect(
         panel,
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = cell * 0.08
-          ..color = WordrisColors.wild.withValues(
+          ..color = LightColors.wildEdge.withValues(
             alpha: 0.6 + 0.4 * math.sin(_clock * 6),
           ),
       );
@@ -155,27 +163,20 @@ class BoardComponent extends PositionComponent {
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = cell * 0.06
-          ..color = WordrisColors.danger,
+          ..color = LightColors.danger,
       );
     }
 
-    final slot = Paint()..color = WordrisColors.slot;
-    final lit = Paint()..color = WordrisColors.slotHighlight;
-    final inset = cell * 0.05;
-    final radius = Radius.circular(cell * 0.18);
+    // An empty cell is a round well that a disc covers.
+    final well = Paint()..color = LightColors.well;
+    final lit = Paint()..color = LightColors.wellLit;
+    final radius = cell * 0.4;
     for (var row = 0; row < rows; row++) {
       for (var col = 0; col < columns; col++) {
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(
-            Rect.fromLTWH(
-              col * cell + inset,
-              row * cell + inset,
-              cell - 2 * inset,
-              cell - 2 * inset,
-            ),
-            radius,
-          ),
-          col == highlightColumn ? lit : slot,
+        canvas.drawCircle(
+          Offset((col + 0.5) * cell, (row + 0.5) * cell),
+          radius,
+          col == highlightColumn ? lit : well,
         );
       }
     }
@@ -183,24 +184,14 @@ class BoardComponent extends PositionComponent {
     if (hintCells.isNotEmpty) {
       final wave = 0.5 + 0.5 * math.sin(_clock * 4);
       final glow = Paint()
-        ..color = WordrisColors.matched.withValues(alpha: 0.16 + 0.14 * wave);
+        ..color = LightColors.matched.withValues(alpha: 0.2 + 0.16 * wave);
       for (final MapEntry(key: hint, value: word) in hintCells.entries) {
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(
-            Rect.fromLTWH(
-              hint.col * cell + inset,
-              hint.row * cell + inset,
-              cell - 2 * inset,
-              cell - 2 * inset,
-            ),
-            radius,
-          ),
-          glow,
-        );
+        final center = Offset((hint.col + 0.5) * cell, (hint.row + 0.5) * cell);
+        canvas.drawCircle(center, radius, glow);
         _hintPaint?.render(
           canvas,
           word,
-          Vector2((hint.col + 0.5) * cell, (hint.row + 0.5) * cell),
+          Vector2(center.dx, center.dy),
           anchor: Anchor.center,
         );
       }
@@ -209,6 +200,7 @@ class BoardComponent extends PositionComponent {
     final beckon = beckonCell;
     if (beckon != null) {
       final wave = 0.5 + 0.5 * math.sin(_clock * 7);
+      final inset = cell * 0.05;
       canvas.drawRRect(
         RRect.fromRectAndRadius(
           Rect.fromLTWH(
@@ -217,10 +209,9 @@ class BoardComponent extends PositionComponent {
             cell - 2 * inset,
             size.y - 2 * inset,
           ),
-          radius,
+          Radius.circular(cell / 2),
         ),
-        Paint()
-          ..color = WordrisColors.accent.withValues(alpha: 0.12 + 0.2 * wave),
+        Paint()..color = LightColors.coral.withValues(alpha: 0.14 + 0.2 * wave),
       );
       final tip = Offset(
         (beckon.col + 0.5) * cell,
@@ -232,37 +223,48 @@ class BoardComponent extends PositionComponent {
           ..lineTo(tip.dx - cell * 0.22, tip.dy - cell * 0.3)
           ..lineTo(tip.dx + cell * 0.22, tip.dy - cell * 0.3)
           ..close(),
-        Paint()..color = WordrisColors.accent,
+        Paint()..color = LightColors.coral,
       );
     }
 
     final ghost = ghostCell;
     if (ghost != null) {
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTWH(
-            ghost.col * cell + inset * 2,
-            ghost.row * cell + inset * 2,
-            cell - 4 * inset,
-            cell - 4 * inset,
-          ),
-          radius,
-        ),
+      canvas.drawCircle(
+        Offset((ghost.col + 0.5) * cell, (ghost.row + 0.5) * cell),
+        cell * 0.37,
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = cell * 0.05
-          ..color = WordrisColors.falling.withValues(alpha: 0.8),
+          ..color = LightColors.falling,
       );
     }
   }
 }
 
-/// The line through the selected tiles in tap-select mode.
+/// The light ground the board and the tray lie on. The screens around the
+/// canvas are still dark, so it is drawn as a sheet with round corners.
+class TableComponent extends PositionComponent {
+  TableComponent() : super(priority: -1);
+
+  @override
+  void render(Canvas canvas) {
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(0, 0, size.x, size.y),
+        const Radius.circular(24),
+      ),
+      Paint()..color = LightColors.ground,
+    );
+  }
+}
+
+/// The line through the selected tiles in tap-select mode. It runs beneath
+/// the discs and shows between them, so the letters stay clear.
 class SelectionPath extends PositionComponent {
-  SelectionPath() : super(priority: 10);
+  SelectionPath() : super(priority: -1);
 
   List<Vector2> points = const [];
-  Color color = WordrisColors.selectedEdge;
+  Color color = LightColors.coralEdge;
   double thickness = 8;
 
   @override
@@ -279,7 +281,7 @@ class SelectionPath extends PositionComponent {
         ..strokeWidth = thickness
         ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round
-        ..color = color.withValues(alpha: 0.55),
+        ..color = color,
     );
   }
 }
