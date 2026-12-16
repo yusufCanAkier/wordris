@@ -381,12 +381,13 @@ class TileComponent extends PositionComponent {
       ..strokeWidth = _cell * 0.04
       ..strokeCap = StrokeCap.round
       ..color = const Color(0xE6FFFFFF);
-    final corner = center.translate(-_cell * 0.2, -_cell * 0.1);
+    // Close to the rim, clear of the widest letters.
+    final corner = center.translate(-_cell * 0.31, -_cell * 0.13);
     canvas
-      ..drawLine(corner, corner + Offset(_cell * 0.1, -_cell * 0.1), glint)
+      ..drawLine(corner, corner + Offset(_cell * 0.09, -_cell * 0.09), glint)
       ..drawLine(
-        corner + Offset(_cell * 0.08, _cell * 0.02),
-        corner + Offset(_cell * 0.13, -_cell * 0.03),
+        corner + Offset(_cell * 0.04, _cell * 0.06),
+        corner + Offset(_cell * 0.07, _cell * 0.03),
         glint,
       );
   }
