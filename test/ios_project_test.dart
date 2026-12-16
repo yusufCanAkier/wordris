@@ -1,7 +1,9 @@
 import 'dart:io';
+import 'dart:ui' show Locale;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wordris/app/app_name.dart';
+import 'package:wordris/app/l10n/texts.dart';
 
 /// The iOS project cannot be built where these tests run. They keep the
 /// promises the cloud build relies on from being broken unnoticed.
@@ -327,6 +329,43 @@ void main() {
         read('ios/Runner/tr.lproj/InfoPlist.strings'),
         contains('İzin verirsen'),
       );
+    });
+
+    test('says it speaks Turkish and English, English on any other device', () {
+      final info = read('ios/Runner/Info.plist');
+      final project = read('ios/Runner.xcodeproj/project.pbxproj');
+
+      final listed = RegExp(
+        r'<key>CFBundleLocalizations</key>\s*<array>(.*?)</array>',
+        dotAll: true,
+      ).firstMatch(info)!.group(1)!;
+      expect(
+        RegExp(r'<string>([^<]+)</string>')
+            .allMatches(listed)
+            .map((match) => match.group(1)),
+        unorderedEquals([
+          for (final language in UiLanguage.values) language.code,
+        ]),
+      );
+      for (final language in UiLanguage.values) {
+        expect(
+          File('ios/Runner/${language.code}.lproj/InfoPlist.strings')
+              .existsSync(),
+          isTrue,
+          reason: language.code,
+        );
+      }
+      // What iOS shows on a device set to neither: the language of the
+      // plain `Info.plist`, which is English like the game's own choice.
+      expect(project, contains('developmentRegion = en;'));
+      expect(
+        info,
+        contains(
+          '<key>CFBundleDevelopmentRegion</key>\n'
+          '\t<string>\$(DEVELOPMENT_LANGUAGE)</string>',
+        ),
+      );
+      expect(UiLanguage.forLocale(const Locale('de')), UiLanguage.english);
     });
 
     test('lists the ad networks whose installs it may report', () {

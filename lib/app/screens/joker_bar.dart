@@ -4,23 +4,16 @@ import 'package:material_ui/material_ui.dart';
 import 'package:wordris_core/wordris_core.dart';
 
 import '../game/prototype_game.dart';
+import '../l10n/texts.dart';
 import '../services/app_services.dart';
 import '../services/rewarded_ads.dart';
 import '../theme.dart';
 import 'play_widgets.dart';
 
 /// What a joker is called, as in "1 ipucu".
-String jokerName(JokerKind kind) => switch (kind) {
-  JokerKind.hint => 'ipucu',
-  JokerKind.eraser => 'silgi',
-  JokerKind.wild => 'joker harf',
-};
+String jokerName(JokerKind kind) => texts.jokerName(kind);
 
-String jokerTitle(JokerKind kind) => switch (kind) {
-  JokerKind.hint => 'İpucu',
-  JokerKind.eraser => 'Silgi',
-  JokerKind.wild => 'Joker harf',
-};
+String jokerTitle(JokerKind kind) => texts.jokerTitle(kind);
 
 Glyph jokerIcon(JokerKind kind) => switch (kind) {
   JokerKind.hint => Glyph.hint,
@@ -29,26 +22,8 @@ Glyph jokerIcon(JokerKind kind) => switch (kind) {
 };
 
 /// How an earned joker reads on a card, e.g. "Seri ödülü: 1 silgi".
-String grantText(JokerGrant grant) {
-  final source = switch (grant.source) {
-    JokerSource.lesson => 'Hediye',
-    JokerSource.bonus => 'Bonus ödülü',
-    JokerSource.threeStars => '3 yıldız ödülü',
-    JokerSource.streak => 'Seri ödülü',
-    JokerSource.longWord => 'Uzun kelime ödülü',
-    JokerSource.dailyGift => 'Günlük hediye',
-    JokerSource.ad => 'Reklam ödülü',
-  };
-  final given = grant.given;
-  if (given == null) {
-    return '$source: stok dolu, ${jokerName(grant.earned)} eklenemedi';
-  }
-  if (given != grant.earned) {
-    return '$source: 1 ${jokerName(given)} '
-        '(${jokerName(grant.earned)} stoğu dolu)';
-  }
-  return '$source: 1 ${jokerName(given)}';
-}
+String grantText(JokerGrant grant) =>
+    texts.grant(grant.source, grant.earned, grant.given);
 
 /// What a joker's button says about the next use.
 enum JokerLook {
@@ -75,7 +50,7 @@ void reportJokerGrants(
   for (final grant in grants) {
     logJokerEarned(services, grant);
     if (grant.lost && context.mounted) {
-      showNotice(context, 'Joker stoğu dolu: kazanılan joker eklenemedi.');
+      showNotice(context, texts.jokerStockFull);
     }
   }
 }
@@ -187,11 +162,7 @@ mixin JokerHost<T extends StatefulWidget> on State<T> {
       ..onJokerUsed = _jokerUsed
       ..onEraseRefused = () {
         if (!mounted) return;
-        showNotice(
-          context,
-          'Silgi yalnızca sütunun en üstündeki harfi siler; taşı, buzu '
-          've kilidi silemez.',
-        );
+        showNotice(context, texts.eraseRefused);
       };
   }
 
@@ -283,14 +254,14 @@ mixin JokerHost<T extends StatefulWidget> on State<T> {
       if (!mounted) return;
       setState(() => _jokerBusy = false);
       if (grant != null && !grant.lost) {
-        showNotice(context, '1 ${jokerName(kind)} eklendi.');
+        showNotice(context, texts.jokerAdded(kind));
       }
       return;
     }
     switch (kind) {
       case JokerKind.hint:
         if (!useHint()) {
-          showNotice(context, 'Şu an kurulabilecek kelime yok.');
+          showNotice(context, texts.noWordNow);
           onHintFoundNothing();
         }
       case JokerKind.wild:
@@ -307,13 +278,13 @@ mixin JokerHost<T extends StatefulWidget> on State<T> {
     key: const ValueKey('joker-toggle'),
     icon: _jokersOpen ? Glyph.close : Glyph.sparkle,
     label: _jokersOpen
-        ? 'Kapat'
+        ? texts.close
         : jokerUsesLeft <= 0
-        ? 'hak bitti'
-        : 'Joker',
+        ? texts.usesSpent
+        : texts.jokers,
     description: _jokersOpen
-        ? 'Jokerleri kapat'
-        : 'Jokerler: bu oyunda $jokerUsesLeft hak',
+        ? texts.closeJokers
+        : texts.jokersLeftTooltip(jokerUsesLeft),
     badge: _jokersOpen || jokerUsesLeft <= 0 ? null : '$jokerUsesLeft',
     enabled: _jokersOpen || (jokersEnabled && jokerUsesLeft > 0),
     beckon: beckon && !_jokersOpen,
@@ -336,17 +307,17 @@ mixin JokerHost<T extends StatefulWidget> on State<T> {
       key: ValueKey('joker-${kind.name}'),
       icon: jokerIcon(kind),
       label: active
-          ? (kind == JokerKind.wild ? 'Geri al' : 'Vazgeç')
+          ? (kind == JokerKind.wild ? texts.takeBack : texts.cancel)
           : switch (look) {
               JokerLook.stock || JokerLook.none => jokerTitle(kind),
-              JokerLook.ad => 'reklamla',
-              JokerLook.noAd => 'reklam yok',
+              JokerLook.ad => texts.forAnAd,
+              JokerLook.noAd => texts.noAd,
             },
       description: switch (look) {
-        JokerLook.stock => '${jokerTitle(kind)}: $count adet',
-        JokerLook.ad => '${jokerTitle(kind)}: reklam izleyerek',
-        JokerLook.noAd => '${jokerTitle(kind)}: reklam yok',
-        JokerLook.none => '${jokerTitle(kind)}: yok',
+        JokerLook.stock => texts.jokerInStock(kind, count),
+        JokerLook.ad => texts.jokerForAnAd(kind),
+        JokerLook.noAd => texts.jokerNoAd(kind),
+        JokerLook.none => texts.jokerNone(kind),
       },
       badge: look == JokerLook.ad || look == JokerLook.noAd ? null : '$count',
       badgeIcon: look == JokerLook.ad ? Glyph.ad : null,
@@ -377,8 +348,8 @@ mixin JokerHost<T extends StatefulWidget> on State<T> {
             child: Center(
               child: Text(
                 jokerUsesLeft > 0
-                    ? 'bu oyunda kalan hak: $jokerUsesLeft'
-                    : 'bu oyunda joker hakkı bitti',
+                    ? texts.jokerUsesLeft(jokerUsesLeft)
+                    : texts.jokerUsesOver,
                 key: const ValueKey('joker-uses'),
                 style: stripStyle.copyWith(fontSize: 11),
               ),
@@ -644,9 +615,14 @@ class JokerCounters extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Text(
-    '3 yıldız ${jokers.threeStarCount}/${GameConfig.threeStarsPerJoker} · '
-    'Seri ${jokers.streakCount}/${GameConfig.streakPerJoker} · '
-    'Uzun kelime ${jokers.longWordCount}/${GameConfig.longWordsPerJoker}',
+    texts.jokerCounters(
+      threeStars: jokers.threeStarCount,
+      threeStarsFor: GameConfig.threeStarsPerJoker,
+      streak: jokers.streakCount,
+      streakFor: GameConfig.streakPerJoker,
+      longWords: jokers.longWordCount,
+      longWordsFor: GameConfig.longWordsPerJoker,
+    ),
     key: const ValueKey('joker-counters'),
     maxLines: 1,
     overflow: TextOverflow.ellipsis,
@@ -754,7 +730,7 @@ class _ShelfSlot extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  offersAd ? 'reklamla +1' : '$stock adet',
+                  offersAd ? texts.shelfForAnAd : texts.shelfInStock(stock),
                   key: ValueKey('shelf-${kind.name}'),
                   maxLines: 1,
                   style: const TextStyle(
@@ -771,7 +747,7 @@ class _ShelfSlot extends StatelessWidget {
     if (!offersAd) return body;
     return Semantics(
       button: true,
-      label: '${jokerTitle(kind)}: reklamla 1 tane al',
+      label: texts.shelfAdTooltip(kind),
       child: GestureDetector(
         key: ValueKey('shelf-ad-${kind.name}'),
         behavior: HitTestBehavior.opaque,

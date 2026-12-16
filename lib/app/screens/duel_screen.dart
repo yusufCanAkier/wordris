@@ -6,6 +6,7 @@ import 'package:wordris_core/wordris_core.dart';
 import '../feedback/haptics.dart';
 import '../feedback/sound.dart';
 import '../game/duel_view.dart';
+import '../l10n/texts.dart';
 import '../score_display.dart';
 import '../services/app_services.dart';
 import '../theme.dart';
@@ -21,13 +22,10 @@ class Rival {
   final String about;
 }
 
-/// The rivals, weakest first; their skills are [GameConfig.duelRivals].
-const duelRivals = [
-  Rival('Defne', 'Yeni başladı; çoğu kelimeyi gözden kaçırır.'),
-  Rival('Kerem', 'Aceleci; gördüğünü alır, arkasına bakmaz.'),
-  Rival('Elif', 'Dengeli oynar; arada bir önünü keser.'),
-  Rival('Baran', 'Az kelime kaçırır, sana fırsat da pek bırakmaz.'),
-  Rival('Nermin Hoca', 'Sözlüğü ezbere bilir; hata affetmez.'),
+/// The rivals, weakest first, as the language in use names them; their
+/// skills are [GameConfig.duelRivals].
+List<Rival> get duelRivals => [
+  for (final rival in texts.rivals) Rival(rival.name, rival.about),
 ];
 
 /// The rival with [number], from 1.
@@ -137,7 +135,7 @@ class _DuelLobbyScreenState extends State<DuelLobbyScreen> {
     }
     showNotice(
       context,
-      'Bu rakip, ${rivalNumbered(_progress.openRival).name} yenilince açılır.',
+      texts.rivalLocked(rivalNumbered(_progress.openRival).name),
     );
   }
 
@@ -152,14 +150,14 @@ class _DuelLobbyScreenState extends State<DuelLobbyScreen> {
               constraints: const BoxConstraints(maxWidth: 480),
               child: Column(
                 children: [
-                  const SizedBox(
+                  SizedBox(
                     height: 48,
                     child: Row(
                       children: [
-                        BackToPrevious(tooltip: 'Ana ekrana dön'),
+                        BackToPrevious(tooltip: texts.backToHome),
                         Text(
-                          'Kapışma',
-                          style: TextStyle(
+                          texts.duelTitle,
+                          style: const TextStyle(
                             fontSize: 22,
                             fontWeight: FontWeight.w900,
                             color: WordrisColors.ink,
@@ -174,10 +172,9 @@ class _DuelLobbyScreenState extends State<DuelLobbyScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          const Text(
-                            'Tahta da harfler de ortak. Kelimeyi tamamlayan '
-                            'harfi kim bırakırsa puanı o alır.',
-                            style: TextStyle(
+                          Text(
+                            texts.duelLobbyIntro,
+                            style: const TextStyle(
                               fontSize: 14,
                               height: 1.35,
                               color: WordrisColors.inkMuted,
@@ -209,10 +206,8 @@ class _DuelLobbyScreenState extends State<DuelLobbyScreen> {
                               color: WordrisColors.onDisc,
                             ),
                             leadingColor: WordrisColors.disc,
-                            title: 'İki kişi, aynı telefonda',
-                            about:
-                                'Telefonu ortaya koyun, sırayla oynayın: '
-                                'Mavi Turuncu\'ya karşı.',
+                            title: texts.twoPlayersTitle,
+                            about: texts.twoPlayersAbout,
                             loading: _opening == 0,
                             trailing: const GameIcon(
                               Glyph.chevronRight,
@@ -456,14 +451,7 @@ class DuelScreenState extends State<DuelScreen> {
   /// The number of the rival being played; null when two people play.
   int? get rival => _rival;
 
-  List<String> get _introSteps => [
-    'Tahta da alttaki üç harf de ortak. Sırayla birer harf seçip bir '
-        'sütuna bırakırsınız.',
-    'Kelimeyi tamamlayan harfi bırakan puanı alır. Rakibine hazır kelime '
-        'bırakma!',
-    'Herkesin ${game.turnsPerSide} hamlesi var. Sonunda puanı yüksek olan '
-        'kazanır.',
-  ];
+  List<String> get _introSteps => texts.duelIntro(game.turnsPerSide);
 
   @override
   void initState() {
@@ -630,20 +618,23 @@ class DuelScreenState extends State<DuelScreen> {
   /// What [side] is called on this screen.
   String _nameOf(DuelSide side) {
     final rival = _rival;
-    if (rival == null) return side == DuelSide.first ? 'Mavi' : 'Turuncu';
-    return side == view.human ? 'Sen' : rivalNumbered(rival).name;
+    if (rival == null) {
+      return side == DuelSide.first ? texts.blue : texts.orange;
+    }
+    return side == view.human ? texts.you : rivalNumbered(rival).name;
   }
 
   String get _turnText {
-    if (view.finished || (game.isOver && !view.busy)) return 'Oyun bitti';
+    if (view.finished || (game.isOver && !view.busy)) return texts.gameOver;
     final side = view.turnShown;
-    final round = 'Tur ${view.roundShown}/${game.turnsPerSide}';
+    final round = texts.round(view.roundShown, game.turnsPerSide);
     if (_rival == null) {
-      return '$round · Sıra ${side == DuelSide.first ? 'Mavi\'de' : 'Turuncu\'da'}';
+      return '$round · '
+          '${side == DuelSide.first ? texts.bluesTurn : texts.orangesTurn}';
     }
     return side == view.human
-        ? '$round · Sıra sende'
-        : '$round · ${_nameOf(side)} oynuyor';
+        ? '$round · ${texts.yourTurn}'
+        : '$round · ${texts.isPlaying(_nameOf(side))}';
   }
 
   @override
@@ -654,7 +645,9 @@ class DuelScreenState extends State<DuelScreen> {
       feedback: _services.feedback,
       header: (context) => Row(
         children: [
-          BackToPrevious(tooltip: _rival == null ? 'Çık' : 'Rakiplere dön'),
+          BackToPrevious(
+            tooltip: _rival == null ? texts.leave : texts.backToRivals,
+          ),
           for (final side in DuelSide.values) ...[
             if (side == DuelSide.second) const SizedBox(width: 6),
             Expanded(
@@ -670,26 +663,15 @@ class DuelScreenState extends State<DuelScreen> {
           RoundButton(
             key: const ValueKey('show-rules'),
             glyph: Glyph.help,
-            tooltip: 'Kurallar',
+            tooltip: texts.rules,
             onPressed: () => showRulesSheet(
               context,
               game: view,
-              title: 'Kapışma · kurallar',
-              lines: [
-                'Tahta ve alttaki üç harf iki tarafın ortağıdır. Sırası '
-                    'gelen bir harf seçer ve bir sütuna bırakır.',
-                'Kelimeler soldan sağa ya da yukarıdan aşağıya okunur; en az '
-                    '${game.rules.minWordLength} harfli bir kelime oluşunca '
-                    'sayılır ve tahtadan kalkar.',
-                'Puanı, kelimeyi tamamlayan harfi bırakan alır. Kelime '
-                    'kalkınca aşağı inen harflerin kurduğu zincir de onundur.',
-                'Tepsideki harfi sen almazsan rakibin alabilir: bıraktığın '
-                    'harf kadar bırakmadığın harf de önemlidir.',
-                'Her tarafın ${game.turnsPerSide} hamlesi vardır. Hamleler '
-                    'bitince puanı yüksek olan kazanır. Tahta dolarsa oyun '
-                    'o anda biter.',
-                'Bu modda joker ve karıştırma yoktur.',
-              ],
+              title: texts.duelRulesTitle,
+              lines: texts.duelRules(
+                minWordLength: game.rules.minWordLength,
+                turnsPerSide: game.turnsPerSide,
+              ),
             ),
           ),
         ],
@@ -709,21 +691,23 @@ class DuelScreenState extends State<DuelScreen> {
             actions: [
               LinkButton(
                 key: const ValueKey('intro-skip'),
-                label: 'Geç',
+                label: texts.skip,
                 minWidth: 56,
                 onPressed: () => _nextIntroStep(skip: true),
               ),
               const SizedBox(width: 4),
               PillButton(
                 key: const ValueKey('intro-continue'),
-                label: introStep + 1 == _introSteps.length ? 'Başla' : 'Devam',
+                label: introStep + 1 == _introSteps.length
+                    ? texts.start
+                    : texts.continueOn,
                 onPressed: _nextIntroStep,
               ),
             ],
           )
         else
           FirstMoveHint(
-            text: 'Alttan bir harf seç, sonra bir sütuna dokun.',
+            text: texts.pickAndPlace,
             visible: !view.hasInteracted && !view.rivalToMove,
           ),
         if (view.finished) _resultCard(),
@@ -737,13 +721,13 @@ class DuelScreenState extends State<DuelScreen> {
     final result = _result;
     final String title;
     if (winner == null) {
-      title = 'Berabere!';
+      title = texts.draw;
     } else if (rival == null) {
-      title = '${_nameOf(winner)} kazandı!';
+      title = texts.sideWon(_nameOf(winner));
     } else {
       title = result == DuelResult.win
-          ? 'Kazandın!'
-          : '${_nameOf(winner)} kazandı';
+          ? texts.youWon
+          : texts.rivalWon(_nameOf(winner));
     }
     // The words of the side the card is about: the player's own against
     // the computer, the winner's between two people.
@@ -788,39 +772,39 @@ class DuelScreenState extends State<DuelScreen> {
         ResultNote(
           [
             if (rival != null)
-              '${game.wordsOf(told).length} kelime kurdun'
+              texts.youBuilt(game.wordsOf(told).length)
             else ...[
               if (winner != null) _nameOf(told),
-              '${game.wordsOf(told).length} kelime',
+              texts.wordCount(game.wordsOf(told).length),
             ],
-            if (longest != null) 'en uzun: $longest',
-            if (chain > 1) 'en iyi zincir: x$chain',
+            if (longest != null) texts.longestIs(longest),
+            if (chain > 1) texts.bestChainIs(chain),
           ].join(' · '),
         ),
         if (_openedNext)
           UnlockNote(
             key: const ValueKey('rival-unlocked'),
             icon: Glyph.trophy,
-            text: 'Yeni rakip açıldı: ${rivalNumbered(rival! + 1).name}',
+            text: texts.rivalOpened(rivalNumbered(rival! + 1).name),
           ),
         const SizedBox(height: 6),
         if (offersNext)
           CardButton(
             key: const ValueKey('duel-next'),
-            label: 'Sıradaki rakip: ${rivalNumbered(rival + 1).name}',
+            label: texts.nextRival(rivalNumbered(rival + 1).name),
             onPressed: _leaving ? null : _next,
           ),
         CardButton(
           key: const ValueKey('duel-again'),
           label: rival != null && result == DuelResult.win
-              ? 'Tekrar oyna'
-              : 'Rövanş',
+              ? texts.playAgain
+              : texts.rematch,
           primary: !offersNext,
           onPressed: _leaving ? null : _again,
         ),
         CardLink(
           key: const ValueKey('duel-lobby'),
-          label: rival == null ? 'Çık' : 'Rakipler',
+          label: rival == null ? texts.leave : texts.rivalsTitle,
           onPressed: _leaving ? null : _toLobby,
         ),
       ],
@@ -914,9 +898,9 @@ class _SideScore extends StatelessWidget {
                   color: WordrisColors.ink,
                 ),
               ),
-              const Text(
-                'hamle',
-                style: TextStyle(
+              Text(
+                texts.movesUnit(turnsLeft),
+                style: const TextStyle(
                   fontSize: 9.5,
                   fontWeight: FontWeight.w600,
                   height: 1.1,

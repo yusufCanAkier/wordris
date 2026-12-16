@@ -4,6 +4,7 @@ import 'package:wordris_core/wordris_core.dart';
 
 import '../game/prototype_game.dart';
 import '../game/tap_select_view.dart';
+import '../l10n/texts.dart';
 import '../score_display.dart';
 import '../services/app_services.dart';
 import '../theme.dart';
@@ -32,12 +33,7 @@ Future<void> openBonus(
   );
 }
 
-String tierName(BonusTier tier) => switch (tier) {
-  BonusTier.none => 'Kademe yok',
-  BonusTier.bronze => 'Bronz',
-  BonusTier.silver => 'Gümüş',
-  BonusTier.gold => 'Altın',
-};
+String tierName(BonusTier tier) => texts.tierName(tier);
 
 Color tierColor(BonusTier tier) => switch (tier) {
   BonusTier.none => WordrisColors.inkMuted,
@@ -154,18 +150,17 @@ class BonusScreenState extends State<BonusScreen> with MixerHost<BonusScreen> {
     final stop = await showGameDialog<bool>(
       context,
       key: const ValueKey('confirm-finish'),
-      title: 'Bonus bitsin mi?',
-      body:
-          'Bu bonus bir kez oynanır. Şu anki kademen: ${tierName(game.tier)}.',
+      title: texts.endBonusTitle,
+      body: texts.endBonusBody(tierName(game.tier)),
       actions: (context) => [
         LinkButton(
-          label: 'Sürdür',
+          label: texts.carryOn,
           minWidth: 72,
           onPressed: () => Navigator.of(context).pop(false),
         ),
         PillButton(
           key: const ValueKey('confirm-finish-yes'),
-          label: 'Bitir',
+          label: texts.finish,
           onPressed: () => Navigator.of(context).pop(true),
         ),
       ],
@@ -234,7 +229,7 @@ class BonusScreenState extends State<BonusScreen> with MixerHost<BonusScreen> {
               flex: 4,
               child: Stat(
                 key: const ValueKey('score'),
-                label: 'PUAN',
+                label: texts.scoreLabel,
                 value: '${shownPoints(view.displayedScore)}',
                 large: true,
               ),
@@ -243,7 +238,7 @@ class BonusScreenState extends State<BonusScreen> with MixerHost<BonusScreen> {
               flex: 3,
               child: Stat(
                 key: const ValueKey('word-count'),
-                label: 'KELİME',
+                label: texts.wordsLabel,
                 value: '${game.words.length}',
               ),
             ),
@@ -251,7 +246,7 @@ class BonusScreenState extends State<BonusScreen> with MixerHost<BonusScreen> {
               flex: 4,
               child: Stat(
                 key: const ValueKey('bonus-tier'),
-                label: 'KADEME',
+                label: texts.tierLabel,
                 value: game.tier == BonusTier.none ? '-' : tierName(game.tier),
                 color: tierColor(game.tier),
               ),
@@ -259,22 +254,14 @@ class BonusScreenState extends State<BonusScreen> with MixerHost<BonusScreen> {
             RoundButton(
               key: const ValueKey('show-rules'),
               glyph: Glyph.help,
-              tooltip: 'Kurallar',
+              tooltip: texts.rules,
               onPressed: () => showRulesSheet(
                 context,
                 game: view,
-                title: 'Bonus · kurallar',
-                lines: [
-                  'Birbirine değen harfleri sırayla seç; çapraz da olur.',
-                  'En az ${game.rules.minWordLength} harfli kelimeyi Gönder '
-                      'ile onayla.',
-                  'Yukarıdan yeni harf gelmez. Kelime kalmayınca bonus biter.',
-                  'Karıştır düğmesi harflerin yerini değiştirir; bir kez '
-                      'ücretsizdir. Kelime kalmayınca da önerilir.',
-                  'Kaybetmek yok, süre yok. Topladığın puan kademeni belirler.',
-                  'Bitir ile istediğin an bitirebilirsin. Her bonus bir kez '
-                      'oynanır.',
-                ],
+                title: texts.bonusRulesTitle,
+                lines: texts.bonusRules(
+                  minWordLength: game.rules.minWordLength,
+                ),
               ),
             ),
           ],
@@ -288,9 +275,7 @@ class BonusScreenState extends State<BonusScreen> with MixerHost<BonusScreen> {
         ],
         overlays: (context) => [
           FirstMoveHint(
-            text:
-                'Komşu harflerin üzerinden parmağını kaydır ya da sırayla '
-                'dokun, sonra Gönder.',
+            text: texts.bonusFirstHint,
             visible: !view.hasInteracted,
             height: -1,
           ),
@@ -298,24 +283,21 @@ class BonusScreenState extends State<BonusScreen> with MixerHost<BonusScreen> {
             ResultCard(
               key: const ValueKey('out-of-words'),
               children: [
-                const ResultTitle('Kelime kalmadı'),
-                const ResultNote(
-                  'Harfleri karıştırırsan yeni kelimeler çıkar. İstersen '
-                  'bonusu burada bitir.',
-                ),
+                ResultTitle(texts.noWordsLeft),
+                ResultNote(texts.noWordsLeftNote),
                 CardButton(
                   key: const ValueKey('mix-and-continue'),
-                  label: 'Karıştır ve sürdür',
+                  label: texts.mixAndCarryOn,
                   detail: switch (mixerLook) {
-                    MixerLook.free => 'ücretsiz',
-                    MixerLook.ad => 'reklam izle',
-                    _ => 'reklam yok · yine de dene',
+                    MixerLook.free => texts.free,
+                    MixerLook.ad => texts.watchAnAd,
+                    _ => texts.noAdTryAnyway,
                   },
                   onPressed: mixerBusy ? null : useMixer,
                 ),
                 CardButton(
                   key: const ValueKey('end-bonus'),
-                  label: 'Bonusu bitir',
+                  label: texts.endBonus,
                   primary: false,
                   onPressed: mixerBusy ? null : view.endOutOfWords,
                 ),
@@ -326,7 +308,7 @@ class BonusScreenState extends State<BonusScreen> with MixerHost<BonusScreen> {
             ResultCard(
               key: const ValueKey('bonus-result'),
               children: [
-                const ResultTitle('Bonus bitti'),
+                ResultTitle(texts.bonusOver),
                 GameIcon(
                   game.tier == BonusTier.none ? Glyph.neutral : Glyph.medal,
                   size: 56,
@@ -342,8 +324,8 @@ class BonusScreenState extends State<BonusScreen> with MixerHost<BonusScreen> {
                   ),
                 ),
                 ResultNote(
-                  '${shownPoints(game.score)} puan · '
-                  '${game.words.length} kelime',
+                  '${texts.pointCount(shownPoints(game.score))} · '
+                  '${texts.wordCount(game.words.length)}',
                 ),
                 if (_reward case final grant?)
                   UnlockNote(
@@ -356,13 +338,13 @@ class BonusScreenState extends State<BonusScreen> with MixerHost<BonusScreen> {
                 else
                   ResultNote(
                     game.tier == BonusTier.none
-                        ? 'Bronz ve üstü bir joker kazandırır.'
-                        : 'Bu bonusun ödülü daha önce alındı.',
+                        ? texts.bonusRewardRule
+                        : texts.bonusRewardTaken,
                     key: const ValueKey('bonus-no-reward'),
                   ),
                 CardButton(
                   key: const ValueKey('leave-bonus'),
-                  label: 'Haritaya dön',
+                  label: texts.backToMap,
                   onPressed: _leavingResult ? null : _leaveResult,
                 ),
                 const SizedBox(height: 8),
@@ -487,9 +469,9 @@ class _WordControls extends StatelessWidget {
             onPressed: word.isEmpty ? null : view.clearSelection,
             tone: PillTone.plain,
             padding: 6,
-            child: const FittedBox(
+            child: FittedBox(
               fit: BoxFit.scaleDown,
-              child: Text('Temizle', maxLines: 1),
+              child: Text(texts.clear, maxLines: 1),
             ),
           ),
         ),
@@ -502,10 +484,13 @@ class _WordControls extends StatelessWidget {
             tone: isWord ? PillTone.good : PillTone.primary,
             padding: 8,
             child: word.isEmpty
-                ? const Text(
-                    'Harf seç',
-                    key: ValueKey('current-word'),
-                    maxLines: 1,
+                ? FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      texts.pickLetters,
+                      key: const ValueKey('current-word'),
+                      maxLines: 1,
+                    ),
                   )
                 : Column(
                     mainAxisSize: MainAxisSize.min,
@@ -525,9 +510,9 @@ class _WordControls extends StatelessWidget {
                           ),
                         ),
                       ),
-                      const Text(
-                        'GÖNDER',
-                        style: TextStyle(
+                      Text(
+                        texts.submit,
+                        style: const TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.w700,
                           letterSpacing: 1,
@@ -546,7 +531,10 @@ class _WordControls extends StatelessWidget {
             onPressed: game.isOver ? null : onFinish,
             tone: PillTone.plain,
             padding: 6,
-            child: const Text('Bitir', maxLines: 1),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(texts.finish, maxLines: 1),
+            ),
           ),
         ),
         const SizedBox(width: 8),

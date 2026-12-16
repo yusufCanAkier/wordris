@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../kit/kit.dart';
+import '../l10n/texts.dart';
 import '../theme.dart';
 
 /// How showing a rewarded ad ended.
@@ -106,12 +107,8 @@ class _FakeAdState extends State<_FakeAd> {
     return DialogCard(
       key: const ValueKey('fake-ad'),
       centered: true,
-      title: widget.fails ? 'Reklam yükleniyor…' : 'Reklam (deneme)',
-      body: widget.fails
-          ? 'Deneme: bu reklam yüklenemeyecek.'
-          : 'Burada gerçek bir reklam oynayacak. Şimdilik birkaç saniye '
-                'bekle; ödülün kendiliğinden gelir. Erken kapatırsan ödül '
-                'verilmez.',
+      title: widget.fails ? texts.adLoading : texts.trialAd,
+      body: widget.fails ? texts.trialAdFails : texts.trialAdBody,
       content: TweenAnimationBuilder<double>(
         tween: Tween(begin: 0, end: 1),
         duration: widget.duration,
@@ -122,7 +119,7 @@ class _FakeAdState extends State<_FakeAd> {
         if (!widget.fails)
           LinkButton(
             key: const ValueKey('close-ad'),
-            label: 'Reklamı kapat',
+            label: texts.closeAd,
             minWidth: 96,
             onPressed: () => _close(AdResult.dismissed),
           ),

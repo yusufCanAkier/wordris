@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart'
     show MaterialPageRoute, Theme, Tooltip;
 import 'package:flutter/widgets.dart';
 
+import '../l10n/texts.dart';
 import '../theme.dart';
 import 'glyphs.dart';
 
@@ -514,7 +515,7 @@ Future<T?> showGameCard<T>(
 }) => showGeneralDialog<T>(
   context: context,
   barrierDismissible: dismissible,
-  barrierLabel: 'Kapat',
+  barrierLabel: texts.close,
   barrierColor: WordrisColors.scrim,
   transitionDuration: const Duration(milliseconds: 180),
   transitionBuilder: (context, animation, _, child) => FadeTransition(
@@ -644,7 +645,7 @@ Future<T?> showGameSheet<T>(
 }) => showGeneralDialog<T>(
   context: context,
   barrierDismissible: true,
-  barrierLabel: 'Kapat',
+  barrierLabel: texts.close,
   barrierColor: WordrisColors.scrim,
   transitionDuration: const Duration(milliseconds: 220),
   transitionBuilder: (context, animation, _, child) => SlideTransition(

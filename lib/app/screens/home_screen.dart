@@ -7,6 +7,7 @@ import 'package:wordris_core/wordris_core.dart';
 import '../app_name.dart';
 import '../build_info.dart';
 import '../game_mode.dart';
+import '../l10n/texts.dart';
 import '../launch_options.dart';
 import '../services/app_services.dart';
 import '../services/links.dart';
@@ -42,10 +43,8 @@ class HomeScreen extends StatefulWidget {
 enum _Opening { duel, level, map, endless, other }
 
 class _HomeScreenState extends State<HomeScreen> {
-  late Language _language =
-      widget.launchOptions.language ??
-      Language.byCode(_services.feedback.settings.gameLanguage ?? '') ??
-      Language.turkish;
+  /// The word language chosen on this visit, if one was.
+  Language? _chosen;
   _Opening? _opening;
 
   /// The day's gift, when this visit was the one that brought it.
@@ -53,6 +52,15 @@ class _HomeScreenState extends State<HomeScreen> {
 
   AppServices get _services => widget.services;
   MemoryProgressStore get _progress => _services.progress;
+
+  /// The language of the words: what the player chose, now or on an
+  /// earlier visit. A player who never chose gets the words of the
+  /// language the game speaks to them in.
+  Language get _language =>
+      _chosen ??
+      widget.launchOptions.language ??
+      Language.byCode(_services.feedback.settings.gameLanguage ?? '') ??
+      texts.language.wordLanguage;
 
   @override
   void initState() {
@@ -144,27 +152,24 @@ class _HomeScreenState extends State<HomeScreen> {
       'to': language.code,
     });
     _services.feedback.settings.gameLanguage = language.code;
-    setState(() => _language = language);
+    setState(() => _chosen = language);
   }
 
   Future<void> _confirmReset() async {
     final reset = await showGameDialog<bool>(
       context,
       key: const ValueKey('confirm-reset'),
-      title: 'İlerleme sıfırlansın mı?',
-      body:
-          'Bölümler, yıldızlar, en iyi puanlar, jokerler ve istatistikler '
-          'silinir; oyun 1. bölümden başlar. Ses, titreşim ve dil ayarları '
-          'kalır. Bu geri alınamaz.',
+      title: texts.resetTitle,
+      body: texts.resetBody,
       actions: (context) => [
         LinkButton(
           key: const ValueKey('confirm-reset-no'),
-          label: 'Vazgeç',
+          label: texts.cancel,
           onPressed: () => Navigator.of(context).pop(false),
         ),
         PillButton(
           key: const ValueKey('confirm-reset-yes'),
-          label: 'Sıfırla',
+          label: texts.resetConfirm,
           tone: PillTone.danger,
           onPressed: () => Navigator.of(context).pop(true),
         ),
@@ -173,7 +178,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (reset != true || !mounted) return;
     _services.resetProgress();
     setState(() => _gift = null);
-    showNotice(context, 'İlerleme sıfırlandı.');
+    showNotice(context, texts.resetDone);
   }
 
   /// Runs [open] with the buttons locked; the screen is rebuilt when the
@@ -218,10 +223,11 @@ class _HomeScreenState extends State<HomeScreen> {
   /// The policy opens in the browser; where that fails the address is
   /// shown, so it can still be read and typed.
   Future<void> _openPrivacyPolicy() async {
-    if (await _services.openLink(privacyPolicyAddress) || !mounted) return;
+    final address = privacyPolicyFor(texts.language);
+    if (await _services.openLink(address) || !mounted) return;
     showNotice(
       context,
-      'Sayfa açılamadı. Adres: $privacyPolicyAddress',
+      texts.pageNotOpened(address),
       duration: const Duration(seconds: 10),
     );
   }
@@ -231,8 +237,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (!fromLink && !_progress.endlessUnlocked) {
       showNotice(
         context,
-        'Sonsuz mod, ${GameConfig.endlessUnlockLevel}. bölümü '
-        'bitirince açılır.',
+        texts.endless.lockedNotice(GameConfig.endlessUnlockLevel),
       );
       return;
     }
@@ -263,10 +268,10 @@ class _HomeScreenState extends State<HomeScreen> {
                   children: [
                     const _Wordmark(),
                     const SizedBox(height: 6),
-                    const Text(
-                      'Kelimeyi rakibinden önce kur',
+                    Text(
+                      texts.homeTagline,
                       textAlign: TextAlign.center,
-                      style: TextStyle(
+                      style: const TextStyle(
                         fontSize: 15,
                         color: WordrisColors.inkMuted,
                       ),
@@ -275,11 +280,12 @@ class _HomeScreenState extends State<HomeScreen> {
                     _PlayButton(
                       id: 'play-duel',
                       icon: Glyph.bolt,
-                      title: 'Kapışma',
+                      title: texts.duelTitle,
                       detail: _progress.duelWins == 0
-                          ? 'Aynı tahtada rakibine karşı'
-                          : 'Sıradaki rakip: '
-                                '${rivalNumbered(_progress.openRival).name}',
+                          ? texts.duelFirstDetail
+                          : texts.nextRival(
+                              rivalNumbered(_progress.openRival).name,
+                            ),
                       detailKey: 'play-duel-detail',
                       loading: _opening == _Opening.duel,
                       onTap: _openDuel,
@@ -288,8 +294,10 @@ class _HomeScreenState extends State<HomeScreen> {
                     _PlayButton(
                       id: 'play-main',
                       icon: Glyph.play,
-                      title: 'Bölümler',
-                      detail: next == 1 ? 'Bölüm 1' : 'Devam: Bölüm $next',
+                      title: texts.levelsTitle,
+                      detail: next == 1
+                          ? texts.level(1)
+                          : texts.resumeLevel(next),
                       detailKey: 'play-level',
                       leading: false,
                       loading: _opening == _Opening.level,
@@ -304,11 +312,13 @@ class _HomeScreenState extends State<HomeScreen> {
                             child: _SideEntry(
                               key: const ValueKey('open-map'),
                               icon: Glyph.map,
-                              title: 'Harita',
+                              title: texts.map,
                               summary: next == 1
-                                  ? 'Bölümler ve bonuslar'
-                                  : '${_progress.completedLevels} bölüm · '
-                                        '${_progress.totalStars} yıldız',
+                                  ? texts.mapFresh
+                                  : texts.mapSummary(
+                                      _progress.completedLevels,
+                                      _progress.totalStars,
+                                    ),
                               loading: _opening == _Opening.map,
                               onTap: _openMap,
                             ),
@@ -319,11 +329,12 @@ class _HomeScreenState extends State<HomeScreen> {
                               child: _SideEntry(
                                 key: const ValueKey('play-endless'),
                                 icon: endlessOpen ? Glyph.endless : Glyph.lock,
-                                title: 'Sonsuz mod',
+                                title: texts.endless.title,
                                 summary: endlessOpen
-                                    ? 'Harfler kendiliğinden gelir, hız artar'
-                                    : '${GameConfig.endlessUnlockLevel}. '
-                                          'bölümü bitirince açılır',
+                                    ? texts.endless.homeSummary
+                                    : texts.endless.opensAfterLevel(
+                                        GameConfig.endlessUnlockLevel,
+                                      ),
                                 dimmed: !endlessOpen,
                                 loading: _opening == _Opening.endless,
                                 onTap: _openEndless,
@@ -338,7 +349,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       _GiftNote(gift: gift),
                     ],
                     const SizedBox(height: 20),
-                    const _SectionLabel('KELİME DİLİ'),
+                    _SectionLabel(texts.wordLanguage),
                     const SizedBox(height: 8),
                     ChoicePills<Language>(
                       key: const ValueKey('language-choice'),
@@ -358,7 +369,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             icon: settings.soundOn
                                 ? Glyph.soundOn
                                 : Glyph.soundOff,
-                            label: 'Ses',
+                            label: texts.sound,
                             value: settings.soundOn,
                             onChanged: (value) => settings.soundOn = value,
                           ),
@@ -368,7 +379,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           child: _Toggle(
                             key: const ValueKey('toggle-haptics'),
                             icon: Glyph.vibration,
-                            label: 'Titreşim',
+                            label: texts.vibration,
                             value: canVibrate && settings.hapticsOn,
                             onChanged: canVibrate
                                 ? (value) => settings.hapticsOn = value
@@ -379,10 +390,10 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                     if (!canVibrate) ...[
                       const SizedBox(height: 6),
-                      const Text(
-                        'Bu tarayıcı titreşimi desteklemiyor.',
+                      Text(
+                        texts.noVibration,
                         textAlign: TextAlign.end,
-                        style: TextStyle(
+                        style: const TextStyle(
                           fontSize: 12,
                           color: WordrisColors.inkMuted,
                         ),
@@ -394,7 +405,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       children: [
                         LinkButton(
                           key: const ValueKey('open-stats'),
-                          label: 'İstatistikler',
+                          label: texts.statsTitle,
                           glyph: Glyph.stats,
                           onPressed: () async {
                             await openStats(context, _services);
@@ -403,7 +414,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                         LinkButton(
                           key: const ValueKey('how-to-play'),
-                          label: 'Nasıl oynanır?',
+                          label: texts.howToPlay,
                           glyph: Glyph.help,
                           onPressed: () => _openLevel(1),
                         ),
@@ -412,7 +423,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     Align(
                       child: LinkButton(
                         key: const ValueKey('reset-progress'),
-                        label: 'İlerlemeyi sıfırla',
+                        label: texts.resetProgress,
                         glyph: Glyph.restart,
                         color: WordrisColors.inkMuted,
                         onPressed: _confirmReset,
@@ -422,21 +433,16 @@ class _HomeScreenState extends State<HomeScreen> {
                       Align(
                         child: LinkButton(
                           key: const ValueKey('privacy-options'),
-                          label: 'Reklam gizlilik seçenekleri',
+                          label: texts.adPrivacyOptions,
                           glyph: Glyph.shield,
                           color: WordrisColors.inkMuted,
                           onPressed: _services.adConsent.showPrivacyOptions,
                         ),
                       ),
-                    const Text(
-                      kIsWeb
-                          ? 'İlerleme yalnızca bu cihazda, bu tarayıcıda '
-                                'saklanır. Tarayıcı verileri silinirse ya da '
-                                'uygulama kaldırılırsa kayıt da gider.'
-                          : 'İlerleme yalnızca bu cihazda saklanır. Uygulama '
-                                'kaldırılırsa kayıt da gider.',
+                    Text(
+                      kIsWeb ? texts.savedInBrowser : texts.savedOnDevice,
                       textAlign: TextAlign.center,
-                      style: TextStyle(
+                      style: const TextStyle(
                         fontSize: 12,
                         height: 1.35,
                         color: WordrisColors.inkMuted,
@@ -448,20 +454,20 @@ class _HomeScreenState extends State<HomeScreen> {
                       children: [
                         LinkButton(
                           key: const ValueKey('privacy-policy'),
-                          label: 'Gizlilik politikası',
+                          label: texts.privacyPolicy,
                           onPressed: _openPrivacyPolicy,
                         ),
                         LinkButton(
                           key: const ValueKey('open-licenses'),
-                          label: 'Sözlük ve lisanslar',
+                          label: texts.licensesTitle,
                           onPressed: () => openLicenses(context),
                         ),
                       ],
                     ),
-                    const Text(
-                      'Sürüm: $buildLabel',
+                    Text(
+                      texts.version(buildLabel),
                       textAlign: TextAlign.center,
-                      style: TextStyle(
+                      style: const TextStyle(
                         fontSize: 12,
                         color: WordrisColors.inkMuted,
                       ),
@@ -485,10 +491,7 @@ class _GiftNote extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final given = [
-      for (final grant in gift.grants)
-        if (grant.given case final kind?) '1 ${jokerName(kind)}',
-    ];
+    final given = [for (final grant in gift.grants) ?grant.given];
     return Container(
       key: const ValueKey('daily-gift'),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -503,10 +506,7 @@ class _GiftNote extends StatelessWidget {
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              given.isEmpty
-                  ? 'Günlük hediye · ${gift.cycleDay}. gün: joker stoğu dolu'
-                  : 'Günlük hediye · ${gift.cycleDay}. gün: '
-                        '${given.join(' ve ')}',
+              texts.dailyGift(gift.cycleDay, given),
               style: const TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w700,
@@ -832,7 +832,7 @@ class _Toggle extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    value ? 'Açık' : 'Kapalı',
+                    value ? texts.on : texts.off,
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w700,

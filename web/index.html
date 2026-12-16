@@ -54,6 +54,16 @@
 <body>
   <div id="loading">Lettiko yükleniyor…</div>
   <script>
+    // The choice the game makes too (`UiLanguage`): the `arayuz` parameter,
+    // then the language of the browser. Turkish stays in the page itself.
+    (function () {
+      var asked = new URLSearchParams(location.search).get('arayuz');
+      var device = (navigator.language || 'tr').toLowerCase().split('-')[0];
+      if (asked === 'tr' || (asked !== 'en' && device === 'tr')) return;
+      document.documentElement.lang = 'en';
+      document.getElementById('loading').textContent = 'Loading Lettiko…';
+    })();
+
     window.addEventListener('flutter-first-frame', function () {
       var loading = document.getElementById('loading');
       if (loading) loading.remove();

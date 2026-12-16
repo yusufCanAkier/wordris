@@ -1,5 +1,7 @@
 import 'package:wordris_core/wordris_core.dart';
 
+import 'l10n/texts.dart';
+
 /// One guided move: drop [letter] into [column].
 class TutorialStep {
   const TutorialStep({
@@ -42,18 +44,11 @@ class Tutorial {
   final List<TutorialStep> steps;
 }
 
-/// What the levels that introduce something say about it. The key is the
-/// level's `script` name.
+/// What the levels that introduce something say about it, in the language
+/// the game speaks. The key is the level's `script` name.
 abstract final class LevelLessons {
   /// Said after each guided move of the level.
-  static const afterMove = <String, List<String>>{
-    'horizontal': ['Kelimeler soldan sağa okunur. En az 3 harf.'],
-    'vertical': ['Yukarıdan aşağıya da okunur. En üstteki ilk harftir.'],
-    'longWord': [
-      'Uzun kelime daha çok puan getirir: 4 harf 1,5 kat, 5 harf 2 kat.',
-    ],
-    'wild': ['Joker harf eksik harfin yerine geçti. Kendi puanı 0.'],
-  };
+  static Map<String, List<String>> get afterMove => texts.lessonsAfterMove;
 
   /// The joker a level teaches, by its script name.
   static const joker = <String, JokerKind>{
@@ -64,48 +59,16 @@ abstract final class LevelLessons {
 
   /// Said while the level waits for its joker to be used; the gift of the
   /// level is named in front of it the first time.
-  static const beforeJoker = <JokerKind, String>{
-    JokerKind.hint:
-        'Joker düğmesinden İpucu\'nu seç: kurulabilecek bir kelimeyi gösterir.',
-    JokerKind.eraser:
-        'Joker düğmesinden Silgi\'yi seç, en üstteki bir harfe dokun.',
-    JokerKind.wild: 'Joker düğmesinden seç: her harfin yerine geçer.',
-  };
+  static Map<JokerKind, String> get beforeJoker => texts.lessonsBeforeJoker;
 
   /// Said once the joker has been used.
-  static const afterJoker = <JokerKind, String>{
-    JokerKind.hint:
-        'İpucu hamle saymaz. Bir bölümde en çok 2 joker '
-        'kullanılır.',
-    JokerKind.eraser: 'Silgi hamle saymaz. Yalnızca en üstteki harfi siler.',
-  };
+  static Map<JokerKind, String> get afterJoker => texts.lessonsAfterJoker;
 
   /// The level that teaches the Mixer: said while its stuck board waits
   /// to be mixed, and once it has been.
-  static const beforeMix =
-      'Bu harflerle kelime çıkmıyor. Parlayan Karıştır düğmesine dokun.';
-  static const afterMix =
-      'Karıştırmak hamle saymaz. Her bölümde bir kez ücretsiz.';
+  static String get beforeMix => texts.lessonBeforeMix;
+  static String get afterMix => texts.lessonAfterMix;
 
   /// Shown on a card when the level opens.
-  static const intro = <String, String>{
-    'score':
-        'Her harfin köşesinde puanı yazar. Az bulunan harfler daha çok puan '
-        'getirir.',
-    'stone':
-        'Taş kelimeye girmez. Yanında bir kelime kurulunca kırılır. '
-        'Bütün taşları kır.',
-    'ice':
-        'Buzlu harf kelimeye girmez. Yanında bir kelime kurulunca buz '
-        'kırılır, harf serbest kalır.',
-    'longGoal':
-        'Bu bölümde hedefe yalnızca 4 ve daha çok harfli kelimeler sayılır. '
-        'Kısa kelimeler yine tahtadan kalkar, yer açar.',
-    'lock':
-        'Kilitli harf kelimeye girer. İçinde olduğu kelime kurulunca '
-        'kilit de gider.',
-    'ice2': 'Çift katlı buz iki kez kırılmalı: yanında iki ayrı kelime kur.',
-    'minLen4':
-        'Bu bölümde 3 harfli kelimeler sayılmaz. En az 4 harfli kelime kur.',
-  };
+  static Map<String, String> get intro => texts.lessonIntros;
 }

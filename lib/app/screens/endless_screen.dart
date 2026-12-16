@@ -9,6 +9,7 @@ import '../feedback/haptics.dart';
 import '../feedback/sound.dart';
 import '../game/prototype_game.dart';
 import '../game/realtime_view.dart';
+import '../l10n/texts.dart';
 import '../score_display.dart';
 import '../services/app_services.dart';
 import '../services/rewarded_ads.dart';
@@ -67,13 +68,7 @@ class EndlessScreen extends StatefulWidget {
 
 class EndlessScreenState extends State<EndlessScreen>
     with MixerHost<EndlessScreen>, JokerHost<EndlessScreen> {
-  static const _introSteps = [
-    'Harf yukarıdan düşer. Bir sütuna dokun ya da parmağını kaydır: harf o '
-        'sütuna geçer.',
-    'Parmağını kaldırınca harf hemen yerine oturur. Alttaki orta düğme de '
-        'aynı işi yapar.',
-    'Sağ üstte sıradaki iki harf görünür. Kelimeni onlara göre kur.',
-  ];
+  static List<String> get _introSteps => texts.endless.intro;
 
   late RealtimeView view;
 
@@ -394,12 +389,12 @@ class EndlessScreenState extends State<EndlessScreen>
       onKey: _onKey,
       header: (context) => Row(
         children: [
-          const BackToPrevious(tooltip: 'Ana ekrana dön'),
+          BackToPrevious(tooltip: texts.backToHome),
           Expanded(
             flex: 4,
             child: Stat(
               key: const ValueKey('score'),
-              label: 'PUAN',
+              label: texts.scoreLabel,
               value: '${shownPoints(view.displayedScore)}',
               large: true,
             ),
@@ -408,7 +403,7 @@ class EndlessScreenState extends State<EndlessScreen>
             flex: 3,
             child: Stat(
               key: const ValueKey('stage'),
-              label: 'KADEME',
+              label: texts.endless.stageLabel,
               value: '${game.stage}',
             ),
           ),
@@ -416,39 +411,28 @@ class EndlessScreenState extends State<EndlessScreen>
             flex: 4,
             child: Stat(
               key: const ValueKey('words-to-next-stage'),
-              label: 'SONRAKİ KADEME',
-              value: '${game.wordsToNextStage} kelime',
+              label: texts.endless.nextStageLabel,
+              value: texts.wordCount(game.wordsToNextStage),
             ),
           ),
           RoundButton(
             key: const ValueKey('show-rules'),
             glyph: Glyph.help,
-            tooltip: 'Kurallar',
+            tooltip: texts.rules,
             onPressed: () => showRulesSheet(
               context,
               game: view,
-              title: 'Sonsuz mod · kurallar',
-              lines: [
-                'Harfler yukarıdan düşer. Bir sütuna dokun: harf oraya düşer.',
-                'Kelimeler soldan sağa ya da yukarıdan aşağıya okunur.',
-                'En az ${game.rules.minWordLength} harfli bir kelime oluşunca '
-                    'kendiliğinden patlar.',
-                'Her ${game.rules.wordsPerLevel} kelimede kademe artar: '
-                    'harfler hızlanır, kelimeler daha çok puan getirir.',
-                'Yığın tepeye yaklaşınca düşüş biraz yavaşlar.',
-                'Harfin çıktığı sütun tepeye kadar dolarsa oyun biter.',
-                'Karıştır düğmesi yığındaki harflerin yerini değiştirir. '
-                    'Her oyunda bir kez ücretsizdir.',
-                'Jokerler: ipucu düşen harf için bir sütun gösterir, silgi '
-                    'bir harfi siler, joker harf düşen harfi her harfin '
-                    'yerine geçen bir harfe çevirir. Bir oyunda en çok '
-                    '${GameConfig.jokersPerGame} joker kullanılır.',
-              ],
+              title: texts.endless.rulesTitle,
+              lines: texts.endless.rules(
+                minWordLength: game.rules.minWordLength,
+                wordsPerStage: game.rules.wordsPerLevel,
+                jokersPerGame: GameConfig.jokersPerGame,
+              ),
             ),
           ),
           RoundButton(
             glyph: Glyph.restart,
-            tooltip: 'Yeniden başlat',
+            tooltip: texts.endless.restart,
             onPressed: _restart,
           ),
         ],
@@ -461,8 +445,8 @@ class EndlessScreenState extends State<EndlessScreen>
           trailing: _beatsRecord || _bestBefore > 0
               ? Text(
                   _beatsRecord
-                      ? 'Yeni rekor!'
-                      : 'en iyi: ${shownPoints(_bestBefore)}',
+                      ? texts.endless.newRecord
+                      : texts.endless.best(shownPoints(_bestBefore)),
                   key: const ValueKey('best-score'),
                   style: stripStyle.copyWith(
                     color: _beatsRecord ? WordrisColors.matched : null,
@@ -483,11 +467,11 @@ class EndlessScreenState extends State<EndlessScreen>
         if (view.erasing)
           NoteCard(
             key: const ValueKey('eraser-pick'),
-            text: 'Silmek istediğin en üstteki harfe dokun.',
+            text: texts.eraserPick,
             actions: [
               LinkButton(
                 key: const ValueKey('eraser-cancel'),
-                label: 'Vazgeç',
+                label: texts.cancel,
                 minWidth: 72,
                 onPressed: view.stopErasing,
               ),
@@ -501,23 +485,23 @@ class EndlessScreenState extends State<EndlessScreen>
             actions: [
               LinkButton(
                 key: const ValueKey('intro-skip'),
-                label: 'Geç',
+                label: texts.skip,
                 minWidth: 56,
                 onPressed: () => _nextIntroStep(skip: true),
               ),
               const SizedBox(width: 4),
               PillButton(
                 key: const ValueKey('intro-continue'),
-                label: introStep + 1 == _introSteps.length ? 'Başla' : 'Devam',
+                label: introStep + 1 == _introSteps.length
+                    ? texts.start
+                    : texts.continueOn,
                 onPressed: _nextIntroStep,
               ),
             ],
           )
         else
           FirstMoveHint(
-            text:
-                'Bir sütuna dokun: harf oraya düşer. '
-                'Parmağını kaydırarak yer seç, bırakınca düşer.',
+            text: texts.endless.firstMoveHint,
             visible: !view.hasInteracted && countdown == null,
             height: 0.6,
           ),
@@ -539,7 +523,7 @@ class EndlessScreenState extends State<EndlessScreen>
           ResultCard(
             key: const ValueKey('game-over'),
             children: [
-              const ResultTitle('Oyun bitti'),
+              ResultTitle(texts.gameOver),
               Text(
                 '${shownPoints(game.score)}',
                 key: const ValueKey('final-score'),
@@ -551,15 +535,19 @@ class EndlessScreenState extends State<EndlessScreen>
                 ),
               ),
               if (game.score > _bestBefore && game.score > 0)
-                const ResultNote('Yeni rekor!', color: WordrisColors.matched)
+                ResultNote(
+                  texts.endless.newRecord,
+                  color: WordrisColors.matched,
+                )
               else if (_bestBefore > 0)
-                ResultNote('En iyi: ${shownPoints(_bestBefore)}'),
+                ResultNote(texts.endless.bestOnCard(shownPoints(_bestBefore))),
               ResultNote(
                 [
-                  '${game.words.length} kelime',
-                  'kademe ${game.stage}',
-                  if (game.longestWord case final longest?) 'en uzun: $longest',
-                  if (game.bestChain > 1) 'en iyi zincir: x${game.bestChain}',
+                  texts.wordCount(game.words.length),
+                  texts.endless.stageOnCard(game.stage),
+                  if (game.longestWord case final longest?)
+                    texts.longestIs(longest),
+                  if (game.bestChain > 1) texts.bestChainIs(game.bestChain),
                 ].join(' · '),
               ),
               if (_earned case final grant?)
@@ -573,18 +561,18 @@ class EndlessScreenState extends State<EndlessScreen>
               if (_canContinue)
                 CardButton(
                   key: const ValueKey('continue-endless'),
-                  label: 'Devam et',
-                  detail: 'reklam izle · üstten yer açılır',
+                  label: texts.keepPlaying,
+                  detail: texts.keepPlayingForAd,
                   onPressed: _watchingAd ? null : _continue,
                 ),
               CardButton(
                 key: const ValueKey('play-again'),
-                label: 'Tekrar oyna',
+                label: texts.playAgain,
                 primary: !_canContinue,
                 onPressed: _watchingAd ? null : _playAgain,
               ),
               CardLink(
-                label: 'Ana ekrana dön',
+                label: texts.backToHome,
                 onPressed: _watchingAd ? null : _toHome,
               ),
             ],
@@ -614,7 +602,7 @@ class EndlessScreenState extends State<EndlessScreen>
                   child: _PadButton(
                     key: const ValueKey('steer-left'),
                     icon: Glyph.chevronLeft,
-                    tooltip: 'Sola',
+                    tooltip: texts.endless.left,
                     onPressed: () => view.steer(-1),
                   ),
                 ),
@@ -623,7 +611,7 @@ class EndlessScreenState extends State<EndlessScreen>
                   child: _PadButton(
                     key: const ValueKey('drop-now'),
                     icon: Glyph.doubleDown,
-                    tooltip: 'Hemen bırak',
+                    tooltip: texts.endless.placeNow,
                     highlighted: true,
                     onPressed: view.dropNow,
                   ),
@@ -633,7 +621,7 @@ class EndlessScreenState extends State<EndlessScreen>
                   child: _PadButton(
                     key: const ValueKey('steer-right'),
                     icon: Glyph.chevronRight,
-                    tooltip: 'Sağa',
+                    tooltip: texts.endless.right,
                     onPressed: () => view.steer(1),
                   ),
                 ),

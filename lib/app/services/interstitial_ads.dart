@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../kit/kit.dart';
+import '../l10n/texts.dart';
 
 /// What became of an ad that was due between two games.
 enum InterstitialResult {
@@ -43,14 +44,12 @@ class FakeInterstitialAds implements InterstitialAds {
       dismissible: false,
       builder: (context) => DialogCard(
         key: const ValueKey('fake-interstitial'),
-        title: 'Reklam (deneme)',
-        body:
-            'Uygulamada burada, iki oyun arasında, tam ekran bir reklam '
-            'çıkar. Kapatınca oyun kaldığı yerden sürer.',
+        title: texts.trialAd,
+        body: texts.trialInterstitialBody,
         actions: [
           LinkButton(
             key: const ValueKey('close-interstitial'),
-            label: 'Reklamı kapat',
+            label: texts.closeAd,
             minWidth: 96,
             onPressed: () => Navigator.of(context).pop(),
           ),

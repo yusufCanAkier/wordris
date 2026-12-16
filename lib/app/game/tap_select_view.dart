@@ -2,6 +2,7 @@ import 'package:flame/components.dart';
 import 'package:wordris_core/wordris_core.dart';
 
 import '../theme.dart';
+import '../l10n/texts.dart';
 
 import '../feedback/haptics.dart';
 import '../feedback/sound.dart';
@@ -177,7 +178,7 @@ class TapSelectView extends PrototypeGame {
       }
       board.add(
         PopupText(
-          'Sözlükte yok',
+          texts.notAWord,
           center:
               cells.map(board.centerOf).reduce((a, b) => a + b) /
               cells.length.toDouble(),

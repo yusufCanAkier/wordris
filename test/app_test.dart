@@ -1,5 +1,5 @@
 import 'dart:io';
-import 'dart:ui' show PictureRecorder, PointerDeviceKind;
+import 'dart:ui' show Locale, PictureRecorder, PointerDeviceKind;
 
 import 'package:flame/components.dart' show Vector2;
 import 'package:flutter/foundation.dart'
@@ -20,6 +20,7 @@ import 'package:wordris/app/game/realtime_view.dart';
 import 'package:wordris/app/game/tile_component.dart';
 import 'package:wordris/app/game/turn_based_view.dart';
 import 'package:wordris/app/game_mode.dart';
+import 'package:wordris/app/l10n/texts.dart';
 import 'package:wordris/app/launch_options.dart';
 import 'package:wordris/app/platform/safe_area.dart';
 import 'package:wordris/app/score_display.dart';
@@ -222,6 +223,25 @@ const _phoneViewports = [
   Size(430, 740),
 ];
 
+/// Every viewport in every language the screens speak: the English texts
+/// are longer in places and have to fit as well.
+final _phoneScreens = [
+  for (final language in UiLanguage.values)
+    for (final size in _phoneViewports) (language, size),
+];
+
+String _screenName(UiLanguage language, Size size) =>
+    '${size.width.toInt()}x${size.height.toInt()}'
+    '${language == UiLanguage.turkish ? '' : ' in ${language.name}'}';
+
+/// Makes the device, and with it the screens, speak [language]; every test
+/// starts in Turkish (`flutter_test_config.dart`).
+void _speak(WidgetTester tester, UiLanguage language) {
+  tester.platformDispatcher.localeTestValue = Locale(language.code);
+  tester.platformDispatcher.localesTestValue = [Locale(language.code)];
+  useUiLanguage(language);
+}
+
 void _useScreen(WidgetTester tester, [Size size = _phone]) {
   tester.view
     ..physicalSize = size
@@ -243,8 +263,15 @@ Future<void> _pumpApp(
   Size size = _phone,
 }) async {
   _useScreen(tester, size);
+  final all = services ?? _services();
+  // The words, levels and scripted moves of these tests are Turkish
+  // whatever the screens speak; a player with no choice of their own would
+  // get the words of the screens' language.
+  if (texts.language != UiLanguage.turkish) {
+    all.feedback.settings.gameLanguage ??= Language.turkish.code;
+  }
   await tester.pumpWidget(
-    WordrisApp(services: services ?? _services(), launchOptions: launchOptions),
+    WordrisApp(services: all, launchOptions: launchOptions),
   );
 }
 
@@ -3774,10 +3801,11 @@ void main() {
       }
     });
 
-    for (final size in _phoneViewports) {
-      final name = '${size.width.toInt()}x${size.height.toInt()}';
+    for (final (language, size) in _phoneScreens) {
+      final name = _screenName(language, size);
 
       testWidgets('the lesson of level 4 fits $name', (tester) async {
+        _speak(tester, language);
         await _pumpApp(
           tester,
           services: _services(progress: _progressAfter(3)),
@@ -4837,9 +4865,10 @@ void main() {
       }
     });
 
-    for (final size in _phoneViewports) {
-      final name = '${size.width.toInt()}x${size.height.toInt()}';
+    for (final (language, size) in _phoneScreens) {
+      final name = _screenName(language, size);
       testWidgets('the drawer and a tray of four fit $name', (tester) async {
+        _speak(tester, language);
         final state = await openWith(tester, size: size);
         final view = state.view;
 
@@ -5246,10 +5275,11 @@ void main() {
       );
     });
 
-    for (final size in _phoneViewports) {
-      final name = '${size.width.toInt()}x${size.height.toInt()}';
+    for (final (language, size) in _phoneScreens) {
+      final name = _screenName(language, size);
 
       testWidgets('the rivals fit $name', (tester) async {
+        _speak(tester, language);
         await _pumpApp(tester, size: size);
         _expectTouchTargets(tester, ['play-duel'], size);
         await tester.tap(_key('play-duel'));
@@ -5264,6 +5294,7 @@ void main() {
       });
 
       testWidgets('a duel fits $name', (tester) async {
+        _speak(tester, language);
         final state = await _openDuel(
           tester,
           rival: 5,
@@ -5298,6 +5329,7 @@ void main() {
       });
 
       testWidgets('the card of a finished duel fits $name', (tester) async {
+        _speak(tester, language);
         final state = await _openDuel(tester, size: size, game: _oneWordDuel());
         await _move(tester, state.view, 0, 2);
         await _pumpFor(tester, 2400);
@@ -5490,13 +5522,180 @@ void main() {
     });
   });
 
+  group('the language of the screens', () {
+    Future<void> open(
+      WidgetTester tester, {
+      String device = 'en',
+      AppServices? services,
+      LaunchOptions launchOptions = const LaunchOptions(),
+    }) async {
+      tester.platformDispatcher.localeTestValue = Locale(device);
+      tester.platformDispatcher.localesTestValue = [Locale(device)];
+      _useScreen(tester);
+      await tester.pumpWidget(
+        WordrisApp(
+          services: services ?? _services(),
+          launchOptions: launchOptions,
+        ),
+      );
+      await tester.pump();
+    }
+
+    Language wordLanguage(WidgetTester tester) =>
+        tester.widget<ChoicePills<Language>>(_key('language-choice')).selected;
+
+    testWidgets('is Turkish on a device set to Turkish', (tester) async {
+      await open(tester, device: 'tr');
+
+      expect(texts.language, UiLanguage.turkish);
+      expect(_textOf(tester, 'privacy-policy'), 'Gizlilik politikası');
+      expect(find.text('Kapışma'), findsOneWidget);
+      expect(wordLanguage(tester), Language.turkish);
+    });
+
+    for (final device in ['en', 'de', 'ar', 'az']) {
+      testWidgets('is English on a device set to "$device", with English '
+          'words until the player chooses', (tester) async {
+        final recorder = _Recorder();
+        await open(
+          tester,
+          device: device,
+          services: _services(recorder: recorder),
+        );
+
+        expect(texts.language, UiLanguage.english);
+        expect(_textOf(tester, 'privacy-policy'), 'Privacy policy');
+        expect(find.text('Face-Off'), findsOneWidget);
+        expect(find.text('Kapışma'), findsNothing);
+        expect(wordLanguage(tester), Language.english);
+        // Nothing is chosen for the player: the choice is still theirs.
+        expect(recorder.settings.gameLanguage, isNull);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('the word language the player chose stays, whatever the '
+        'screens speak', (tester) async {
+      final recorder = _Recorder()..settings.gameLanguage = 'tr';
+      await open(tester, services: _services(recorder: recorder));
+
+      expect(texts.language, UiLanguage.english);
+      expect(wordLanguage(tester), Language.turkish);
+
+      await tester.tap(find.text(Language.english.name));
+      await tester.pump();
+      expect(recorder.settings.gameLanguage, 'en');
+      expect(wordLanguage(tester), Language.english);
+      expect(texts.language, UiLanguage.english);
+    });
+
+    testWidgets('a link sets it whatever the device is set to', (tester) async {
+      await open(
+        tester,
+        device: 'tr',
+        launchOptions: LaunchOptions.fromUri(Uri.parse('/?arayuz=en')),
+      );
+      expect(texts.language, UiLanguage.english);
+      expect(_textOf(tester, 'privacy-policy'), 'Privacy policy');
+      // The link speaks of the screens only; `dil` is the word language.
+      expect(wordLanguage(tester), Language.english);
+
+      await tester.pumpWidget(const SizedBox());
+      await open(
+        tester,
+        launchOptions: LaunchOptions.fromUri(Uri.parse('/?arayuz=tr&dil=en')),
+      );
+      expect(texts.language, UiLanguage.turkish);
+      expect(_textOf(tester, 'privacy-policy'), 'Gizlilik politikası');
+      expect(wordLanguage(tester), Language.english);
+    });
+
+    testWidgets('follows the device when it changes, or says late what it '
+        'is set to, and stays on the screen it was on', (tester) async {
+      await open(tester, device: 'tr');
+      await tester.ensureVisible(_key('open-stats'));
+      await tester.tap(_key('open-stats'));
+      await tester.pumpAndSettle();
+      expect(find.text('İstatistikler'), findsOneWidget);
+
+      tester.platformDispatcher.localeTestValue = const Locale('en');
+      tester.platformDispatcher.localesTestValue = const [Locale('en')];
+      await tester.pump();
+
+      expect(texts.language, UiLanguage.english);
+      expect(find.text('İstatistikler'), findsNothing);
+      expect(find.text('Statistics'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Back to the home screen'));
+      await tester.pumpAndSettle();
+      expect(_textOf(tester, 'privacy-policy'), 'Privacy policy');
+    });
+
+    testWidgets('a link that sets it is not undone by the device', (
+      tester,
+    ) async {
+      await open(
+        tester,
+        device: 'tr',
+        launchOptions: const LaunchOptions(uiLanguage: UiLanguage.english),
+      );
+      tester.platformDispatcher.localeTestValue = const Locale('tr', 'TR');
+      tester.platformDispatcher.localesTestValue = const [Locale('tr', 'TR')];
+      await tester.pump();
+
+      expect(texts.language, UiLanguage.english);
+      expect(_textOf(tester, 'privacy-policy'), 'Privacy policy');
+    });
+
+    testWidgets('the first level teaches in English', (tester) async {
+      _speak(tester, UiLanguage.english);
+      await _pumpApp(tester);
+      await tester.tap(_key('play-main'));
+      await _pumpFor(tester, 600);
+      final view = _levelScreen(tester).view;
+      await _move(tester, view, 1, 2);
+
+      expect(tester.takeException(), isNull);
+      final note = _textOf(tester, 'note-text');
+      expect(note, isNotEmpty);
+      expect(note, isNot(matches(RegExp('[çğıöşüÇĞİÖŞÜ]'))));
+    });
+
+    testWidgets('the rivals, the statistics and the map speak English', (
+      tester,
+    ) async {
+      _speak(tester, UiLanguage.english);
+      await _pumpApp(tester, services: _services(progress: _progressAfter(12)));
+      final turkish = RegExp('[çğıöşüÇĞİÖŞÜ]');
+      // The names of the word languages are written in their own language.
+      Iterable<String> shown() => tester
+          .widgetList<Text>(find.byType(Text))
+          .map((text) => text.data ?? text.textSpan?.toPlainText() ?? '')
+          .where((text) => !Language.all.any((l) => l.name == text));
+
+      expect(shown().where(turkish.hasMatch), isEmpty);
+      for (final key in ['play-duel', 'open-stats', 'open-map']) {
+        await tester.ensureVisible(_key(key));
+        await tester.tap(_key(key));
+        await _pumpFor(tester, 600);
+        expect(tester.takeException(), isNull, reason: key);
+        expect(shown(), isNotEmpty, reason: key);
+        expect(shown().where(turkish.hasMatch), isEmpty, reason: key);
+        await tester.tap(_key('leave-game').hitTestable().first);
+        await tester.pumpAndSettle();
+      }
+    });
+  });
+
   group('on a phone', () {
-    for (final size in _phoneViewports) {
-      final name = '${size.width.toInt()}x${size.height.toInt()}';
+    for (final (language, size) in _phoneScreens) {
+      final name = _screenName(language, size);
+      final turkish = language == UiLanguage.turkish;
 
       for (final endless in [false, true]) {
         testWidgets('the home screen ${endless ? 'with the endless mode ' : ''}'
             'fits $name', (tester) async {
+          _speak(tester, language);
           await _pumpApp(
             tester,
             services: _services(
@@ -5532,6 +5731,7 @@ void main() {
       testWidgets('the card that asks before a reset fits $name', (
         tester,
       ) async {
+        _speak(tester, language);
         await _pumpApp(tester, size: size);
         await tester.ensureVisible(_key('reset-progress'));
         await tester.tap(_key('reset-progress'));
@@ -5550,6 +5750,7 @@ void main() {
       });
 
       testWidgets('the licences fit $name', (tester) async {
+        _speak(tester, language);
         LicenseRegistry.addLicense(
           () => Stream.value(
             const LicenseEntryWithLineBreaks([
@@ -5583,7 +5784,11 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('You may use these words.'), findsNothing);
 
-        await tester.tap(find.byTooltip('Ana ekrana dön'));
+        await tester.tap(
+          find.byTooltip(
+            turkish ? 'Ana ekrana dön' : 'Back to the home screen',
+          ),
+        );
         await tester.pumpAndSettle();
         expect(_key('play-main'), findsOneWidget);
       });
@@ -5591,6 +5796,7 @@ void main() {
       testWidgets('the home screen with the privacy options fits $name', (
         tester,
       ) async {
+        _speak(tester, language);
         final consent = _FakeConsent(hasPrivacyOptions: true);
         await _pumpApp(
           tester,
@@ -5615,6 +5821,7 @@ void main() {
 
       testWidgets('the privacy policy is one tap from the home screen and '
           'opens in the browser $name', (tester) async {
+        _speak(tester, language);
         final opened = <Uri>[];
         await _pumpApp(
           tester,
@@ -5631,7 +5838,10 @@ void main() {
         await tester.ensureVisible(_key('privacy-policy'));
         await tester.pump();
         expect(tester.takeException(), isNull);
-        expect(_textOf(tester, 'privacy-policy'), 'Gizlilik politikası');
+        expect(
+          _textOf(tester, 'privacy-policy'),
+          turkish ? 'Gizlilik politikası' : 'Privacy policy',
+        );
         final target = tester.getRect(_key('privacy-policy'));
         expect(target.height, greaterThanOrEqualTo(44));
         expect(target.left, greaterThanOrEqualTo(0));
@@ -5639,11 +5849,16 @@ void main() {
 
         await tester.tap(_key('privacy-policy'));
         await tester.pump();
-        expect(opened, [Uri.parse('https://lettiko.diagrun.com/privacy/')]);
+        expect(opened, [
+          Uri.parse(
+            'https://lettiko.diagrun.com/privacy/${turkish ? '' : 'en/'}',
+          ),
+        ]);
         expect(_key('notice'), findsNothing);
       });
 
       testWidgets('a boss level with obstacles fits $name', (tester) async {
+        _speak(tester, language);
         final services = _services(progress: _progressAfter(59));
         await _pumpApp(
           tester,
@@ -5671,6 +5886,7 @@ void main() {
       });
 
       testWidgets('the guided first level fits $name', (tester) async {
+        _speak(tester, language);
         await _pumpApp(tester, size: size);
         await tester.tap(_key('play-main'));
         await _pumpFor(tester, 600);
@@ -5695,6 +5911,7 @@ void main() {
       });
 
       testWidgets('the win card fits $name', (tester) async {
+        _speak(tester, language);
         final state = await _openLevel(
           tester,
           _level(id: 10),
@@ -5714,6 +5931,7 @@ void main() {
       });
 
       testWidgets('the loss card fits $name', (tester) async {
+        _speak(tester, language);
         final state = await _openLevel(
           tester,
           _crowdedLevel(),
@@ -5730,6 +5948,7 @@ void main() {
       });
 
       testWidgets('the map fits $name', (tester) async {
+        _speak(tester, language);
         final services = _services(progress: _progressAfter(12));
         await _pumpApp(tester, services: services, size: size);
         await tester.tap(_key('open-map'));
@@ -5752,6 +5971,7 @@ void main() {
       });
 
       testWidgets('a bonus round fits $name', (tester) async {
+        _speak(tester, language);
         final state = await _openBonus(tester, size: size);
 
         expect(tester.takeException(), isNull);
@@ -5775,6 +5995,7 @@ void main() {
       });
 
       testWidgets('the endless mode fits $name', (tester) async {
+        _speak(tester, language);
         final state = await _openEndless(tester, size: size, intro: true);
 
         expect(tester.takeException(), isNull);

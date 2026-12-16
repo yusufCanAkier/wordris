@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 /// The game no longer describes itself as letters that fall and words that
 /// burst; what a player reads says that words are built, counted and leave
 /// the board. The endless mode, where letters do fall, is not in this build
-/// (`Features.endless`), so its screen is left out.
+/// (`Features.endless`), so its screen and its texts are left out.
 void main() {
   final turkish = RegExp(r'düşen|düşür|düşer|patla', caseSensitive: false);
   final english = RegExp(
@@ -47,11 +47,18 @@ void main() {
     final screens = filesUnder(
       'lib/app',
       (path) =>
-          path.endsWith('.dart') && !path.endsWith('/endless_screen.dart'),
+          path.endsWith('.dart') &&
+          !path.endsWith('/endless_screen.dart') &&
+          !path.endsWith('/endless_texts.dart'),
     );
     expect(screens, contains('lib/app/screens/home_screen.dart'));
     expect(screens, contains('lib/app/tutorial.dart'));
+    expect(screens, contains('lib/app/l10n/texts_tr.dart'));
     expectNone(screens, turkish);
+  });
+
+  test('nor do they in English', () {
+    expectNone(['lib/app/l10n/texts_en.dart'], english);
   });
 
   test('the published pages do not either, in Turkish or in English', () {
