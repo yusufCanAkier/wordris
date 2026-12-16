@@ -360,6 +360,9 @@ sahte bir cihazla test edildi (`test/sound_test.dart`).
 8. Oyundayken ana ekrana çık, bir dakika sonra dön (ya da bir arama gelsin):
    ses hâlâ çalışıyor mu?
 9. Sesler tarayıcıdaki oyuna göre kısık ya da fazla yüksek mi?
+10. **Kapışma**'da bir oyunu bitir: kazanınca seri sesi, bilgisayara
+    kaybedince oyun sonu sesi geliyor mu? Rakip harfini seçerken ve bırakırken
+    ses ve titreşim senin hamlendekiyle aynı mı?
 
 Derleme "audioplayers" ya da "path_provider" adını anan bir hatayla durursa
 Codemagic'teki hata satırı yeterlidir; düzeltme depoda yapılır.

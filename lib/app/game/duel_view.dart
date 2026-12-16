@@ -49,6 +49,15 @@ class DuelView extends TurnBasedView {
     return busy && last != null ? last : duel.toMove;
   }
 
+  /// The round on screen: the one the move still playing out belongs to.
+  int get roundShown {
+    final last = duel.lastMover;
+    if (busy && last != null && last != duel.starts) {
+      return duel.turnsTaken(last);
+    }
+    return duel.round;
+  }
+
   /// The score of [side] as far as the animation has got.
   int shownScore(DuelSide side) {
     final score = duel.scoreOf(side);

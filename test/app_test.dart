@@ -4731,8 +4731,15 @@ void main() {
       expect(_textOf(tester, 'duel-turn-text'), 'Tur 1/2 · Sıra Turuncu\'da');
       expect(_textOf(tester, 'duel-turns-first'), '1');
 
-      // The other side takes the letter the first one left in the tray.
-      await _move(tester, state.view, 1, 5);
+      // The other side takes the letter the first one left in the tray;
+      // the round is over once its move has played out.
+      state.view
+        ..selectSlot(1)
+        ..dropSelected(5);
+      await tester.pump();
+      expect(state.game.round, 2);
+      expect(_textOf(tester, 'duel-turn-text'), 'Tur 1/2 · Sıra Turuncu\'da');
+      await _pumpFor(tester, 1200);
       expect(state.game.wordsOf(DuelSide.second), ['ÇAY']);
       expect(
         _textOf(tester, 'duel-score-second'),
@@ -4753,6 +4760,7 @@ void main() {
       expect(state.game.scoreOf(DuelSide.first), greaterThan(0));
       expect(view.shownScore(DuelSide.first), 0);
       expect(view.turnShown, DuelSide.first);
+      expect(view.roundShown, 1);
 
       await _pumpFor(tester, 1200);
       expect(
@@ -4920,7 +4928,7 @@ void main() {
 
       expect(_textOf(tester, 'duel-result'), 'Kazandın!');
       expect(find.textContaining('KUŞ'), findsNothing);
-      expect(find.textContaining('1 kelime'), findsOneWidget);
+      expect(find.textContaining('1 kelime kurdun'), findsOneWidget);
     });
 
     testWidgets('a duel that is left is told to the analytics and counts '

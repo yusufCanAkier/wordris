@@ -24,7 +24,7 @@ bitmelidir.
 | --- | --- |
 | `packages/wordris_core/` | Oyun kuralları. Saf Dart; Flutter ya da Flame içe aktarılmaz. |
 | `lib/app/game/` | Flame ile çizim ve animasyon; kuralların ekrandaki görüntüsü. |
-| `lib/app/screens/` | Flutter ekranları: ana ekran, harita, bölüm, bonus, sonsuz mod. Ortak parçalar `play_widgets.dart` içinde. |
+| `lib/app/screens/` | Flutter ekranları: ana ekran, Kapışma (rakipler ve oyun), harita, bölüm, bonus, sonsuz mod. Ortak parçalar `play_widgets.dart` içinde. |
 | `lib/app/services/` | Ekranların paylaştığı servisler (`AppServices`): bölüm verisi, ilerleme, reklam, ölçüm. |
 | `lib/app/feedback/` | Ses, titreşim ve küçük ayarlar; her biri bir arayüzün arkasında. |
 | `lib/app/platform/` | Tarayıcıya özgü parçalar (güvenli alan). |
@@ -34,7 +34,7 @@ bitmelidir.
 | `assets/levels/` | Bölüm verisi: `001.json` … `300.json`, `index.json`, `scripts.<dil>.json`. |
 | `tool/dict/` | Kelime listelerini üreten betik ve sabitlenmiş kaynaklar. |
 | `tool/icons/` | Uygulama simgesini, açılış görselini ve web simgelerini çizen betik (`python3 tool/icons/make_icons.py`; Python 3 ve Pillow). Bu görseller elle düzenlenmez. |
-| `tool/sim/` | Bölümleri botla oynatan ölçüm ve ayar araçları; `mixer_stats.dart` Mixer'i ölçer. |
+| `tool/sim/` | Bölümleri botla oynatan ölçüm ve ayar araçları; `mixer_stats.dart` Mixer'i, `duel_stats.dart` Kapışma'nın rakip merdivenini ölçer. |
 | `tool/levels/` | 61–300 arası bölümleri üreten araç; bölüm dosyalarını okuyup yazan kod; 4. bölümün Mixer senaryosunu çizen `mixer_script.dart` ve 17. bölümün joker harf senaryosunu çizen `wild_script.dart`. |
 | `web/privacy/`, `web/support/` | Gizlilik politikası ve destek sayfaları (Türkçe; `en/` altında İngilizce). Web derlemesiyle birlikte yayınlanır; App Store kaydı ve reklam onay mesajı bu adresleri gösterir. Ortak biçim `web/pages.css`. |
 | `docs/` | Türkçe dokümanlar. |
@@ -51,7 +51,19 @@ Kurallar:
   (`pointerDown/Move/Up`). Flame'in jest sınıfları kullanılmıyor.
 - Üç mekanik ayrı oyun türleridir: bölümler `LevelGame` (`TurnBasedGame`
   üzerine), sonsuz mod `RealtimeGame`, bonus `BonusGame` (`TapSelectGame`
+  üzerine). Kapışma dördüncü oyun türüdür: `DuelGame` (`TurnBasedGame`
   üzerine).
+- Kapışma'nın kuralı çekirdektedir (`src/modes/duel_game.dart`): sıra, taraf
+  başına puan ve hamle, oyun sonu. Bilgisayarın hamlesi `DuelRival`
+  (`src/duel_rival.dart`); rakiplerin becerisi `GameConfig.duelRivals`
+  içindedir ve `dart run tool/sim/duel_stats.dart` ile ölçülür. Kelime
+  listesi, harf dağıtımı ya da bir oyun kuralı değişince ölçüm yeniden
+  çalıştırılır ve [docs/kapisma.md](docs/kapisma.md) içindeki tablo
+  güncellenir. Ekranda `DuelView` rakibin sırasını oynatır; rakiplerin adları
+  `lib/app/screens/duel_screen.dart` içindedir ve sayısı
+  `GameConfig.duelRivals` ile aynı kalmalıdır. Bu modda joker ve Mixer yoktur.
+  Biten oyun `AppServices.bookDuel` ile yazılır: bilgisayara karşı yalnızca
+  oyuncunun kendi kelimeleri, iki kişilik oyunda hiçbir kelime.
 - Ayarlanabilir bütün sayılar `GameConfig` içinde durur
   (`packages/wordris_core/lib/src/config.dart`); koda dağıtma.
 - İlerleme `ProgressStore`, reklam `RewardedAds`, ölçüm `Analytics`

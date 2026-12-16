@@ -21,10 +21,10 @@ dokunulmaz; sonraki açılışta eski kayıt yeniden okunur.
 | Grup | İçerik |
 | --- | --- |
 | `v`, `createdDay` | Biçimin sürümü (şu an 1); ilk açılış günü |
-| `progress` | Açık en yüksek bölüm; bölüm başına en iyi yıldız, hamle, puan, deneme sayısı, ilk denemede geçildi mi; bonus kademeleri; sonsuz modda dil başına en iyi puan; ilk reklamsız devam; günlük ödüllü reklam sayacı |
+| `progress` | Açık en yüksek bölüm; bölüm başına en iyi yıldız, hamle, puan, deneme sayısı, ilk denemede geçildi mi; bonus kademeleri; sonsuz modda dil başına en iyi puan; Kapışma'da açık en yüksek rakip, rakip başına galibiyet / yenilgi / beraberlik ve iki kişilik oyun sayısı (`duel`); ilk reklamsız devam; günlük ödüllü reklam sayacı |
 | `jokers` | Stok; 3 yıldız, seri ve uzun kelime sayaçları; günlük hediyenin günü ve döngü günü; günlük reklamlı joker sayaçları; öğretici hediyeleri |
 | `stats` | Toplam kelime, uzunluğa göre kelime (3–7+), en uzun kelime ve dili, günlük seri (şimdiki, en iyi, son gün), en uzun zincir, sonsuz oyun sayısı |
-| `tutorial` | Gösterilmiş joker dersleri ve sonsuz mod tanıtımı |
+| `tutorial` | Gösterilmiş joker dersleri, sonsuz mod tanıtımı ve Kapışma tanıtımı (`duel_intro`) |
 
 Ayarlar (ses, titreşim, kelime dili) kayıt belgesinin dışında, kendi
 anahtarlarında durur (`wordris.sound`, `wordris.haptics`, `wordris.lang`);
@@ -56,7 +56,8 @@ uygulamada `AppServices` ve `KeyValueStore`
 
 ## Günlük seri
 
-Bir bölümün ya da bir sonsuz oyunun bittiği gün oynanmış sayılır. Ertesi gün
+Bir bölümün, bir sonsuz oyunun ya da bir Kapışma oyununun bittiği gün
+oynanmış sayılır. Ertesi gün
 yine oynanırsa seri 1 artar; bir gün atlanırsa seri biter ve sonraki oyunda
 1'den başlar.
 
@@ -77,8 +78,8 @@ aşamasında aynı arayüze bağlanacak.
 Kurulan kelimelerin metni hiçbir olayda yoktur; `longest` kelimenin harf
 sayısıdır.
 
-Oyun içi olayların hepsinde `mode` (`map` / `bonus` / `endless`) ve `lang`
-(kelime dili) bulunur.
+Oyun içi olayların hepsinde `mode` (`map` / `bonus` / `endless` / `duel`) ve
+`lang` (kelime dili) bulunur.
 
 | Olay | Ne zaman | Parametreler |
 | --- | --- | --- |
@@ -96,8 +97,11 @@ Oyun içi olayların hepsinde `mode` (`map` / `bonus` / `endless`) ve `lang`
 | `bonus_start`, `bonus_end` | Bonus başlayınca ve bitince | `bonus`; bitişte `score`, `tier`, `words`, `longest`, `ended_by` (`no_words` / `player`) |
 | `endless_unlocked` | 10. bölüm ilk kez bitince | `level` |
 | `endless_start`, `endless_end` | Sonsuz oyun başlayınca ve bitince | bitişte `score`, `stage`, `words`, `duration_s`, `continued`, `best` |
+| `duel_start` | Kapışma oyunu başlayınca | `rival` (rakibin numarası; iki kişilik oyunda 0), `starts` (ilk hamle ilk tarafta mı) |
+| `duel_end` | Kapışma oyunu bitince | `rival`, `result` (ilk taraf için `win` / `loss` / `draw`; bilgisayara karşı ilk taraf oyuncudur), `score`, `rival_score`, `words`, `rival_words`, `turns`, `duration_s`, `opened` (yalnızca galibiyet yeni bir rakip açtıysa: onun numarası) |
+| `duel_quit` | Bitmemiş Kapışma oyunundan çıkılınca | `rival`, `turns`, `score`, `rival_score` |
 | `rewarded_ad` | Ödüllü reklam bitince | `placement` (`mixer` / `continue` / `joker`), `result` (`rewarded` / `dismissed` / `failed`) |
-| `interstitial_ad` | İki oyun arasında reklam sırası gelince | `placement` (`level_next` / `level_replay` / `level_map` / `bonus_end` / `endless_again` / `endless_home`), `result` (`shown` / `notReady`: yüklü reklam yoktu) |
+| `interstitial_ad` | İki oyun arasında reklam sırası gelince | `placement` (`level_next` / `level_replay` / `level_map` / `bonus_end` / `endless_again` / `endless_home` / `duel_next` / `duel_again` / `duel_lobby`), `result` (`shown` / `notReady`: yüklü reklam yoktu) |
 | `lang_changed` | Kelime dili değişince | `from`, `to` |
 | `save_reset` | Kayıt okunamayınca | `reason`, `backup` |
 

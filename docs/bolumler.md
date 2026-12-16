@@ -9,7 +9,8 @@ deneme sürümündeki hedefsiz "ana mod" ve ayrı öğretici kalktı (1. bölüm
 
 | Giriş | Ne yapar |
 | --- | --- |
-| **Oyna · Bölüm N** | Sıradaki bölümü açar. |
+| **Kapışma** | Rakipli oyun; ilk ve en büyük düğme. Ayrıntı: [kapisma.md](kapisma.md). |
+| **Bölümler · Bölüm N** | Sıradaki bölümü açar. |
 | **Harita** | Bölümlerin ve bonusların yolu. |
 | **Sonsuz mod** | 10. bölüm bitince açılır; o zamana kadar kilitli görünür. |
 | **Nasıl oynanır?** | 1. bölümü yeniden açar. |
@@ -211,6 +212,7 @@ sonuna eklenir:
 | `mod=bonus&bonus=2` | 2. bonus bölümü açar. |
 | `mod=sonsuz` | Sonsuz modu açar (kilitliyken de); `tohum=123` aynı harf sırasını verir. |
 | `mod=ana` | Sıradaki bölümü açar. |
+| `mod=kapisma` | Kapışma'nın rakipler ekranını açar; `rakip=3` o rakiple, `rakip=iki` iki kişilik oyunu hemen başlatır ([kapisma.md](kapisma.md)). |
 | `reklam=yok` | Deneme reklamı "yüklenemedi" durumuna düşer; Karıştır düğmesi "reklam yok" görünür. |
 | `gecis=dene` | İki oyun arasına giren reklamın yerine deneme kartı gösterir; kural uygulamadakiyle aynıdır (5. bölümden ve açılıştan 4 dakika sonra, en az 90 saniye arayla). `gecis=hemen` beklemeleri kaldırır; `ilerleme=12` ile birlikte kullanılır. |
 | `joker=2` | Her jokerden o kadar (0–3) ile başlar. |

@@ -365,16 +365,19 @@ class _LobbyEntry extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                          color: dimmed
-                              ? WordrisColors.textMuted
-                              : WordrisColors.textPrimary,
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          title,
+                          maxLines: 1,
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: dimmed
+                                ? WordrisColors.textMuted
+                                : WordrisColors.textPrimary,
+                          ),
                         ),
                       ),
                       Text(
@@ -465,8 +468,8 @@ class DuelScreenState extends State<DuelScreen> {
   List<String> get _introSteps => [
     'Tahta da alttaki üç harf de ortak. Sırayla birer harf seçip bir '
         'sütuna bırakırsınız.',
-    'Kelimeyi tamamlayan harfi kim bırakırsa puanı o alır. Rakibine hazır '
-        'kelime bırakma!',
+    'Kelimeyi tamamlayan harfi bırakan puanı alır. Rakibine hazır kelime '
+        'bırakma!',
     'Herkesin ${game.turnsPerSide} hamlesi var. Sonunda puanı yüksek olan '
         'kazanır.',
   ];
@@ -643,7 +646,7 @@ class DuelScreenState extends State<DuelScreen> {
   String get _turnText {
     if (view.finished || (game.isOver && !view.busy)) return 'Oyun bitti';
     final side = view.turnShown;
-    final round = 'Tur ${game.round}/${game.turnsPerSide}';
+    final round = 'Tur ${view.roundShown}/${game.turnsPerSide}';
     if (_rival == null) {
       return '$round · Sıra ${side == DuelSide.first ? 'Mavi\'de' : 'Turuncu\'da'}';
     }
@@ -796,8 +799,12 @@ class DuelScreenState extends State<DuelScreen> {
         ),
         ResultNote(
           [
-            if (rival == null && winner != null) _nameOf(told),
-            '${game.wordsOf(told).length} kelime',
+            if (rival != null)
+              '${game.wordsOf(told).length} kelime kurdun'
+            else ...[
+              if (winner != null) _nameOf(told),
+              '${game.wordsOf(told).length} kelime',
+            ],
             if (longest != null) 'en uzun: $longest',
             if (chain > 1) 'en iyi zincir: x$chain',
           ].join(' · '),
@@ -812,8 +819,7 @@ class DuelScreenState extends State<DuelScreen> {
         if (offersNext)
           CardButton(
             key: const ValueKey('duel-next'),
-            label: 'Sıradaki rakip',
-            detail: rivalNumbered(rival + 1).name,
+            label: 'Sıradaki rakip: ${rivalNumbered(rival + 1).name}',
             onPressed: _leaving ? null : _next,
           ),
         CardButton(
