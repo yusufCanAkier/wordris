@@ -56,6 +56,7 @@ bitmelidir.
 | `tool/sim/` | Bölümleri botla oynatan ölçüm ve ayar araçları; `mixer_stats.dart` Mixer'i, `duel_stats.dart` Kapışma'nın rakip merdivenini ölçer. |
 | `tool/levels/` | 61–300 arası bölümleri üreten araç; bölüm dosyalarını okuyup yazan kod; 4. bölümün Mixer senaryosunu çizen `mixer_script.dart` ve 17. bölümün joker harf senaryosunu çizen `wild_script.dart`. |
 | `web/privacy/`, `web/support/` | Gizlilik politikası ve destek sayfaları (Türkçe; `en/` altında İngilizce). Web derlemesiyle birlikte yayınlanır; App Store kaydı ve reklam onay mesajı bu adresleri gösterir. Ortak biçim `web/pages.css`. |
+| `web/app-ads.txt` | Google'ın reklam hesabını doğruladığı tek satır (AdMob yayıncı kimliği). Sitenin kökünde kalmalı; reklam birimi kimliği yazılmaz. Ayrıntı: `docs/ios.md`, "app-ads.txt". |
 | `docs/` | Türkçe dokümanlar. |
 
 Kurallar:

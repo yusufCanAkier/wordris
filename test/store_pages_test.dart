@@ -86,6 +86,23 @@ void main() {
     }
   });
 
+  // AdMob reads this file from the root of the website the App Store
+  // listing names, and checks the app's ad account against it. Only the
+  // publisher identifier belongs here; the ad units stay out of the
+  // repository.
+  test('app-ads.txt at the root of the site names one Google seller', () {
+    final lines = read('web/app-ads.txt')
+        .split('\n')
+        .map((line) => line.trim())
+        .where((line) => line.isNotEmpty && !line.startsWith('#'))
+        .toList();
+    expect(lines, hasLength(1));
+    expect(
+      lines.single,
+      matches(RegExp(r'^google\.com, pub-\d{16}, DIRECT, f08c47fec0942fa0$')),
+    );
+  });
+
   test('the two languages of a page link to each other', () {
     for (final folder in ['privacy', 'support']) {
       expect(read('web/$folder/index.html'), contains('href="en/"'));
