@@ -286,6 +286,22 @@ Eksik ya da bozuk bir uygulama kimliğine karşı üç ayrı önlem vardır:
    (`AdIds.usable`, `GoogleAdNetwork`): reklam çıkmaz, reklam düğmeleri
    "Reklam yüklenemedi" der, oyun çalışmaya devam eder.
 
+### app-ads.txt
+
+Google, uygulamanın reklamlarını hangi hesabın satabileceğini sitenin
+kökündeki `app-ads.txt` dosyasından okur. Dosya depoda `web/app-ads.txt`
+olarak durur ve web derlemesiyle birlikte
+<https://lettiko.diagrun.com/app-ads.txt> adresinde yayınlanır. İçinde tek
+satır vardır: AdMob hesabının yayıncı kimliği (`pub-…`). Bu kimlik gizli
+değildir; reklam uygulama kimliği ve reklam birimi kimlikleri bu dosyaya da
+depoya da yazılmaz.
+
+Google dosyayı, App Store kaydındaki geliştirici sitesinin alan adında arar
+(Marketing URL: `https://lettiko.diagrun.com/`). Doğrulamanın sonucu AdMob'da
+**Apps → app-ads.txt** sekmesinde görünür; tarama 24 saate kadar sürebilir.
+AdMob hesabı değişirse satır o sekmedeki hazır satırla değiştirilir.
+`test/store_pages_test.dart` dosyanın yerini ve biçimini denetler.
+
 ### Gizlilik
 
 - Uygulamanın gizlilik bildirimi (`PrivacyInfo.xcprivacy`) değişmedi: Apple
